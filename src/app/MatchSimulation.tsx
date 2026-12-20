@@ -3,8 +3,13 @@ import { useRef } from 'react';
 import type { AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
 import { IMPACT } from '../game/tuning';
-import type { GameEvent } from '../game/types';
+import type { GameEvent, MatchPhase } from '../game/types';
 import { createMatchStats, recordPlayerHit, type MatchStats } from './matchStats';
+import {
+  createOnboardingState,
+  recordOnboardingEvent,
+  type OnboardingState,
+} from './onboarding';
 import { useUiStore } from './store';
 import type { ImpactDirector } from './timeController';
 
@@ -17,7 +22,11 @@ function isHudEvent(event: GameEvent): boolean {
   );
 }
 
-function syncMatchUi(session: MatchSession, stats: MatchStats): void {
+function syncMatchUi(
+  session: MatchSession,
+  stats: MatchStats,
+  onboarding: OnboardingState,
+): void {
   const state = session.engine.state;
   const lastPoint = state.lastPoint
     ? { ...state.lastPoint, score: { ...state.lastPoint.score } }
@@ -35,6 +44,7 @@ function syncMatchUi(session: MatchSession, stats: MatchStats): void {
     lastPoint,
     perfectCounters: stats.perfectCounters,
     smashes: stats.smashes,
+    onboarding,
   });
 }
 
@@ -57,6 +67,8 @@ export function MatchSimulation({
 }) {
   const syncedMatchId = useRef<number | null>(null);
   const statsRef = useRef<MatchStats>(createMatchStats());
+  const onboardingRef = useRef<OnboardingState>(createOnboardingState());
+  const lastPhaseRef = useRef<MatchPhase | null>(null);
 
   useFrame((_, delta) => {
     const ui = useUiStore.getState();
@@ -73,10 +85,13 @@ export function MatchSimulation({
       syncedMatchId.current = ui.matchId;
       director.reset();
       statsRef.current = createMatchStats();
+      onboardingRef.current = createOnboardingState();
+      lastPhaseRef.current = null;
       const seed =
         (((Date.now() & 0xffffffff) ^ Math.imul(ui.matchId + 1, 2654435761)) >>> 0) || 1;
       session.reset(seed);
-      syncMatchUi(session, statsRef.current);
+      syncMatchUi(session, statsRef.current, onboardingRef.current);
+      lastPhaseRef.current = session.engine.state.phase;
       return;
     }
 
@@ -105,6 +120,7 @@ export function MatchSimulation({
 
     for (const event of result.events) {
       audio.handleGameEvent(event);
+      onboardingRef.current = recordOnboardingEvent(onboardingRef.current, event);
       if (event.type === 'hit') {
         recordPlayerHit(stats, event.hit);
         if (director.trigger(event.hit)) {
@@ -124,8 +140,16 @@ export function MatchSimulation({
       }
     }
 
+    // The point -> ready transition emits no engine event; sync on the phase
+    // change so the HUD's READY/serve cue appears before every serve.
+    const phase = session.engine.state.phase;
+    if (phase !== lastPhaseRef.current) {
+      lastPhaseRef.current = phase;
+      hudChanged = true;
+    }
+
     if (hudChanged) {
-      syncMatchUi(session, stats);
+      syncMatchUi(session, stats, onboardingRef.current);
     }
 
     if (matchEndEvent) {

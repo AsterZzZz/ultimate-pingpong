@@ -1,9 +1,11 @@
 import { useUiStore } from '../app/store';
 import { AiIntensityMeter } from './AiIntensityMeter';
+import { CoachHint } from './CoachHint';
 import { ControlsHint } from './ControlsHint';
 import { ImpactCallout } from './ImpactCallout';
 import { MatchResult } from './MatchResult';
 import { PausePanel } from './PausePanel';
+import { ReadyCue } from './ReadyCue';
 import { ScoreHud } from './ScoreHud';
 
 /**
@@ -28,6 +30,10 @@ export function MatchOverlay() {
 
   return (
     <main className={impactActive ? 'match-shell match-shell--impact' : 'match-shell'}>
+      <p className="sr-only" id="match-instructions">
+        Aim with the mouse. Click or Space to swing. Hold right click or Shift to charge a
+        Smash, then release. Escape or P pauses.
+      </p>
       <ScoreHud
         playerScore={playerScore}
         rivalScore={rivalScore}
@@ -40,12 +46,8 @@ export function MatchOverlay() {
         <AiIntensityMeter intensity={aiIntensity} />
       </div>
 
-      {phase === 'ready' && !paused && !matchOver && (
-        <p className="serve-hint" role="status">
-          {server === 'player' ? 'YOUR SERVE' : 'RIVAL SERVE'} · AUTO-SERVE
-        </p>
-      )}
-
+      <ReadyCue />
+      <CoachHint />
       <ImpactCallout />
 
       <div className="match-shell__spacer" />

@@ -111,6 +111,75 @@ describe('MatchOverlay UX', () => {
     expect(container.querySelector('.serve-hint')).toBeNull();
   });
 
+  it('renders the READY cue with the serve sweep bar and accessible label', () => {
+    useUiStore.setState({
+      paused: false,
+      phase: 'ready',
+      server: 'player',
+      matchId: 2,
+      playerScore: 1,
+      rivalScore: 0,
+    });
+    const { container } = render(<MatchOverlay />);
+    const cue = container.querySelector('.ready-cue');
+    expect(cue?.textContent).toContain('READY');
+    expect(cue?.textContent).toContain('YOUR SERVE · AUTO-SERVE');
+    expect(cue?.getAttribute('role')).toBe('status');
+    expect(cue?.getAttribute('aria-label')).toContain('Your serve');
+    const sweep = container.querySelector('.ready-cue__sweep') as HTMLElement | null;
+    expect(sweep).not.toBeNull();
+    expect(sweep?.style.animationDuration).toBe('800ms');
+  });
+
+  it('shows first-rally coach hints and advances as skills are demonstrated', () => {
+    useUiStore.setState({ paused: false, phase: 'rally', impactActive: false });
+    const { container, rerender } = render(<MatchOverlay />);
+
+    expect(container.querySelector('.coach-hint--timing')?.textContent).toContain('gold cross');
+
+    act(() => {
+      useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 0, smashes: 0 } });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint--marker')?.textContent).toContain('gold diamond');
+
+    act(() => {
+      useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 1, smashes: 0 } });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint--smash')?.textContent).toContain('RMB / Shift');
+
+    act(() => {
+      useUiStore.setState({ onboarding: { playerReturns: 2, markerHits: 1, smashes: 1 } });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint')).toBeNull();
+  });
+
+  it('hides the coach hint during impact, pause, and non-rally phases', () => {
+    useUiStore.setState({ paused: false, phase: 'rally', impactActive: false });
+    const { container, rerender } = render(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint')).not.toBeNull();
+
+    act(() => {
+      useUiStore.setState({ impactActive: true });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint')).toBeNull();
+
+    act(() => {
+      useUiStore.setState({ impactActive: false, phase: 'ready' });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint')).toBeNull();
+
+    act(() => {
+      useUiStore.setState({ phase: 'rally', paused: true });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint')).toBeNull();
+  });
+
   it('shows match stats and a new best streak on the result overlay', () => {
     useUiStore.setState({
       paused: false,

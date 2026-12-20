@@ -4,6 +4,7 @@ import { AdditiveBlending, Color, DoubleSide } from 'three';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import type { MatchSession } from '../game/matchSession';
 import { TABLE } from '../game/tuning';
+import { INK } from '../render/toon';
 import { useUiStore } from './store';
 import type { ImpactDirector } from './timeController';
 
@@ -14,6 +15,8 @@ const HORIZONTAL_LENGTH = 1.25;
 const VERTICAL_LENGTH = 1.0;
 const CORE_THICKNESS = 0.05;
 const GLOW_THICKNESS = 0.2;
+const INK_THICKNESS = 0.11;
+const INK_LENGTH_PAD = 0.03;
 
 /** HDR gold for bloom; normal scene colors stay below the bloom threshold. */
 const CORE_COLOR = new Color().setRGB(2.8, 2.0, 0.45);
@@ -32,6 +35,7 @@ const DIRECTIONS = [
  * - At idealSwingTick (±2 ticks): bright HDR vertical + horizontal flare.
  * - Fades out by tick -18, before physical contact at -30.
  * - Four bars with a clear centre gap leave the ball visible.
+ * - Ink-backed bars keep the cross readable over bright sky/grass (TASK-011).
  * - Billboarded to the camera; bloom is driven by Effects.tsx.
  * - Hidden while paused or during an active impact sequence (hit-stop / slomo).
  */
@@ -44,6 +48,8 @@ export function TimingFlash({
 }) {
   const sessionRef = useRef(session);
   const groupRef = useRef<Group>(null);
+  const inkRefs = useRef<Array<Mesh | null>>([]);
+  const inkMatRefs = useRef<Array<MeshBasicMaterial | null>>([]);
   const coreRefs = useRef<Array<Mesh | null>>([]);
   const glowRefs = useRef<Array<Mesh | null>>([]);
   const coreMatRefs = useRef<Array<MeshBasicMaterial | null>>([]);
@@ -68,15 +74,15 @@ export function TimingFlash({
     const ideal = player.idealSwingTick;
 
     let intensity = 0;
-    let lengthFactor = 0.6;
+    let lengthFactor = 0.62;
 
     if (player.timingCueVisible && ideal !== null) {
       const ticksLeft = ideal - state.tick;
 
       if (ticksLeft > 0 && ticksLeft <= PRE_TICKS) {
         const ramp = 1 - ticksLeft / PRE_TICKS;
-        intensity = 0.38 * ramp * ramp;
-        lengthFactor = 0.55 + 0.45 * ramp;
+        intensity = 0.46 * ramp * ramp;
+        lengthFactor = 0.62 + 0.38 * ramp;
       } else if (ticksLeft <= 0 && ticksLeft >= FADE_END_TICKS) {
         if (ticksLeft >= -2) {
           intensity = 1;
@@ -88,7 +94,7 @@ export function TimingFlash({
             1,
           );
           intensity = fade * fade;
-          lengthFactor = 0.8 + 0.2 * fade;
+          lengthFactor = 0.82 + 0.18 * fade;
         }
       }
     }
@@ -105,14 +111,26 @@ export function TimingFlash({
 
     const coreOpacity = Math.min(intensity, 1);
     const glowOpacity = Math.min(intensity * 0.36, 1);
+    const inkOpacity = Math.min(intensity * 0.55, 0.6);
 
     DIRECTIONS.forEach((direction, index) => {
       const length =
         (direction.horizontal ? HORIZONTAL_LENGTH : VERTICAL_LENGTH) * lengthFactor;
       const offset = GAP + length / 2;
 
+      const ink = inkRefs.current[index];
       const core = coreRefs.current[index];
       const glow = glowRefs.current[index];
+      if (ink) {
+        const inkLength = length + INK_LENGTH_PAD;
+        const inkOffset = GAP + inkLength / 2;
+        ink.position.set(direction.x * inkOffset, direction.y * inkOffset, -0.002);
+        ink.scale.set(
+          direction.horizontal ? inkLength : INK_THICKNESS,
+          direction.horizontal ? INK_THICKNESS : inkLength,
+          1,
+        );
+      }
       if (core) {
         core.position.set(direction.x * offset, direction.y * offset, 0);
         core.scale.set(
@@ -130,8 +148,12 @@ export function TimingFlash({
         );
       }
 
+      const inkMaterial = inkMatRefs.current[index];
       const coreMaterial = coreMatRefs.current[index];
       const glowMaterial = glowMatRefs.current[index];
+      if (inkMaterial) {
+        inkMaterial.opacity = inkOpacity;
+      }
       if (coreMaterial) {
         coreMaterial.opacity = coreOpacity;
       }
@@ -145,6 +167,27 @@ export function TimingFlash({
     <group ref={groupRef} visible={false}>
       {DIRECTIONS.map((_, index) => (
         <group key={index}>
+          <mesh
+            ref={(element) => {
+              inkRefs.current[index] = element;
+            }}
+            frustumCulled={false}
+            renderOrder={29}
+          >
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial
+              ref={(material) => {
+                inkMatRefs.current[index] = material;
+              }}
+              color={INK}
+              side={DoubleSide}
+              transparent
+              opacity={0}
+              depthTest={false}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
           <mesh
             ref={(element) => {
               glowRefs.current[index] = element;

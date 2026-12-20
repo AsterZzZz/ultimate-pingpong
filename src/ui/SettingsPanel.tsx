@@ -29,7 +29,12 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
           Settings
         </h3>
         {onClose && (
-          <button className="btn controls-panel__close" type="button" onClick={onClose}>
+          <button
+            className="btn controls-panel__close"
+            type="button"
+            onClick={onClose}
+            autoFocus
+          >
             Close
           </button>
         )}

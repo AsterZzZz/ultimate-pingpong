@@ -10,6 +10,7 @@ import {
   type QualitySetting,
 } from '../persistence/storage';
 import type { ImpactTier, MatchPhase, PointResult } from '../game/types';
+import { createOnboardingState, type OnboardingState } from './onboarding';
 
 export type AppScreen = 'menu' | 'match';
 export type Side = 'player' | 'rival';
@@ -34,6 +35,7 @@ export interface MatchUiSnapshot {
   lastPoint: PointResult | null;
   perfectCounters: number;
   smashes: number;
+  onboarding: OnboardingState;
 }
 
 export interface MatchResultSummary {
@@ -102,6 +104,7 @@ export function createInitialUiState() {
     lastPoint: null as PointResult | null,
     perfectCounters: 0,
     smashes: 0,
+    onboarding: createOnboardingState(),
     showControls: false,
     masterVolume: AUDIO.defaults.masterVolume,
     sfxVolume: AUDIO.defaults.sfxVolume,

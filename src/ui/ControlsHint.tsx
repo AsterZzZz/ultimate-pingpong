@@ -45,7 +45,12 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
           </h2>
         </div>
         {onClose && (
-          <button className="btn controls-panel__close" type="button" onClick={onClose}>
+          <button
+            className="btn controls-panel__close"
+            type="button"
+            onClick={onClose}
+            autoFocus
+          >
             Close
           </button>
         )}
@@ -87,7 +92,8 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
       </dl>
 
       <p className="controls-panel__note">
-        First to 7 points wins. Serves are automatic and alternate every two points.
+        First to 7 points wins. Serves are automatic and alternate every two points. Your
+        first rallies show a short coach hint strip that retires as you land each skill.
       </p>
     </section>
   );

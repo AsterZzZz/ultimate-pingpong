@@ -17,7 +17,11 @@ interface ScorePipsProps {
 
 function ScorePips({ score, total, tone }: ScorePipsProps) {
   return (
-    <div className={`pips pips--${tone}`} aria-label={`${score} of ${total} points`}>
+    <div
+      className={`pips pips--${tone}`}
+      role="img"
+      aria-label={`${score} of ${total} points`}
+    >
       {Array.from({ length: total }, (_, index) => (
         <span
           key={index}
@@ -41,16 +45,20 @@ export function ScoreHud({
 
   return (
     <header className="score-hud" aria-label="Score HUD">
+      <p className="sr-only" aria-live="polite">
+        Score: you {playerScore}, rival {rivalScore}. Rally {rallyCount}.{' '}
+        {server === 'player' ? 'Your serve' : 'Rival serve'}.
+      </p>
       <div className="score-hud__side score-hud__side--player">
         <span className="score-hud__label">YOU</span>
         <ScorePips score={playerScore} total={pointsToWin} tone="player" />
       </div>
 
       <div className="score-hud__center">
-        <div className="score-hud__score">
-          {playerScore} <span aria-hidden="true">—</span> {rivalScore}
+        <div className="score-hud__score" aria-hidden="true">
+          {playerScore} <span>—</span> {rivalScore}
         </div>
-        <div className="score-hud__meta">
+        <div className="score-hud__meta" aria-hidden="true">
           RALLY {rallyLabel} · SERVE: {serveLabel}
         </div>
       </div>
