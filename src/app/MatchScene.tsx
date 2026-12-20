@@ -2,6 +2,7 @@ import type { MatchSession } from '../game/matchSession';
 import { AimReticle } from '../render/AimReticle';
 import { Arena } from '../render/Arena';
 import { Ball } from '../render/Ball';
+import { CometTrail } from '../render/CometTrail';
 import { GodRays } from '../render/GodRays';
 import { ImpactLayer } from '../render/ImpactLayer';
 import { PlayerRacket } from '../render/PlayerRacket';
@@ -29,6 +30,7 @@ export function MatchScene({
       <GodRays />
       <WindAmbient />
       <Ball session={session} />
+      <CometTrail session={session} />
       <PlayerRacket session={session} />
       <RivalRacket session={session} />
       <PreferredAimMarker session={session} />

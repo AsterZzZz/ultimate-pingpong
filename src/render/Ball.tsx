@@ -50,7 +50,8 @@ export function Ball({ session }: { session: MatchSession }) {
     }
 
     const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z);
-    const trailVisible = ball.live && speed > 0.9;
+    // Smash/heavy balls use the fiery comet trail (`CometTrail`, TASK-020C).
+    const trailVisible = ball.live && speed > 0.9 && !ball.isSmash;
 
     for (let index = 0; index < TRAIL_COUNT; index += 1) {
       const trailMesh = trailRefs.current[index];

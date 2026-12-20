@@ -71,15 +71,15 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
         </div>
         <div>
           <dt>Hold RMB / Shift</dt>
-          <dd>Charge a Smash — the racket pulls back — then release at the golden flash. Charge scales power.</dd>
+          <dd>Charge a Smash — the racket pulls back — then release a beat after the gold flash. Charge scales power.</dd>
         </div>
         <div>
-          <dt>Golden flash</dt>
-          <dd>When vertical and horizontal gold light streaks flash from the ball, press or release for a PERFECT hit.</dd>
+          <dt>Timing flash</dt>
+          <dd>Gold streaks flash from the ball about a fifth of a second early — press or release a beat later for a PERFECT hit. Against a rival Smash, the flash turns red.</dd>
         </div>
         <div>
           <dt>Perfect Counter</dt>
-          <dd>Watch for the rival's red aura before a Smash, then return that RIVAL SMASH with PERFECT timing.</dd>
+          <dd>Watch for the rival's fiery aura before a Smash, then return that flaming RIVAL SMASH with PERFECT timing.</dd>
         </div>
         <div>
           <dt>Esc / P</dt>

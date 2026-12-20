@@ -4,6 +4,7 @@ const READY_DURATION_MS = 800;
 const POINT_PAUSE_MS = 600;
 const VALID_WINDOW_MS = 200;
 const SWING_LEAD_MS = 250;
+const TIMING_FLASH_LEAD_MS = 200;
 
 export interface ImpactTierTiming {
   /** Monochrome freeze (simulation paused) in real milliseconds. */
@@ -103,6 +104,9 @@ export const RULES = {
   validWindowMs: VALID_WINDOW_MS,
   swingLeadMs: SWING_LEAD_MS,
   swingLeadTicks: Math.round((SWING_LEAD_MS * SIMULATION.hz) / 1000),
+  /** How early the visual timing flash peaks before the ideal press tick. */
+  timingFlashLeadMs: TIMING_FLASH_LEAD_MS,
+  timingFlashLeadTicks: Math.round((TIMING_FLASH_LEAD_MS * SIMULATION.hz) / 1000),
   smashMinChargeMs: 120,
   smashMaxChargeMs: 500,
 } as const;
