@@ -646,17 +646,17 @@ export class AudioManager {
 
     switch (hit.tier) {
       case 'PERFECT_RETURN':
-        this.play('paddlePop', { volume: 0.62, rate: 1.15, pan });
-        this.play('perfectChime', { volume: 0.68, pan: pan * 0.4 });
+        this.play('paddlePop', { volume: 0.5, rate: 1.15, pan });
+        this.play('perfectClash', { volume: 0.46, pan: pan * 0.4 });
         break;
       case 'SMASH':
         this.play('paddlePop', { volume: 0.62, rate: 0.78, pan });
         this.play('smashCrack', { volume: 0.9, pan });
         break;
       case 'PERFECT_COUNTER':
-        this.play('paddlePop', { volume: 0.64, rate: 1.28, pan });
-        this.play('smashCrack', { volume: 0.72, rate: 1.08, pan });
-        this.play('counterChime', { volume: 0.82 });
+        this.play('paddlePop', { volume: 0.5, rate: 1.28, pan });
+        this.play('smashCrack', { volume: 0.58, rate: 1.08, pan });
+        this.play('counterClash', { volume: 0.54 });
         break;
       case 'RIVAL_SMASH':
         this.play('rivalSmash', { volume: 0.85, pan: -0.3 });
@@ -692,7 +692,7 @@ export class AudioManager {
       this.play('shatterBurst', { volume: mix.shatter });
     }
     if (mix.chime > 0) {
-      this.play('perfectChime', {
+      this.play('perfectClash', {
         volume: mix.chime,
         rate: 1.3,
         delaySeconds: 0.02,

@@ -17,7 +17,8 @@ const ImpactFrame = wrapEffect(ImpactFrameEffect);
  *   and impact radial blur feed into bloom and the impact frame (it samples the
  *   un-bloomed scene buffer for its extra taps; inert under Reduced Motion).
  * - Bloom threshold sits above normal lit scene colors so only the HDR golden
- *   timing-flash bars (colors > 1) glow; god-ray colors stay below it.
+ *   timing flash, its halo, and HDR golden sparks glow; god-ray colors stay
+ *   below it. TASK-020B raises bloom intensity/radius for a stronger flare.
  * - The impact-frame pass is inert outside freeze/burst and driven per frame
  *   from the Impact Director (contact projected to screen UV for speed lines).
  */
@@ -56,9 +57,9 @@ export function Effects({ director }: { director: ImpactDirector }) {
       <Bloom
         mipmapBlur
         luminanceThreshold={1.05}
-        luminanceSmoothing={0.12}
-        intensity={1.15}
-        radius={0.72}
+        luminanceSmoothing={0.16}
+        intensity={1.4}
+        radius={0.82}
       />
       <ImpactFrame ref={effectRef} />
     </EffectComposer>

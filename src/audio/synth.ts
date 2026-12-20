@@ -4,8 +4,8 @@ export const SFX_IDS = [
   'smashCrack',
   'subBoom',
   'shatterBurst',
-  'perfectChime',
-  'counterChime',
+  'perfectClash',
+  'counterClash',
   'rivalSmash',
   'tableBounce',
   'netHit',
@@ -28,8 +28,8 @@ export const SFX_DURATION_SECONDS: Record<SfxId, number> = {
   smashCrack: 0.2,
   subBoom: 0.45,
   shatterBurst: 0.36,
-  perfectChime: 0.55,
-  counterChime: 0.78,
+  perfectClash: 0.8,
+  counterClash: 1.1,
   rivalSmash: 0.28,
   tableBounce: 0.075,
   netHit: 0.17,
@@ -50,8 +50,8 @@ const PEAK_TARGET: Record<SfxId, number> = {
   smashCrack: 0.95,
   subBoom: 0.95,
   shatterBurst: 0.85,
-  perfectChime: 0.8,
-  counterChime: 0.85,
+  perfectClash: 0.72,
+  counterClash: 0.78,
   rivalSmash: 0.85,
   tableBounce: 0.7,
   netHit: 0.75,
@@ -118,6 +118,111 @@ function addBell(
       Math.sin(omega * t) + overtone * Math.sin(omega * 2 * t) * Math.exp(-t / (decaySeconds * 0.55));
     out[index] += partial * env * amplitude;
   }
+}
+
+/**
+ * Adds one inharmonic metallic mode with a crisp sub-millisecond attack, slight
+ * FM shimmer, and an optional detuned companion that beats like a struck metal
+ * plate.
+ */
+function addMetalMode(
+  out: Float32Array,
+  sampleRate: number,
+  frequency: number,
+  startSeconds: number,
+  decaySeconds: number,
+  amplitude: number,
+  phase: number,
+  beatHz: number,
+  fmHz: number,
+  fmDepth: number,
+): void {
+  const startIndex = Math.max(0, Math.floor(startSeconds * sampleRate));
+  const omega = (TWO_PI * frequency) / sampleRate;
+  const omegaBeat = (TWO_PI * (frequency + beatHz)) / sampleRate;
+  const fmOmega = TWO_PI * fmHz;
+  for (let index = startIndex; index < out.length; index += 1) {
+    const n = index - startIndex;
+    const t = n / sampleRate;
+    const attack = 1 - Math.exp(-t / 0.0008);
+    const env = attack * Math.exp(-t / decaySeconds);
+    const shimmer = Math.sin(omega * n + phase + fmDepth * Math.sin(fmOmega * t));
+    const companion =
+      beatHz > 0 ? 0.55 * Math.sin(omegaBeat * n + phase * 0.7) : 0;
+    out[index] += (shimmer + companion) * env * amplitude;
+  }
+}
+
+interface MetalModeSpec {
+  frequency: number;
+  decay: number;
+  amplitude: number;
+}
+
+/** Inharmonic metallic partial table tuned from the parry reference spectrum. */
+const METAL_MODES: readonly MetalModeSpec[] = [
+  { frequency: 425, decay: 0.22, amplitude: 0.34 },
+  { frequency: 633, decay: 0.2, amplitude: 0.25 },
+  { frequency: 912, decay: 0.24, amplitude: 0.36 },
+  { frequency: 1238, decay: 0.26, amplitude: 0.38 },
+  { frequency: 1476, decay: 0.22, amplitude: 0.27 },
+  { frequency: 1700, decay: 0.24, amplitude: 0.32 },
+  { frequency: 2058, decay: 0.26, amplitude: 0.3 },
+  { frequency: 2358, decay: 0.26, amplitude: 0.3 },
+  { frequency: 2820, decay: 0.28, amplitude: 0.25 },
+  { frequency: 3204, decay: 0.3, amplitude: 0.26 },
+  { frequency: 3590, decay: 0.34, amplitude: 0.24 },
+  { frequency: 4278, decay: 0.38, amplitude: 0.22 },
+  { frequency: 5633, decay: 0.4, amplitude: 0.19 },
+  { frequency: 6491, decay: 0.42, amplitude: 0.17 },
+  { frequency: 7944, decay: 0.3, amplitude: 0.1 },
+];
+
+/**
+ * Bright metallic parry-clash recipe: quick noise transient + low body thump +
+ * dense inharmonic metal modes with beating shimmer and a long high ring.
+ */
+function addClash(
+  samples: Float32Array,
+  sampleRate: number,
+  seed: number,
+  bodyAmount: number,
+  decayScale: number,
+): void {
+  const rand = makeNoise(seed);
+  let prevNoise = 0;
+  let lowPhase = 0;
+  for (let index = 0; index < samples.length; index += 1) {
+    const t = index / sampleRate;
+    const noise = rand();
+    const highPass = noise - prevNoise;
+    prevNoise = noise;
+    // Crisp edge: high-passed click plus a short bright air sizzle.
+    const transient =
+      highPass * Math.exp(-t / 0.0055) * 0.55 + noise * Math.exp(-t / 0.018) * 0.12;
+    const bodyFrequency = 58 + 95 * Math.exp(-t / 0.028);
+    lowPhase += (TWO_PI * bodyFrequency) / sampleRate;
+    const bodyEnv = (1 - Math.exp(-t / 0.001)) * Math.exp(-t / 0.075);
+    const body =
+      Math.sin(lowPhase) * bodyEnv * bodyAmount +
+      Math.sin(lowPhase * 0.5) * Math.exp(-t / 0.14) * bodyAmount * 0.3;
+    samples[index] = transient + body;
+  }
+
+  METAL_MODES.forEach((mode, index) => {
+    addMetalMode(
+      samples,
+      sampleRate,
+      mode.frequency,
+      0,
+      mode.decay * decayScale,
+      mode.amplitude,
+      index * 1.7,
+      2.5 + index * 0.7,
+      16 + index * 3.1,
+      0.02 + (index % 3) * 0.015,
+    );
+  });
 }
 
 /**
@@ -210,19 +315,28 @@ export function renderSfx(id: SfxId, sampleRate = 44100): Float32Array {
       }
       break;
     }
-    case 'perfectChime': {
-      addBell(samples, sr, 880, 0, 0.16, 0.5, 0.24);
-      addBell(samples, sr, 1318.5, 0.012, 0.12, 0.28, 0.22);
-      addBell(samples, sr, 1760, 0.024, 0.09, 0.18, 0.2);
-      addBell(samples, sr, 2637, 0.04, 0.04, 0.08, 0.1);
+    case 'perfectClash': {
+      addClash(samples, sr, 0x7a1c3e5b, 0.4, 1);
       break;
     }
-    case 'counterChime': {
-      addBell(samples, sr, 659.25, 0, 0.22, 0.42, 0.26);
-      addBell(samples, sr, 987.77, 0.075, 0.22, 0.4, 0.26);
-      addBell(samples, sr, 1318.5, 0.15, 0.22, 0.4, 0.24);
-      addBell(samples, sr, 1760, 0.23, 0.26, 0.44, 0.24);
-      addBell(samples, sr, 2637, 0.3, 0.12, 0.12, 0.1);
+    case 'counterClash': {
+      addClash(samples, sr, 0x8b2d4f6c, 0.48, 1.35);
+      // Extra high shimmer layer for the heavier Perfect Counter clash.
+      const shine = [3620, 4278, 5903, 6490];
+      shine.forEach((frequency, index) => {
+        addMetalMode(
+          samples,
+          sr,
+          frequency,
+          0.014 + index * 0.006,
+          0.46,
+          0.16 - index * 0.02,
+          index * 2.1,
+          3.4 + index,
+          22 + index * 2.4,
+          0.03,
+        );
+      });
       break;
     }
     case 'rivalSmash': {

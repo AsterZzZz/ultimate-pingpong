@@ -362,8 +362,8 @@ describe('AudioManager', () => {
       1,
     );
     expectEvent({ type: 'hit', hit: hitEventForTier('SMASH') }, 'smashCrack', 3);
-    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') }, 'perfectChime', 3);
-    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') }, 'counterChime', 4);
+    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') }, 'perfectClash', 3);
+    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') }, 'counterClash', 4);
     expectEvent({ type: 'hit', hit: hitEventForTier('RIVAL_SMASH') }, 'smashCrack', 3);
 
     expectEvent(
@@ -434,6 +434,36 @@ describe('AudioManager', () => {
     expect(thumpVolumes.SMASH).toBeGreaterThan(thumpVolumes.NORMAL);
   });
 
+  it('lowers the perfect-hit signature and burst volumes (TASK-020B)', async () => {
+    const { manager, ctx } = createManager();
+    await manager.unlock();
+
+    manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') });
+    const returnVolumes = ctx.gains.slice(4, 7).map((gain) => gain.gain.value);
+    expect(returnVolumes[0]).toBeCloseTo(AUDIO.hitThump.PERFECT_RETURN, 6);
+    expect(returnVolumes[1]).toBeLessThanOrEqual(0.5);
+    expect(returnVolumes[2]).toBeLessThanOrEqual(0.5);
+    expect(returnVolumes[2]).toBeGreaterThan(0.2);
+
+    const { manager: counterManager, ctx: counterCtx } = createManager();
+    await counterManager.unlock();
+    counterManager.handleGameEvent({
+      type: 'hit',
+      hit: hitEventForTier('PERFECT_COUNTER'),
+    });
+    const counterVolumes = counterCtx.gains.slice(4, 8).map((gain) => gain.gain.value);
+    expect(counterVolumes[0]).toBeCloseTo(AUDIO.hitThump.PERFECT_COUNTER, 6);
+    expect(counterVolumes[1]).toBeLessThanOrEqual(0.5);
+    expect(counterVolumes[2]).toBeLessThanOrEqual(0.6);
+    expect(counterVolumes[3]).toBeLessThanOrEqual(0.55);
+    expect(counterVolumes[3]).toBeGreaterThan(0.2);
+
+    expect(AUDIO.burst.PERFECT_RETURN.boom).toBeLessThanOrEqual(0.4);
+    expect(AUDIO.burst.PERFECT_COUNTER.boom).toBeLessThanOrEqual(0.75);
+    expect(AUDIO.burst.PERFECT_COUNTER.shatter).toBeLessThanOrEqual(0.65);
+    expect(AUDIO.burst.PERFECT_COUNTER.chime).toBeLessThanOrEqual(0.22);
+  });
+
   it('ducks during freeze and fires the tier burst layer when the burst begins', async () => {
     const { manager, ctx } = createManager();
     await manager.unlock();
@@ -451,7 +481,7 @@ describe('AudioManager', () => {
     expect(manager.isDucked).toBe(false);
     expect(buses.sfx.gain.lastValue).toBeCloseTo(sfxUnducked, 5);
     expect(manager.getDebugState().plays).toBe(3);
-    expect(manager.getDebugState().lastSfx).toBe('perfectChime');
+    expect(manager.getDebugState().lastSfx).toBe('perfectClash');
 
     manager.updateFrame(0.016, frameState({ impactActive: true, impactPhase: 'slomo', impactSequence: 1, impactTier: 'PERFECT_COUNTER' }));
     expect(manager.getDebugState().plays).toBe(3);

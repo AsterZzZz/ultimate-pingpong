@@ -2,7 +2,7 @@ import type { ImpactTier } from './types';
 
 const READY_DURATION_MS = 800;
 const POINT_PAUSE_MS = 600;
-const VALID_WINDOW_MS = 230;
+const VALID_WINDOW_MS = 200;
 const SWING_LEAD_MS = 250;
 
 export interface ImpactTierTiming {
@@ -98,8 +98,8 @@ export const RULES = {
   pointPauseMs: POINT_PAUSE_MS,
   readyTicks: Math.round((READY_DURATION_MS * SIMULATION.hz) / 1000),
   pointPauseTicks: Math.round((POINT_PAUSE_MS * SIMULATION.hz) / 1000),
-  perfectWindowMs: 50,
-  goodWindowMs: 130,
+  perfectWindowMs: 35,
+  goodWindowMs: 95,
   validWindowMs: VALID_WINDOW_MS,
   swingLeadMs: SWING_LEAD_MS,
   swingLeadTicks: Math.round((SWING_LEAD_MS * SIMULATION.hz) / 1000),
@@ -319,17 +319,17 @@ export const AUDIO: {
   },
   burst: {
     NORMAL: { boom: 0.16, shatter: 0, chime: 0 },
-    PERFECT_RETURN: { boom: 0.5, shatter: 0.32, chime: 0 },
+    PERFECT_RETURN: { boom: 0.38, shatter: 0.24, chime: 0 },
     SMASH: { boom: 0.9, shatter: 0.72, chime: 0 },
-    PERFECT_COUNTER: { boom: 1, shatter: 0.85, chime: 0.35 },
+    PERFECT_COUNTER: { boom: 0.72, shatter: 0.6, chime: 0.2 },
     RIVAL_SMASH: { boom: 0.55, shatter: 0.28, chime: 0 },
   },
   shankBurst: { boom: 0.12, shatter: 0.08, chime: 0 },
   hitThump: {
     NORMAL: 0.24,
-    PERFECT_RETURN: 0.3,
+    PERFECT_RETURN: 0.24,
     SMASH: 0.4,
-    PERFECT_COUNTER: 0.44,
+    PERFECT_COUNTER: 0.34,
     RIVAL_SMASH: 0.36,
   },
 };
