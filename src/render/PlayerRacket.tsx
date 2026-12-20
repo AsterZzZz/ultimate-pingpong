@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { BackSide } from 'three';
 import type { Group } from 'three';
+import { useUiStore } from '../app/store';
 import type { MatchSession } from '../game/matchSession';
 import {
   getRacketScale,
@@ -10,6 +11,7 @@ import {
   getSmashLunge,
   getSmashPullback,
 } from './racketPose';
+import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK, PAPER } from './toon';
 
 /**
@@ -24,6 +26,9 @@ export function PlayerRacket({ session }: { session: MatchSession }) {
   const sessionRef = useRef(session);
   const racketRef = useRef<Group>(null);
   const ramp = getToonRamp();
+  // TASK-018: procedural blade sheen map.
+  const quality = useUiStore((state) => state.quality);
+  const textures = getSurfaceTextures(quality);
 
   useFrame(({ clock }) => {
     const activeSession = sessionRef.current;
@@ -60,7 +65,7 @@ export function PlayerRacket({ session }: { session: MatchSession }) {
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.36, 0.36, 0.075, 8]} />
-          <meshToonMaterial color="#24d6c8" gradientMap={ramp} />
+          <meshToonMaterial color="#27e3d4" gradientMap={ramp} map={textures.sheenRacket} />
         </mesh>
         <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.23, 0.23, 0.08, 8]} />

@@ -6,7 +6,7 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 
 | Module | Status | Added | Last Updated | Last Task |
 |---|---|---|---|---|
-| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/ASSETS.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
+| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/ASSETS.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-018 |
 | App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-20 | TASK-011B |
 | Simulation Engine (`src/game/engine.ts`, `physics.ts`, `rules.ts`, `tuning.ts`, `types.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
 | Racket & Hit Model (`src/game/racket.ts`, `prediction.ts`, `timing.ts`, `shot.ts`, `aim.ts`, `playerController.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
@@ -15,8 +15,8 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 | Adaptive AI — metrics + difficulty scalar (`src/game/adaptiveAi.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
 | Live Input & Debug Loop (`src/app/MatchInput.tsx`, `MatchSimulation.tsx`, `MatchScene.tsx`, `matchStats.ts`, `onboarding.ts`, `debugBridge.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-011B |
 | Timing Flash, Bloom & Impact Frame (`src/app/TimingFlash.tsx`, `Effects.tsx`, `useReducedMotion.ts`, `src/render/impactFrameEffect.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-011 |
-| Toon Scene & Hero Props (`src/render/Arena.tsx`, `Ball.tsx`, `PlayerRacket.tsx`, `RivalRacket.tsx`, `AimReticle.tsx`, `PreferredAimMarker.tsx`, `toon.ts`, `racketPose.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-011B |
-| Graphics & Atmosphere — planned (`src/render/textures.ts`, `wind.ts`, `GodRays.tsx`, `PostFX.tsx`; render-only) | Planned | 2026-12-20 | 2026-12-20 | TASK-018–TASK-020 |
+| Toon Scene & Hero Props (`src/render/Arena.tsx`, `Ball.tsx`, `PlayerRacket.tsx`, `RivalRacket.tsx`, `AimReticle.tsx`, `PreferredAimMarker.tsx`, `toon.ts`, `racketPose.ts`, `textures.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-018 |
+| Graphics & Atmosphere (`src/render/textures.ts` active; `wind.ts`, `GodRays.tsx`, `PostFX.tsx` planned; render-only) | Active | 2026-12-20 | 2026-12-20 | TASK-018 |
 | Impact Director & FX (`src/app/timeController.ts`, `src/render/ImpactLayer.tsx`, `src/render/impactStyle.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
 | Dynamic Camera (`src/render/CameraRig.tsx`, `src/render/cameraDirector.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
 | Audio Manager (`src/audio/AudioManager.ts`, `src/audio/synth.ts`, `src/app/AudioController.tsx`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
@@ -308,6 +308,17 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - Tests added/updated: `AudioManager.test.ts` (+1 thump-layer test, updated valid-hit play counts to account for the extra layer), `impactStyle.test.ts` (+1 density/clean-burst test), `ScoreHud.test.tsx` (keyed score-value structure assertion). Project total: **218 tests across 28 files**.
 - Notes: presentation/feel only; no physics outcome rules, AI behaviour, timing grades, or spec-pinned impact durations changed; adaptive AI curves were reviewed and intentionally left as-is; camera-scenery occlusion checks remain in `TASK-013`; no third-party assets added.
 
+### TASK-018 — Graphics Polish: Surface Textures
+
+- `src/render/textures.ts` (new, procedural only — no external assets) — deterministic grayscale `DataTexture` generators using a periodic hash (no DOM canvas, no network, no Three.js loader): `generateFeltPixels` (plain-weave threads + fiber grain), `generateGrassPixels` (mottled patches + speckle/flecks), `generateGrainPixels` (wavy wood/rubber grain + pores), `generateSheenPixels` (diagonal hero-prop sheen band with a high luminance floor). `getSurfaceTextures(quality)` resolves `quality: 'low' → 'low'`, `'auto'/'high' → 'high'`, generates once per tier (`TEXTURE_TIERS`: high felt/grass 128 px, grain/sheen 64 px, anisotropy 4; low 64/32 px, anisotropy 1), and caches one `SurfaceTextureSet` per tier. Every texture uses `RepeatWrapping`, sRGB color space, linear filtering with mipmaps, and per-surface UV repeats (`SURFACE_REPEATS`: felt 3×5, grass field 14×14, grass patches 2.5×2.5, leg grain 1×3, apron grain 6×1, sheen 1×1). `SURFACE_CONTRAST_BOUNDS` clamps every texel: felt 0.80–1.0, grass 0.76–1.0, grain 0.78–1.0, sheen 0.86–1.0.
+- `src/render/Arena.tsx` (`B-01`) — subscribes to store `quality`, applies cached maps: felt weave to the green table body, grass speckle to the field and both patch circles, grain to the legs and apron (base colors nudged upward to compensate for the multiplier map so the toon palette stays consistent). White lines, net, hills, clouds, tufts, and flowers stay untextured.
+- `src/render/Ball.tsx` (`B-02`), `PlayerRacket.tsx` (`B-03`), `RivalRacket.tsx` (`B-04`) — apply the high-floor sheen map to the white ball and the cyan/vermilion blade materials (base colors nudged slightly to preserve brightness); ink outlines, trail, gold cores, and the rival red Smash aura stay untextured.
+- `AimReticle.tsx` / `PreferredAimMarker.tsx` (`B-08`) — unchanged untextured `meshBasicMaterial` cues, preserving marker/reticle contrast over the textured felt; table felt bounds cap at 0.80 min so the white ball, lines, racket ink outlines, and gold marker read clearly.
+- `docs/ASSETS.md` — confirms `TASK-018` added no third-party files; registry remains empty.
+- Tests added: `src/render/textures.test.ts` (6 — deterministic opaque grayscale buffers for all patterns, contrast-bound + detail checks across sizes, hero-prop/readability brightness floors, quality tier resolution, per-tier caching and low-tier downscaling, wrap/sRGB/mipmap/repeat/anisotropy configuration). Project total: **224 tests across 29 files**.
+- Browser smoke passed on a fresh dev server (`--bypass-lock --port 5179`, stopped afterward): menu and live match rendered the felt weave, mottled/speckled grass, and racket sheen with bright white ball, cyan reticle, and gold diamond marker; `quality: low` persisted in settings reloaded and rendered the low-res textured scene with rally/coach-hint/timing flash active; no runtime errors, console errors, or Vite error overlay captured.
+- Notes: render-only; simulation, physics, AI, timing, and input untouched. Procedural generation is cached in memory per tier (no async loading / no first-frame hitch beyond synchronous generation once); `TASK-013` may still review texture memory/perf. No external assets were pulled, so `docs/ASSETS.md` has no new rows.
+
 ### DOCS-001 — Graphics Roadmap & External Asset Policy (Master-assigned)
 
 - `ROADMAP.md` — Phase 2 adds `TASK-018` (surface textures), `TASK-019` (wind & ambient motion), and `TASK-020` (god rays & post FX); backlog notes the asset policy.
@@ -318,7 +329,7 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 
 ### Planned — Graphics & Atmosphere (`TASK-018`–`TASK-020`)
 
-- `TASK-018` surface textures — cached procedural (or free CC0 bundled, license-logged) textures for table felt weave, grass speckle/patches, wood/rubber, and ball/racket sheen; UV tiling and contrast protection around ball/racket/marker; quality tiers.
+- `TASK-018` surface textures — implemented in `src/render/textures.ts` (procedural only, cached per tier, UV-tiled, contrast-bounded; see the `TASK-018` section above).
 - `TASK-019` wind & ambient motion — `wind.ts`: instanced grass/foliage vertex-shader sway, drifting leaves/dust motes, subtle net/flag flutter; render-only, zero per-frame allocations, disabled/reduced under Reduced Motion.
 - `TASK-020` god rays & post FX — `GodRays.tsx` additive mesh sun-shaft cards with scrolling noise (optional screen-space god-ray pass) and `PostFX.tsx` subtle grading/vignette/chromatic aberration/impact radial blur inside the existing `EffectComposer`, compatible with selective bloom and the impact-frame pass, half-res/tiered cost.
 - All three stay outside `src/game/` and respect `docs/ASSETS.md` (free only, never paid, license-logged, bundled locally, no runtime network calls).
@@ -335,7 +346,7 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - **Persistence (`TASK-010`, extended `TASK-011B`):** `src/persistence/storage.ts` stores versioned (`version: 1`) settings and records in `localStorage` with validation/clamping and safe fallbacks (settings include volumes, Reduced Motion, Timing Flash, Quality, reticle style/size, Coach Hints; older records missing new fields load defaults); the store hydrates at startup, setters persist settings, and `recordMatchResult` persists records. No network calls.
 - **Audio (`TASK-008`, layering `TASK-012`):** everything is synthesized locally (`src/audio/synth.ts` recipes rendered into cached AudioBuffers); no fetched audio or network. Graph: master headroom → limiter compressor → destination; SFX/UI/music buses; pooled voices; every valid hit layers `paddleThump` beneath its signature sound; freeze ducks SFX/music and burst plays the tier boom/shatter layer; pause suspends the context; volumes come from the store.
 - **Timing (`TASK-006`, reviewed `TASK-012`):** `ImpactDirector` timeline in real ms: freeze (monochrome, sim paused) -> burst (color + accent flash + FX, sim paused) -> slomo (PERFECT_COUNTER only, 140 ms at 0.25×) -> idle; total hit-stop = `hitStopMs`; all durations and callouts live in `IMPACT` (`src/game/tuning.ts`) and were retained unchanged in `TASK-012`. Pause toggles during an active impact are deferred until `endImpact`.
-- **Graphics & atmosphere (`TASK-018`–`TASK-020`, planned):** render-only layer for procedural/free-CC0 surface textures, vertex-shader wind and ambient particles, mesh god rays, and subtle post polish; assets free/never paid and logged in `docs/ASSETS.md`; quality tiers + Reduced Motion toggles; never mutates simulation and preserves selective bloom/impact-frame behavior.
+- **Graphics & atmosphere (`TASK-018` done, `TASK-019`–`TASK-020` planned):** render-only layer for procedural surface textures (`src/render/textures.ts`: cached felt weave, grass speckle, wood/rubber grain, ball/racket sheen, tiered by the `quality` setting, contrast-bounded, applied to `B-01`–`B-04` while `B-08` cues stay untextured), plus planned vertex-shader wind/ambient particles, mesh god rays, and subtle post polish; assets free/never paid and logged in `docs/ASSETS.md`; quality tiers + Reduced Motion toggles; never mutates simulation and preserves selective bloom/impact-frame behavior.
 
 Full diagrams and data types: see `docs/SPEC_AND_LAYOUT.md` §2–§3.
 
@@ -345,7 +356,7 @@ Full diagrams and data types: see `docs/SPEC_AND_LAYOUT.md` §2–§3.
 src/
   game/         pure TS: types, tuning, engine, physics, rules, racket, shot, prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng
   app/          App, Effects, TimingFlash, MatchSimulation, MatchScene, MatchInput, matchStats, onboarding, AudioController, debugBridge, store, timeController, useReducedMotion
-  render/       Arena, Ball, PlayerRacket, RivalRacket, AimReticle, PreferredAimMarker, toon, racketPose, ImpactLayer, impactFrameEffect, impactStyle, CameraRig, cameraDirector, (textures, wind, GodRays, PostFX TASK-018–TASK-020)
+  render/       Arena, Ball, PlayerRacket, RivalRacket, AimReticle, PreferredAimMarker, toon, textures, racketPose, ImpactLayer, impactFrameEffect, impactStyle, CameraRig, cameraDirector, (wind, GodRays, PostFX TASK-019–TASK-020)
   ui/           ScoreHud, AiIntensityMeter, MainMenu, MatchOverlay, ControlsHint, ImpactCallout, SettingsPanel, PausePanel, MatchResult, ReadyCue, CoachHint
   audio/        AudioManager, synth
   assets/       (bundled third-party textures/fonts logged in docs/ASSETS.md, TASK-018+)
@@ -358,10 +369,10 @@ locks/          local-only ACTIVE.lock (.gitkeep committed)
 
 | Block ID | Layer | Responsibility | Planned file |
 |---|---|---|---|
-| `B-01` | 3D | Grassland arena, green table, white lines, white net, lights, sky, hills | `src/render/Arena.tsx` |
-| `B-02` | 3D | White toon ball, trail, shadow, ink outline | `src/render/Ball.tsx` |
-| `B-03` | 3D | Handleless player racket (cyan/cream octagon), face toward rival, Smash pull-back + lunge; idle counter-steer tracking | `src/render/PlayerRacket.tsx`, `racketPose.ts`; `PlayerHitController`/`racket.ts` (`setRacketIdleTarget`) |
-| `B-04` | 3D | Handleless rival racket (vermilion/indigo hexagon), face toward player; red Smash windup aura telegraph | `src/render/RivalRacket.tsx`, `racketPose.ts`; `AiController.smashTelegraph` |
+| `B-01` | 3D | Grassland arena (procedural grass speckle/patches), green table (felt weave), wood/rubber grain legs/apron, white lines, white net, lights, sky, hills | `src/render/Arena.tsx`, `textures.ts` |
+| `B-02` | 3D | White toon ball with procedural sheen map, trail, shadow, ink outline | `src/render/Ball.tsx`, `textures.ts` |
+| `B-03` | 3D | Handleless player racket (cyan/cream octagon, procedural blade sheen), face toward rival, Smash pull-back + lunge; idle counter-steer tracking | `src/render/PlayerRacket.tsx`, `racketPose.ts`, `textures.ts`; `PlayerHitController`/`racket.ts` (`setRacketIdleTarget`) |
+| `B-04` | 3D | Handleless rival racket (vermilion/indigo hexagon, procedural blade sheen), face toward player; red Smash windup aura telegraph | `src/render/RivalRacket.tsx`, `racketPose.ts`, `textures.ts`; `AiController.smashTelegraph` |
 | `B-05` | 3D | Camera rig and shot director: `SIDE_ISO`, `MENU_SHOWCASE`, `POINT_ORBIT`, `PERFECT_PUNCH`/`RIVAL_PUNCH`, `IMPACT_CLOSE`, ball-safe blend, capped shake, Reduced Motion | `src/render/CameraRig.tsx`, `src/render/cameraDirector.ts`; tuning in `src/game/tuning.ts` (`CAMERA`) |
 | `B-06` | 3D/Post | Impact FX, monochrome frame, shatter pools, shockwave, speed lines, color burst | `src/render/ImpactLayer.tsx`, `impactFrameEffect.ts`, `impactStyle.ts`; timeline in `src/app/timeController.ts`; composer in `src/app/Effects.tsx` |
 | `B-07` | DOM HUD | Score, pips, rally count, serve indicator, polite SR live score summary; dims while impact active | `src/ui/ScoreHud.tsx`, `MatchOverlay.tsx` |
