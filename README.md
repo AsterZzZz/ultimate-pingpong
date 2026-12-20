@@ -6,15 +6,15 @@ The racket auto-positions; the player owns timing, aim, and smash decisions. Str
 
 ## Status
 
-**TASK-005 — Toon scene & hero props.** The playable loop now renders a stylized grassland arena with a traditional green ping-pong table (white border/center lines), white net, handleless floating toon rackets, a white toon ball with trail and shadow, and an ink-backed aim reticle and timing ring from a side-isometric camera. Gameplay includes baseline rival AI, first-to-7 matches, opposite aim steering, racket hitbox collision + mistimed shanks, tick-stamped timing, smash charge, pause, match result, and rematch. Impact frames/audio/dynamic camera/adaptive AI/full UX arrive in TASK-006–TASK-010. Backed by **112 unit tests across 16 files**.
+**TASK-005B — Playtest polish.** The playable loop renders a stylized grassland arena with a traditional green ping-pong table (white border/center lines), white net, handleless toon rackets whose blades face the ball/opponents, a white toon ball with trail and shadow, an ink-backed aim reticle, and a golden vertical+horizontal timing flare with selective bloom from a side-isometric camera. Smash charging visibly pulls the racket back instead of showing a ring. Gameplay includes baseline rival AI, first-to-7 matches, opposite aim steering, racket hitbox collision + mistimed shanks, tick-stamped timing, pause, match result, and rematch. Impact frames/audio/dynamic camera/adaptive AI/full UX arrive in TASK-006–TASK-010. Backed by **113 unit tests across 16 files**.
 
 ## How to Play (Debug Loop)
 
 | Input | Action |
 |---|---|
 | Move mouse | Aim the cyan reticle on the rival half. The racket shifts opposite your aim — extreme aim pulls it off the ball |
-| Left click / Space | Swing (tap). Press as the timing ring closes; gold flash = PERFECT. Timing grades: PERFECT ±50 ms, GOOD ±130 ms, EARLY/LATE ±230 ms |
-| Hold right click / Shift | Charge a Smash; release as the timing ring closes. Hold ≥120 ms for a valid Smash |
+| Left click / Space | Swing (tap). Press when vertical and horizontal gold streaks flash from the ball; that marks the PERFECT window. Timing grades: PERFECT ±50 ms, GOOD ±130 ms, EARLY/LATE ±230 ms |
+| Hold right click / Shift | Charge a Smash — the racket pulls back — then release at the golden flash. Hold ≥120 ms for a valid Smash |
 | Esc / P | Pause / resume (Resume, Restart Match, Quit to Menu) |
 
 - First to 7 points wins. Serves alternate every 2 points.

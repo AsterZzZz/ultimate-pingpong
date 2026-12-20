@@ -107,8 +107,8 @@ export class PlayerHitController {
     return this.incomingKey !== null && this.contactTick !== null && !this.attemptResolved;
   }
 
-  /** Whether the strike-zone timing ring should be visible this tick. */
-  get timingRingVisible(): boolean {
+  /** Whether the golden ball timing flash should be visible this tick. */
+  get timingCueVisible(): boolean {
     return this.awaitingContact && !this.attemptTaken && this.intercept !== null;
   }
 
@@ -173,7 +173,9 @@ export class PlayerHitController {
     if (this.smashHeld && this.smashDownTick !== null) {
       const elapsedMs = ((state.tick - this.smashDownTick) * 1000) / SIMULATION.hz;
       this.racket.smashChargeMs = Math.min(Math.max(elapsedMs, 0), RULES.smashMaxChargeMs);
-    } else {
+    } else if (this.racket.swing === 'idle') {
+      // Keep the achieved charge through windup so the racket stays pulled
+      // back until the strike, then clear it once the swing fully settles.
       this.racket.smashChargeMs = 0;
     }
 

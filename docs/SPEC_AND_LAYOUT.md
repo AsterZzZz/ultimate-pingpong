@@ -30,13 +30,13 @@
 | Input | Action |
 |---|---|
 | Mouse movement | Moves the aim reticle on the rival half; the racket counter-steers opposite the reticle |
-| Left click / Space | Swing — timing judged on press against the timing-ring close |
-| Hold + release right click / Shift | Smash — charge >= 120 ms, release when the timing ring closes; charge scales power |
+| Left click / Space | Swing — timing judged on press against the golden ball flash |
+| Hold + release right click / Shift | Smash — racket pulls back while charging (>= 120 ms); release at the golden flash; charge scales power |
 | Esc / P | Pause |
 
 ### Timing & Hit Grades
 
-Ideal swing time is `tSwing = contactTick − 250 ms` (the moment the timing ring closes; physical racket contact happens 250 ms later at `contactTick`).
+Ideal swing time is `tSwing = contactTick − 250 ms` (when the vertical + horizontal golden flash fires from the ball; physical racket contact happens 250 ms later at `contactTick`).
 
 | Grade | Window around `tSwing` | Result |
 |---|---|---|
@@ -56,6 +56,11 @@ One swing attempt per incoming ball prevents mashing. A Smash released outside G
 - Impact-tier mapping: player PERFECT Return vs non-Smash → `PERFECT_RETURN`; player PERFECT Return vs incoming Smash → `PERFECT_COUNTER`; player Smash → `SMASH`; rival Smash → `RIVAL_SMASH`; otherwise `NORMAL`.
 - **Mishit (`applyMishit`):** emits a `hit` event with `grade: 'MISS'`, `tier: 'NORMAL'`, `power: 0.1`; the ball is struck softly into the net (`kind: 'net'`) or back onto the hitter's own half (`kind: 'own_half'`), so the opponent wins the point. Deterministic via the engine RNG.
 
+**Playtest revisions (`TASK-005B`):**
+- **Racket facing:** both racket heads face the ball/opponent — player blade normal toward −Z, rival toward +Z — with a 0.25 rad yaw toward the side camera so the hitting face stays readable. Blade thickness increased to 0.075 for a stronger edge silhouette.
+- **Smash pull-back:** the racket charge ring is removed. While holding Smash the racket pulls back up to 0.48 units along its away-from-table axis (+Z for player), tilts back, and lunges 0.12 toward the table at the strike. Achieved `smashChargeMs` is retained through windup/follow-through so the pull-back holds until contact, then clears when the swing settles.
+- **Golden timing flash:** the contracting rings are removed. Instead a camera-facing vertical + horizontal golden flare radiates from the ball around `idealSwingTick` (four bars with a 0.18 centre gap so the ball stays visible). A faint ramp starts 14 ticks early, full brightness holds for ±2 ticks at the ideal tick, then fades out by tick −18 (before contact at −30). HDR core color + additive glow layers feed selective bloom via `EffectComposer` + `Bloom` (`luminanceThreshold 1.05`, `mipmapBlur`, `intensity 1.15`, `radius 0.72`).
+
 ### Special Hits
 - **Perfect Return:** PERFECT-timed Return against a non-Smash ball. Slight speed and accuracy boost; short impact frame.
 - **Smash:** valid charged Smash. Faster, flatter trajectory, strong downward arc, reduced aim assist.
@@ -67,8 +72,9 @@ One swing attempt per incoming ball prevents mashing. A Smash released outside G
 - It moves toward that point with capped speed and acceleration — no teleporting — and returns to an idle hover when no ball is incoming.
 - The player never steers the racket directly; the player owns timing and aim. Aiming far to one side pulls the racket to the other, trading placement for contact safety.
 - Collision: a ball inside the racket hitbox at `contactTick` always makes physical contact (valid return or shank); outside the hitbox it passes, creating a true missed-ball fail.
-- Racket visual: floating head only, no handle (TASK-005); handles may return later as extra detail. Animation: anticipation lean, wind-up, snap at contact, squash/stretch, overshoot, recoil, and afterimage smear frames.
-- **Timing ring (`B-08`):** a billboarded ring at the strike-plane intercept; outer circle contracts onto the inner circle at `idealSwingTick`; cyan = approaching, gold flash = PERFECT window, vermilion = past PERFECT. A small gold ring on the racket grows while charging a Smash. Hidden once the player swings or contact resolves.
+- Racket visual: floating handleless head whose blade faces the opponent (player −Z, rival +Z, slight camera yaw). Animation: hover, charge pull-back along the away axis, wind-up, forward lunge/strike, follow-through, squash/stretch, recoil; handles may return later as extra detail.
+- **Golden timing flash (`B-08`, replaces the rings in TASK-005B):** a billboarded vertical + horizontal HDR gold flare emits from the ball at `idealSwingTick` with a clear centre gap; subtle pre-ramp, bright flash in the PERFECT window, quick fade before contact. Selective bloom makes the streaks glow. Hidden when the player swings, contact resolves, or the game is paused.
+- **Smash charge cue:** holding Smash visibly pulls the racket back (up to 0.48 units) and tilts it; release winds up and snaps forward at contact. No circular charge ring is shown.
 
 ## 3. Architecture & Core Flow
 
@@ -304,7 +310,7 @@ export type GameEvent =
 - `MatchEngine.step()` advances exactly one fixed tick. `MatchEngine.drainEvents()` returns and clears queued `GameEvent`s.
 - `MatchEngine.applyHit(input)` validates ownership/bounce state, rejects `MISS`, converts weak Smash releases to weak RETURN, calls `solveShot` for aim clamping, seeded EARLY/LATE error, net-clearance arcs, speed/power/spin, and resolves `tier` via `resolveImpactTier` when not supplied.
 - `MatchEngine.applyMishit(side)` handles physical contact with bad/no timing: validates ownership/bounce state, calls `solveMishit` (net or own-half weak deflection), emits a `hit` event with `grade: 'MISS'`, `tier: 'NORMAL'`, `power: 0.1`.
-- `PlayerHitController.update(engine)` runs once per fixed tick after `engine.step()`. It owns the model side of `B-08`: tick-stamped command queue, aim clamping, predicted intercept/contact tick and `idealSwingTick` (`contactTick − 250 ms`), opposite aim counter-steer on the racket target, hitbox check at contact, smash charge, one swing attempt per incoming ball, timing resolution, and `applyHit` / `applyMishit` submission. Exposes `idealSwingTick`, `interceptPoint`, `awaitingContact`, and `timingRingVisible` for the timing ring.
+- `PlayerHitController.update(engine)` runs once per fixed tick after `engine.step()`. It owns the model side of `B-08`: tick-stamped command queue, aim clamping, predicted intercept/contact tick and `idealSwingTick` (`contactTick − 250 ms`), opposite aim counter-steer on the racket target, hitbox check at contact, smash charge (retained through windup/follow-through so the racket stays pulled back until the strike), one swing attempt per incoming ball, timing resolution, and `applyHit` / `applyMishit` submission. Exposes `idealSwingTick`, `interceptPoint`, `awaitingContact`, and `timingCueVisible` for the golden ball flash.
 - `MatchSession` (pure TS) owns `MatchEngine`, `PlayerHitController`, `AiController`, and `FixedStepAccumulator`. `advance(frameDeltaMs)` steps engine → player → rival → drains events; `queuePlayerCommand`, `nextTick`, and `reset(seed)` serve the app layer.
 - `AiController.update(engine)` waits for its reaction delay, predicts the intercept, auto-positions the rival racket, and executes a seeded plan (`miss` / weak early-late / good / perfect / smash) at `idealSwingTick = contactTick − swingLeadTicks`; at contact it requires hitbox reach, calls `applyHit` for valid timing, and `applyMishit` for a missed plan.
 - `predictIntercept(ball, side)` forward-simulates the exact ball physics and matches the engine's `strikeZone` tick/intercept.
@@ -315,11 +321,13 @@ export type GameEvent =
 - `src/app/MatchSimulation.tsx` drives `session.advance(delta * 1000)` inside R3F `useFrame`, resets the session per `matchId`, and pushes event-driven HUD snapshots (`serve`, `hit`, `point`, `matchEnd`) into Zustand — never per-frame React state.
 - `src/app/MatchInput.tsx` attaches live listeners: canvas pointermove → Three.js camera ray → `raycastAimTarget`; LMB/Space → tick-stamped `swingDown`; RMB/Shift → `smashDown`/`smashUp`; Esc/P → pause toggle; window blur releases a held smash.
 - `src/app/MatchScene.tsx` composes the `TASK-005` toon scene: `Arena` (`B-01`), `Ball` (`B-02`), `PlayerRacket` (`B-03`), `RivalRacket` (`B-04`), and `AimReticle` (`B-08`). Actor components read session state directly in `useFrame` (no per-frame React state).
-- `src/app/TimingRing.tsx` implements the `B-08` strike-zone timing ring (outer ring contracts onto inner at `idealSwingTick`; cyan → gold PERFECT flash → vermilion) plus a small gold Smash-charge ring on the racket; ink backing rings keep both legible over the grassland/sky.
-- `src/app/App.tsx` uses the side-isometric default camera (`[-5.0, 3.25, 1.35]`, fov 40, lookAt `[0, 0.3, 0]`). `src/index.css` uses a lighter vignette so the bright grassland reads clearly. `MainMenu` has no eyebrow/tagline/debug-note copy.
+- `src/app/TimingFlash.tsx` implements the `B-08` golden timing flash: camera-facing vertical + horizontal HDR gold bars radiate from the ball with a clear centre gap, subtle 14-tick pre-ramp, full flash at `idealSwingTick` (±2 ticks), and fade by tick −18; hidden when the player swings, contact resolves, or the game is paused.
+- `src/app/Effects.tsx` adds `EffectComposer` (multisampling 4) + selective `Bloom` (`luminanceThreshold 1.05`, `luminanceSmoothing 0.12`, `mipmapBlur`, `intensity 1.15`, `radius 0.72`); only HDR flash cores (colors > 1) bloom. `@react-three/postprocessing` + `postprocessing` are dependencies.
+- `src/render/PlayerRacket.tsx` / `RivalRacket.tsx` face the ball/opponent (player −Z, rival +Z with 0.25 rad camera yaw); Smash charge pulls the player racket back up to 0.48 along +Z and lunges 0.12 toward the table on strike; no charge ring is rendered. `src/render/racketPose.ts` owns pull-back/lunge/scale helpers.
+- `src/app/App.tsx` uses the side-isometric default camera (`[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`) and mounts `TimingFlash` + `Effects` (`TimingRing.tsx` removed). `src/index.css` uses a lighter vignette so the bright grassland reads clearly. `MainMenu` has no eyebrow/tagline/debug-note copy.
 - `src/ui/MatchOverlay.tsx` composes live `B-07`/`B-10`/`B-14` plus provisional minimal `B-11` pause and `B-13` result overlays with Rematch/Menu actions.
 - A DEV-only bridge exposes `window.__ultimatePingpong.session` for the debug loop and browser smoke tests; it is never attached in production builds.
-- Deferred: impact frames/callouts + timing-ring polish (TASK-006), dynamic camera shots (TASK-007), audio (TASK-008), adaptive AI (TASK-009), full menu/settings/pause/result UX (TASK-010), performance/pooling pass (TASK-013).
+- Deferred: impact frames/callouts + timing-flash polish (TASK-006), dynamic camera shots (TASK-007), audio (TASK-008), adaptive AI (TASK-009), full menu/settings/pause/result UX (TASK-010), postprocess/perf tuning (TASK-013).
 
 ### Physics & Arcade Assist
 - Fixed **120 Hz** simulation with an accumulator; render interpolation for smoothness; max 5 steps per frame.
@@ -380,6 +388,7 @@ A ±0.05 deadband around `P = 0.5` prevents oscillation. The HUD shows the curre
 - **Toon pipeline (`src/render/toon.ts`):** shared 4-step gradient ramp (`DataTexture`, NearestFilter); `MeshToonMaterial` for table/grass/rackets/ball; flat `meshBasicMaterial` ink outlines (inverted hull `BackSide`) on hero props only; white table lines/net strips stay unlit for crispness; DPR capped at 2.
 - **No external 3D models or textures in the MVP.** Arena, table, net, rackets, ball, trails, and effects are procedural geometry and shaders.
 - **Toon pipeline (general):** 4-step gradient ramp generated as a small `DataTexture`; rim light; inverted-hull outlines only on hero objects (rackets, ball); simplified blob shadows; DPR capped at 2.
+- **Timing flash & bloom (`TASK-005B`):** procedural billboarded HDR bars (core RGB `2.8, 2.0, 0.45`) with additive low-energy glow layers; selective `EffectComposer` + `Bloom` in `src/app/Effects.tsx`; threshold above normal lit scene colors so only the flash blooms.
 - **Impact frame:** scene rendered to an offscreen target, then a fullscreen shader applies luminance threshold, posterization, ink edges, and radial speed lines. Low-quality fallback uses a simpler flash/duotone overlay.
 - **Particles/shatter:** pre-allocated pools and instanced meshes; no rigid-body debris simulation.
 - **Audio:** synthesized Web Audio SFX — paddle pop, charge riser, smash crack, sub boom, shatter burst, perfect chime, table bounce, net hit, score chimes, UI clicks. Master limiter on the output bus. Audio unlocks on first pointer/keyboard gesture. Optional ambient music can be added later.
@@ -408,12 +417,12 @@ Every major component gets a stable Block ID. Code files carry the matching head
 |---|---|---|---|
 | `B-01` | 3D | Grassland arena, green table, white lines, white net, lights, sky, hills | `src/render/Arena.tsx` |
 | `B-02` | 3D | White toon ball, speed trail, table shadow, ink outline | `src/render/Ball.tsx` |
-| `B-03` | 3D | Handleless player racket (cyan/cream octagon) + swing/charge pose | `src/render/PlayerRacket.tsx` |
-| `B-04` | 3D | Handleless rival racket (vermilion/indigo hexagon) + swing/charge pose | `src/render/RivalRacket.tsx` |
-| `B-05` | 3D | Camera rig and shot director | static side-isometric Canvas camera in `src/app/App.tsx` (`[-5.0, 3.25, 1.35]`, fov 40, lookAt `[0, 0.3, 0]`); dynamic `src/render/CameraRig.tsx` in TASK-007 |
+| `B-03` | 3D | Handleless player racket (cyan/cream octagon), blade facing rival (−Z) with camera yaw, Smash pull-back + lunge | `src/render/PlayerRacket.tsx`, `racketPose.ts` |
+| `B-04` | 3D | Handleless rival racket (vermilion/indigo hexagon), blade facing player (+Z) with camera yaw | `src/render/RivalRacket.tsx`, `racketPose.ts` |
+| `B-05` | 3D | Camera rig and shot director | static side-isometric Canvas camera in `src/app/App.tsx` (`[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`); dynamic `src/render/CameraRig.tsx` in TASK-007 |
 | `B-06` | 3D/Post | Impact FX, monochrome frame, shards, speed lines | `src/render/ImpactLayer.tsx` (TASK-006) |
 | `B-07` | DOM HUD | Score, pips, rally count, serve indicator | `src/ui/ScoreHud.tsx` |
-| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring at strike zone | `src/render/AimReticle.tsx`; rings in `src/app/TimingRing.tsx` (ink backing rings for bright scene); model in `src/game/aim.ts`, `src/game/playerController.ts`; polish in TASK-006 |
+| `B-08` | 3D/DOM | Aim reticle on rival half + golden timing flash from ball | `src/render/AimReticle.tsx`; `src/app/TimingFlash.tsx` + bloom via `src/app/Effects.tsx`; model in `src/game/aim.ts`, `src/game/playerController.ts`; polish in TASK-006 |
 | `B-09` | DOM HUD | Impact callout banner | `src/ui/ImpactCallout.tsx` (TASK-006) |
 | `B-10` | DOM HUD | AI intensity meter | `src/ui/AiIntensityMeter.tsx` (shows fixed baseline skill 50% until TASK-009) |
 | `B-11` | DOM Overlay | Pause and settings panel | provisional pause modal in `src/ui/MatchOverlay.tsx`; full `src/ui/PausePanel.tsx` in TASK-010 |
@@ -450,7 +459,7 @@ Every major component gets a stable Block ID. Code files carry the matching head
 |                   [B-08 AIM RETICLE on rival half]                   |
 |                                                                      |
 |                    [B-02 BALL + shadow]                              |
-|              [B-08 TIMING RING at player strike intercept]           |
+|         [B-08 GOLDEN CROSS FLASH from ball at idealSwingTick]        |
 |                                                                      |
 | [B-14 HINT: MOUSE aim · CLICK/SPACE swing · HOLD RMB/SHIFT smash]    |
 +----------------------------------------------------------------------+
@@ -473,7 +482,7 @@ Every major component gets a stable Block ID. Code files carry the matching head
 ```
 
 ### Camera Shots & Safety
-- **Default (`TASK-005A`, framed in `TASK-005`):** `SIDE_ISO` — elevated side view from the −X side looking at the table center (camera `[-5.0, 3.25, 1.35]`, fov 40, lookAt `[0, 0.3, 0]`). The table length reads roughly horizontally, both handleless rackets and the player's strike-zone timing ring stay unobstructed, and mouse aim rays are cast from this camera.
+- **Default (`TASK-005A`, framed in `TASK-005`/`TASK-005B`):** `SIDE_ISO` — elevated side view from the −X side looking at the table center (camera `[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`). The table length reads roughly horizontally, both handleless rackets (angled slightly toward camera) and the golden timing flash stay unobstructed, and mouse aim rays are cast from this camera.
 - **`IMPACT_CLOSE` (`TASK-007`):** dramatic close-up under the monochrome frame for Smash/Perfect Counter, then back to `SIDE_ISO`.
 - **`POINT_ORBIT` (`TASK-007`):** short slow arc after a point; continues into the result screen.
 - **`MENU_SHOWCASE`:** slow drift around the grassland table behind the menu.

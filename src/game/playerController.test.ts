@@ -370,6 +370,30 @@ describe('PlayerHitController', () => {
     expect(controller.racket.smashChargeMs).toBeLessThanOrEqual(RULES.smashMaxChargeMs);
   });
 
+  it('keeps achieved smash charge through windup so the racket pull-back holds until contact', () => {
+    const { engine, controller, idealSwingTick, contactTick } = createRig();
+    controller.queueCommand({ type: 'smashDown', atTick: idealSwingTick - 24 });
+    controller.queueCommand({ type: 'smashUp', atTick: idealSwingTick });
+
+    for (let index = 0; index < 400 && engine.state.tick < idealSwingTick + 2; index += 1) {
+      engine.step();
+      controller.update(engine);
+      engine.drainEvents();
+    }
+
+    expect(controller.racket.swing).toBe('windup');
+    expect(controller.racket.smashChargeMs).toBeGreaterThan(150);
+
+    for (let index = 0; index < 400 && engine.state.tick < contactTick; index += 1) {
+      engine.step();
+      controller.update(engine);
+      engine.drainEvents();
+    }
+
+    expect(controller.racket.swing).toBe('followThrough');
+    expect(controller.racket.smashChargeMs).toBeGreaterThan(150);
+  });
+
   it('resolves a PERFECT return against an incoming rival Smash as PERFECT_COUNTER', () => {
     const engine = new MatchEngine({
       seed: 9,
@@ -437,9 +461,9 @@ describe('PlayerHitController', () => {
     expect(engine.state.ball.isSmash).toBe(true);
   });
 
-  it('exposes the timing ring only while awaiting a swing and intercept exists', () => {
+  it('exposes the timing cue only while awaiting a swing and intercept exists', () => {
     const { engine, controller } = createRig();
-    expect(controller.timingRingVisible).toBe(true);
+    expect(controller.timingCueVisible).toBe(true);
     expect(controller.awaitingContact).toBe(true);
 
     controller.queueCommand({ type: 'swingDown', atTick: controller.idealSwingTick ?? 0 });
@@ -448,11 +472,11 @@ describe('PlayerHitController', () => {
       controller.update(engine);
       engine.drainEvents();
       if (controller.swingTaken) {
-        expect(controller.timingRingVisible).toBe(false);
+        expect(controller.timingCueVisible).toBe(false);
       }
     }
     expect(controller.awaitingContact).toBe(false);
-    expect(controller.timingRingVisible).toBe(false);
+    expect(controller.timingCueVisible).toBe(false);
   });
 
   it('clamps controller aim to the legal opponent zone', () => {
