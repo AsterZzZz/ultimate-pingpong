@@ -1,17 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { AdditiveBlending } from 'three';
+import { RULES } from '../game/tuning';
 import {
   createTimingFlashBeamGeometry,
   createTimingFlashMaterial,
   getTimingFlashState,
+  getTimingFlashTicksLeft,
   TIMING_FLASH,
   TIMING_FLASH_BEAM_FRAGMENT_SHADER,
   TIMING_FLASH_BEAM_VERTEX_SHADER,
   TIMING_FLASH_BEAMS,
   TIMING_FLASH_HALO_FRAGMENT_SHADER,
+  TIMING_FLASH_PALETTES,
 } from './timingFlashStyle';
 
-describe('golden timing flash style (TASK-020B)', () => {
+describe('timing flash style (TASK-020B / TASK-020C)', () => {
+  it('peaks about a fraction of a second before the ideal press tick', () => {
+    expect(RULES.timingFlashLeadMs).toBe(200);
+    expect(RULES.timingFlashLeadTicks).toBe(24);
+    const ideal = 200;
+    // Flash peak sits 24 ticks (200 ms) before the ideal press tick.
+    expect(getTimingFlashTicksLeft(ideal, ideal - 24, RULES.timingFlashLeadTicks)).toBe(0);
+    expect(
+      getTimingFlashState(
+        getTimingFlashTicksLeft(ideal, ideal - 24, RULES.timingFlashLeadTicks),
+      ).intensity,
+    ).toBe(1);
+    // Ramp starts 14 ticks before the peak (38 ticks / ~317 ms before press).
+    expect(
+      getTimingFlashState(
+        getTimingFlashTicksLeft(ideal, ideal - 38, RULES.timingFlashLeadTicks),
+      ).intensity,
+    ).toBe(0);
+    // Fade completes 18 ticks after the peak (6 ticks / 50 ms before press).
+    const flashEndTick =
+      ideal - RULES.timingFlashLeadTicks - TIMING_FLASH.fadeEndTicks;
+    expect(flashEndTick).toBe(ideal - 6);
+    expect(flashEndTick).toBeLessThan(ideal);
+    expect(
+      getTimingFlashState(
+        getTimingFlashTicksLeft(ideal, ideal, RULES.timingFlashLeadTicks),
+      ).intensity,
+    ).toBe(0);
+  });
+
   it('ramps up before the ideal tick, holds at the flash, and fades before contact', () => {
     expect(getTimingFlashState(100)).toMatchObject({ intensity: 0 });
     expect(getTimingFlashState(Number.NaN)).toMatchObject({ intensity: 0 });
@@ -35,21 +67,31 @@ describe('golden timing flash style (TASK-020B)', () => {
     expect(getTimingFlashState(TIMING_FLASH.fadeEndTicks - 1).intensity).toBe(0);
   });
 
-  it('keeps the flare HDR, longer horizontally, and free of ink backing', () => {
+  it('keeps both palettes HDR, longer horizontally, and free of ink backing', () => {
     expect(TIMING_FLASH.horizontalLength).toBeGreaterThan(
       TIMING_FLASH.verticalLength,
     );
     expect(TIMING_FLASH.glowWidth).toBeGreaterThan(TIMING_FLASH.coreWidth);
     expect(TIMING_FLASH.haloSize).toBeGreaterThan(0);
 
-    const [coreR, coreG, coreB] = TIMING_FLASH.coreColor;
-    expect(Math.max(coreR, coreG, coreB)).toBeGreaterThan(1.05);
-    const [haloR, haloG, haloB] = TIMING_FLASH.haloColor;
-    expect(Math.max(haloR, haloG, haloB)).toBeGreaterThan(1.05);
-    // The outer glow stays below the bloom luminance cut so only the core blooms.
-    const [glowR, glowG, glowB] = TIMING_FLASH.glowColor;
-    const glowLuminance = 0.2126 * glowR + 0.7152 * glowG + 0.0722 * glowB;
-    expect(glowLuminance).toBeLessThan(1.05);
+    for (const variant of ['gold', 'red'] as const) {
+      const palette = TIMING_FLASH_PALETTES[variant];
+      expect(Math.max(...palette.coreColor)).toBeGreaterThan(1.05);
+      expect(Math.max(...palette.haloColor)).toBeGreaterThan(1.05);
+      // The outer glow stays below the bloom luminance cut so only the core blooms.
+      const [glowR, glowG, glowB] = palette.glowColor;
+      const glowLuminance = 0.2126 * glowR + 0.7152 * glowG + 0.0722 * glowB;
+      expect(glowLuminance).toBeLessThan(1.05);
+    }
+
+    // The red smash variant is unmistakably red-dominant.
+    const red = TIMING_FLASH_PALETTES.red;
+    expect(red.glowColor[0]).toBeGreaterThan(red.glowColor[1] * 3);
+    expect(red.coreColor[0]).toBeGreaterThan(red.coreColor[1] * 2);
+    expect(red.haloColor[0]).toBeGreaterThan(red.haloColor[1] * 2);
+    expect(TIMING_FLASH_PALETTES.gold.coreColor[1]).toBeGreaterThan(
+      TIMING_FLASH_PALETTES.red.coreColor[1],
+    );
   });
 
   it('builds one 4-beam buffer with uv.x running from gap to tip', () => {
@@ -104,5 +146,10 @@ describe('golden timing flash style (TASK-020B)', () => {
     expect(TIMING_FLASH_BEAM_FRAGMENT_SHADER).toContain('exp(');
     expect(TIMING_FLASH_BEAM_FRAGMENT_SHADER).toContain('uLength');
     expect(TIMING_FLASH_BEAM_VERTEX_SHADER).toContain('projectionMatrix');
+
+    const redCore = createTimingFlashMaterial('core', 'red');
+    const redColor = redCore.uniforms.uColor.value as { r: number; g: number; b: number };
+    expect(redColor.r).toBeGreaterThan(redColor.g);
+    redCore.dispose();
   });
 });

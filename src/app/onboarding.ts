@@ -30,7 +30,7 @@ export const COACH_HINTS: Record<CoachHintId, CoachHint> = {
   timing: {
     id: 'timing',
     label: 'TIMING',
-    text: 'Press Click / Space as the gold cross flashes from the ball.',
+    text: 'Watch the gold cross flash from the ball — press Click / Space a beat after it appears.',
   },
   marker: {
     id: 'marker',
@@ -40,7 +40,7 @@ export const COACH_HINTS: Record<CoachHintId, CoachHint> = {
   smash: {
     id: 'smash',
     label: 'SMASH',
-    text: 'Hold RMB / Shift to pull the racket back, then release as the gold flash fires.',
+    text: 'Hold RMB / Shift to pull the racket back, then release a beat after the gold flash fires.',
   },
 };
 

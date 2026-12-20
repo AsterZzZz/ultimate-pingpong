@@ -29,16 +29,38 @@ export const TIMING_FLASH = {
   haloSize: 1.05,
   preRampIntensity: 0.46,
   preRampMinLength: 0.62,
-  /** Warm amber-gold outer glow (luminance stays under the 1.05 bloom cut). */
-  glowColor: [1.75, 0.78, 0.14] as const,
-  /** White-hot gold core, HDR for strong selective bloom. */
-  coreColor: [5.2, 3.65, 1.3] as const,
-  /** Amber-gold halo around the ball. */
-  haloColor: [4.6, 2.85, 0.72] as const,
   glowIntensity: 0.95,
   coreIntensity: 1,
   haloIntensity: 0.9,
 } as const;
+
+export type TimingFlashVariant = 'gold' | 'red';
+
+export interface TimingFlashPalette {
+  /** Warm outer glow (luminance stays under the 1.05 bloom cut). */
+  glowColor: readonly [number, number, number];
+  /** White-hot core, HDR for strong selective bloom. */
+  coreColor: readonly [number, number, number];
+  /** Halo around the ball. */
+  haloColor: readonly [number, number, number];
+}
+
+/**
+ * Gold is the standard timing cue; red marks an incoming rival Smash/heavy hit
+ * so the counter window reads at a glance (`TASK-020C`).
+ */
+export const TIMING_FLASH_PALETTES: Record<TimingFlashVariant, TimingFlashPalette> = {
+  gold: {
+    glowColor: [1.75, 0.78, 0.14],
+    coreColor: [5.2, 3.65, 1.3],
+    haloColor: [4.6, 2.85, 0.72],
+  },
+  red: {
+    glowColor: [1.9, 0.08, 0.05],
+    coreColor: [7.0, 0.15, 0.1],
+    haloColor: [6.0, 0.2, 0.12],
+  },
+};
 
 export interface TimingFlashState {
   /** 0..1 overall opacity/intensity. */
@@ -56,10 +78,24 @@ const IDLE_STATE: TimingFlashState = {
 };
 
 /**
+ * Ticks until the flash peak. The flash is an anticipatory cue: its peak sits
+ * `leadTicks` before `idealSwingTick` (the tick the player should press), so
+ * the player reads the flash and strikes a beat later (`TASK-020C`).
+ */
+export function getTimingFlashTicksLeft(
+  idealSwingTick: number,
+  currentTick: number,
+  leadTicks: number,
+): number {
+  return idealSwingTick - leadTicks - currentTick;
+}
+
+/**
  * Pure tick-based timeline for the timing cue.
- * - `ticksLeft` in (0, preTicks]: quadratic pre-ramp toward the ball.
- * - `ticksLeft` in [-holdTicks, 0]: full flash.
- * - `ticksLeft` down to fadeEndTicks: quadratic fade out before contact.
+ * - `ticksLeft` relative to the flash peak:
+ *   - (0, preTicks]: quadratic pre-ramp toward the ball.
+ *   - [-holdTicks, 0]: full flash.
+ *   - down to fadeEndTicks: quadratic fade out before contact.
  */
 export function getTimingFlashState(ticksLeft: number): TimingFlashState {
   if (!Number.isFinite(ticksLeft)) {
@@ -216,14 +252,18 @@ export function createTimingFlashBeamGeometry(width: number): BufferGeometry {
   return geometry;
 }
 
-export function createTimingFlashMaterial(layer: TimingFlashLayer): ShaderMaterial {
+export function createTimingFlashMaterial(
+  layer: TimingFlashLayer,
+  variant: TimingFlashVariant = 'gold',
+): ShaderMaterial {
+  const palette = TIMING_FLASH_PALETTES[variant];
   const color = new Color();
   if (layer === 'halo') {
-    color.setRGB(...TIMING_FLASH.haloColor);
+    color.setRGB(...palette.haloColor);
   } else if (layer === 'core') {
-    color.setRGB(...TIMING_FLASH.coreColor);
+    color.setRGB(...palette.coreColor);
   } else {
-    color.setRGB(...TIMING_FLASH.glowColor);
+    color.setRGB(...palette.glowColor);
   }
 
   const isHalo = layer === 'halo';

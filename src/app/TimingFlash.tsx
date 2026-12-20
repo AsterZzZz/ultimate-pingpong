@@ -3,23 +3,29 @@ import { useEffect, useMemo, useRef } from 'react';
 import { PlaneGeometry } from 'three';
 import type { Group, Mesh, ShaderMaterial } from 'three';
 import type { MatchSession } from '../game/matchSession';
-import { TABLE } from '../game/tuning';
+import { RULES, TABLE } from '../game/tuning';
 import {
   createTimingFlashBeamGeometry,
   createTimingFlashMaterial,
   getTimingFlashState,
+  getTimingFlashTicksLeft,
   TIMING_FLASH,
+  TIMING_FLASH_PALETTES,
 } from '../render/timingFlashStyle';
 import { useUiStore } from './store';
 import type { ImpactDirector } from './timeController';
 
 /**
- * [B-08] Golden timing flash from the ball (redesigned in TASK-020B).
+ * [B-08] Golden timing flash from the ball (redesigned in TASK-020B, timing
+ * offset + red smash palette in TASK-020C).
+ * - The flash is an anticipatory cue: it peaks `RULES.timingFlashLeadTicks`
+ *   (200 ms) before `idealSwingTick` and fades out before the ideal press, so
+ *   the player reads the flash and strikes a beat later.
  * - Soft additive gradient beams (tapered HDR core + warm glow) and a central
  *   halo, billboarded to the camera; no ink backing (less cartoonish).
- * - Faint quadratic ramp starts 14 ticks before `idealSwingTick`; full flash
- *   holds for ±2 ticks at the ideal tick, then fades out by tick -18 (before
- *   physical contact at -30).
+ * - Gold normally; red palette when the incoming ball is a rival Smash/heavy hit.
+ * - Faint quadratic ramp starts 14 ticks before the flash peak; full flash
+ *   holds for ±2 ticks at the peak, then fades out 18 ticks later.
  * - Centre gap keeps the ball visible; bloom is driven by `Effects.tsx`.
  * - Hidden while paused, outside match, or during an active impact sequence.
  * - Three shared draw calls total; no per-frame allocations.
@@ -42,9 +48,9 @@ export function TimingFlash({
     const glowGeometry = createTimingFlashBeamGeometry(TIMING_FLASH.glowWidth);
     const coreGeometry = createTimingFlashBeamGeometry(TIMING_FLASH.coreWidth);
     const haloGeometry = new PlaneGeometry(1, 1);
-    const glow = createTimingFlashMaterial('glow');
-    const core = createTimingFlashMaterial('core');
-    const halo = createTimingFlashMaterial('halo');
+    const glow = createTimingFlashMaterial('glow', 'gold');
+    const core = createTimingFlashMaterial('core', 'gold');
+    const halo = createTimingFlashMaterial('halo', 'gold');
     return { glowGeometry, coreGeometry, haloGeometry, glow, core, halo };
   }, []);
 
@@ -82,7 +88,9 @@ export function TimingFlash({
 
     const cue =
       player.timingCueVisible && ideal !== null
-        ? getTimingFlashState(ideal - state.tick)
+        ? getTimingFlashState(
+            getTimingFlashTicksLeft(ideal, state.tick, RULES.timingFlashLeadTicks),
+          )
         : getTimingFlashState(Number.NaN);
 
     const visible = cue.intensity > 0.01;
@@ -94,6 +102,9 @@ export function TimingFlash({
     const ball = state.ball.pos;
     group.position.set(ball.x, Math.max(ball.y, TABLE.ballRadius), ball.z);
     group.quaternion.copy(camera.quaternion);
+
+    const incomingSmash = state.ball.isSmash && state.ball.lastHitter === 'rival';
+    const palette = TIMING_FLASH_PALETTES[incomingSmash ? 'red' : 'gold'];
 
     const glowOpacity = Math.min(
       cue.intensity * TIMING_FLASH.glowIntensity,
@@ -108,10 +119,13 @@ export function TimingFlash({
     const glowMaterial = glow.material as ShaderMaterial;
     const coreMaterial = core.material as ShaderMaterial;
     const haloMaterial = halo.material as ShaderMaterial;
+    glowMaterial.uniforms.uColor.value.setRGB(...palette.glowColor);
     glowMaterial.uniforms.uOpacity.value = glowOpacity;
     glowMaterial.uniforms.uLength.value = cue.lengthFactor;
+    coreMaterial.uniforms.uColor.value.setRGB(...palette.coreColor);
     coreMaterial.uniforms.uOpacity.value = coreOpacity;
     coreMaterial.uniforms.uLength.value = cue.lengthFactor;
+    haloMaterial.uniforms.uColor.value.setRGB(...palette.haloColor);
     haloMaterial.uniforms.uOpacity.value = haloOpacity;
     haloMaterial.uniforms.uCoreBoost.value = 0.5 + 0.5 * cue.haloFactor;
 

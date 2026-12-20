@@ -1,21 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useRef } from 'react';
-import { BackSide, Color, DoubleSide } from 'three';
-import type { Group, Mesh, MeshBasicMaterial } from 'three';
+import { useEffect, useMemo, useRef } from 'react';
+import { BackSide } from 'three';
+import type { Group, Mesh, ShaderMaterial } from 'three';
+import { useEffectiveReducedMotion } from '../app/useReducedMotion';
 import { useUiStore } from '../app/store';
 import type { MatchSession } from '../game/matchSession';
+import {
+  createRivalAuraGeometry,
+  createRivalAuraMaterial,
+  RIVAL_AURA,
+} from './rivalAuraStyle';
 import { getRacketScale, getRacketSwing } from './racketPose';
 import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK } from './toon';
-
-/**
- * Saturated red for the rival Smash telegraph aura. Normal blending (not
- * additive) keeps it unmistakably red over the bright green grass while
- * `toneMapped={false}` preserves the hue.
- */
-const AURA_CORE_COLOR = new Color('#ff2f1e');
-const AURA_RING_COLOR = new Color('#ff1b12');
-const AURA_OUTER_COLOR = new Color('#d10f0c');
 
 /**
  * [B-04] Rival racket: handleless floating hexagonal head, vermilion/indigo
@@ -24,24 +21,35 @@ const AURA_OUTER_COLOR = new Color('#d10f0c');
  * Orientation: blade face points toward the player (+Z) with a slight yaw
  * toward the side camera so the hitting face reads clearly.
  *
- * While the AI has planned a Smash and is winding up, a pulsing red HDR aura
- * (core glow + rotating hexagonal rings) flashes around the racket so the
- * player can prepare to counter it.
+ * While the AI has planned a Smash and is winding up, a billboarded procedural
+ * fire aura (`TASK-020C`) rises around the racket — soft additive flame
+ * tongues, embers, and an HDR core that blooms, replacing the old flat hex
+ * rings + ink backing.
  */
 export function RivalRacket({ session }: { session: MatchSession }) {
   const sessionRef = useRef(session);
   const racketRef = useRef<Group>(null);
-  const auraRef = useRef<Group>(null);
-  const auraRingRef = useRef<Mesh>(null);
-  const auraOuterRef = useRef<Mesh>(null);
-  const auraCoreMatRef = useRef<MeshBasicMaterial>(null);
-  const auraRingMatRef = useRef<MeshBasicMaterial>(null);
-  const auraOuterMatRef = useRef<MeshBasicMaterial>(null);
+  const auraRef = useRef<Mesh>(null);
   const camera = useThree((state) => state.camera);
+  const reducedMotion = useEffectiveReducedMotion();
   const ramp = getToonRamp();
   // TASK-018: procedural blade sheen map.
   const quality = useUiStore((state) => state.quality);
   const textures = getSurfaceTextures(quality);
+
+  const auraAssets = useMemo(() => {
+    const geometry = createRivalAuraGeometry();
+    const material = createRivalAuraMaterial();
+    return { geometry, material };
+  }, []);
+
+  useEffect(
+    () => () => {
+      auraAssets.geometry.dispose();
+      auraAssets.material.dispose();
+    },
+    [auraAssets],
+  );
 
   useFrame(({ clock }) => {
     const activeSession = sessionRef.current;
@@ -70,27 +78,23 @@ export function RivalRacket({ session }: { session: MatchSession }) {
     }
 
     const progress = activeSession.rival.smashTelegraphProgress;
+    const pulse = reducedMotion
+      ? 0.5
+      : 0.5 + 0.5 * Math.sin(elapsed * (13 + progress * 12));
+    const intensity = (0.42 + 0.66 * progress) * (0.86 + 0.16 * pulse);
+    const scale =
+      RIVAL_AURA.baseScale +
+      progress * RIVAL_AURA.progressScale +
+      pulse * RIVAL_AURA.pulseScale;
+
     aura.position.set(racket.pos.x, racket.pos.y + bob, racket.pos.z + 0.04);
     aura.quaternion.copy(camera.quaternion);
+    aura.scale.set(RIVAL_AURA.width * scale, RIVAL_AURA.height * scale, 1);
 
-    const rage = 0.65 + progress * 0.35;
-    const pulse = 0.5 + 0.5 * Math.sin(elapsed * (13 + progress * 12));
-    aura.scale.setScalar(0.94 + progress * 0.14 + pulse * 0.1);
-    if (auraRingRef.current) {
-      auraRingRef.current.rotation.z = elapsed * (1.4 + progress * 2.2);
-    }
-    if (auraOuterRef.current) {
-      auraOuterRef.current.rotation.z = -elapsed * 1.1;
-    }
-    if (auraCoreMatRef.current) {
-      auraCoreMatRef.current.opacity = (0.18 + 0.16 * pulse) * rage;
-    }
-    if (auraRingMatRef.current) {
-      auraRingMatRef.current.opacity = (0.72 + 0.26 * pulse) * rage;
-    }
-    if (auraOuterMatRef.current) {
-      auraOuterMatRef.current.opacity = (0.3 + 0.3 * (1 - pulse)) * rage;
-    }
+    const material = aura.material as ShaderMaterial;
+    material.uniforms.uTime.value = reducedMotion ? 0 : elapsed;
+    material.uniforms.uIntensity.value = intensity;
+    material.uniforms.uProgress.value = progress;
   });
 
   return (
@@ -117,60 +121,15 @@ export function RivalRacket({ session }: { session: MatchSession }) {
         </group>
       </group>
 
-      {/* [B-04] Rival Smash telegraph aura (visible only during windup). */}
-      <group ref={auraRef} visible={false}>
-        <mesh renderOrder={22} position={[0, 0, -0.02]}>
-          <circleGeometry args={[0.47, 24]} />
-          <meshBasicMaterial
-            ref={auraCoreMatRef}
-            color={AURA_CORE_COLOR}
-            transparent
-            opacity={0}
-            depthTest={false}
-            depthWrite={false}
-            side={DoubleSide}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh ref={auraRingRef} renderOrder={23} position={[0, 0, 0.01]}>
-          <ringGeometry args={[0.48, 0.6, 6]} />
-          <meshBasicMaterial
-            ref={auraRingMatRef}
-            color={AURA_RING_COLOR}
-            transparent
-            opacity={0}
-            depthTest={false}
-            depthWrite={false}
-            side={DoubleSide}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh ref={auraOuterRef} renderOrder={24} position={[0, 0, 0.02]}>
-          <ringGeometry args={[0.7, 0.76, 6]} />
-          <meshBasicMaterial
-            ref={auraOuterMatRef}
-            color={AURA_OUTER_COLOR}
-            transparent
-            opacity={0}
-            depthTest={false}
-            depthWrite={false}
-            side={DoubleSide}
-            toneMapped={false}
-          />
-        </mesh>
-        {/* Ink backing so the red aura stays readable on the bright grass. */}
-        <mesh renderOrder={21} position={[0, 0, -0.03]}>
-          <ringGeometry args={[0.455, 0.62, 6]} />
-          <meshBasicMaterial
-            color={INK}
-            transparent
-            opacity={0.35}
-            depthTest={false}
-            depthWrite={false}
-            side={DoubleSide}
-          />
-        </mesh>
-      </group>
+      {/* [B-04] Rival Smash telegraph fire aura (visible only during windup). */}
+      <mesh
+        ref={auraRef}
+        geometry={auraAssets.geometry}
+        material={auraAssets.material}
+        visible={false}
+        frustumCulled={false}
+        renderOrder={21}
+      />
     </>
   );
 }
