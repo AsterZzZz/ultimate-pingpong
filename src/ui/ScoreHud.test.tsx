@@ -22,4 +22,24 @@ describe('ScoreHud', () => {
     expect(container.textContent).toContain('SERVE: YOU');
     expect(container.querySelectorAll('.pip--filled')).toHaveLength(3);
   });
+
+  it('announces score state to assistive tech via a polite live region', () => {
+    const { container } = render(
+      <ScoreHud
+        playerScore={2}
+        rivalScore={1}
+        pointsToWin={7}
+        rallyCount={4}
+        server="rival"
+      />,
+    );
+
+    const live = container.querySelector('.sr-only[aria-live="polite"]');
+    expect(live?.textContent).toContain('Score: you 2, rival 1.');
+    expect(live?.textContent).toContain('Rally 4.');
+    expect(live?.textContent).toContain('Rival serve.');
+    expect(container.querySelector('.score-hud__score')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
 });

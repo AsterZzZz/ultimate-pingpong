@@ -21,7 +21,7 @@ export function PausePanel() {
         </h2>
 
         <div className="pause-panel__top-actions">
-          <button className="btn btn--primary" type="button" onClick={togglePause}>
+          <button className="btn btn--primary" type="button" onClick={togglePause} autoFocus>
             Resume
           </button>
           <button className="btn" type="button" onClick={startMatch}>

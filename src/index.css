@@ -5,7 +5,7 @@
   --ink-soft: #10142c;
   --indigo: #151a3d;
   --paper: #f5f1e6;
-  --muted: #a9aec7;
+  --muted: #b8bdd6;
   --cyan: #2ee6d6;
   --vermilion: #ff5a3c;
   --gold: #ffd447;
@@ -15,6 +15,18 @@
 
 * {
   box-sizing: border-box;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 html,
@@ -95,7 +107,7 @@ button {
 .eyebrow {
   margin: 0 0 0.85rem;
   color: var(--cyan);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.26em;
 }
@@ -174,9 +186,9 @@ button {
 
 .menu-note {
   margin: 1.4rem 0 0;
-  color: rgba(169, 174, 199, 0.75);
+  color: var(--muted);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -199,7 +211,7 @@ button {
 
 .menu-records__label {
   color: var(--muted);
-  font-size: 0.62rem;
+  font-size: 0.7rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
@@ -242,7 +254,7 @@ button {
 }
 
 .score-hud__label {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 900;
   letter-spacing: 0.18em;
 }
@@ -297,8 +309,8 @@ button {
 .score-hud__meta {
   margin-top: 0.35rem;
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.62rem;
-  letter-spacing: 0.16em;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
   color: var(--muted);
   text-transform: uppercase;
 }
@@ -320,8 +332,8 @@ button {
 .ai-meter__label {
   color: var(--muted);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.58rem;
-  letter-spacing: 0.16em;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
 }
 
 .ai-meter__bars {
@@ -330,9 +342,9 @@ button {
 }
 
 .ai-meter__bar {
-  width: 0.36rem;
-  height: 0.8rem;
-  background: rgba(245, 241, 230, 0.14);
+  width: 0.4rem;
+  height: 0.9rem;
+  background: rgba(245, 241, 230, 0.16);
   transform: skewX(-12deg);
 }
 
@@ -341,9 +353,9 @@ button {
 }
 
 .ai-meter__value {
-  min-width: 2.2rem;
+  min-width: 2.5rem;
   color: var(--gold);
-  font-size: 0.62rem;
+  font-size: 0.74rem;
   text-align: right;
 }
 
@@ -370,13 +382,13 @@ button {
 .controls-hint--compact {
   pointer-events: none;
   margin: 0;
-  padding: 0.55rem 0.75rem;
+  padding: 0.6rem 0.8rem;
   color: var(--muted);
-  background: rgba(8, 10, 22, 0.72);
+  background: rgba(8, 10, 22, 0.82);
   border: 1px solid var(--line);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -392,6 +404,7 @@ button {
   pointer-events: auto;
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: grid;
   place-items: center;
   padding: 1.25rem;
@@ -425,8 +438,9 @@ button {
 
 .controls-panel__close {
   min-width: auto;
-  padding: 0.55rem 0.8rem;
-  font-size: 0.65rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.72rem;
 }
 
 .controls-list {
@@ -447,7 +461,7 @@ button {
 .controls-list dt {
   color: var(--cyan);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -457,15 +471,16 @@ button {
   margin: 0;
   color: var(--paper);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.86rem;
-  line-height: 1.4;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .controls-panel__note {
   margin: 1rem 0 0;
   color: var(--muted);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.74rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
 
 .match-modal {
@@ -499,7 +514,7 @@ button {
   margin: 0.8rem 0 1.3rem;
   color: var(--muted);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   line-height: 1.5;
 }
 
@@ -511,12 +526,12 @@ button {
 
 .volume-control {
   display: grid;
-  grid-template-columns: 7.2rem 1fr 2.6rem;
+  grid-template-columns: 7.6rem 1fr 2.6rem;
   align-items: center;
   gap: 0.65rem;
   color: var(--muted);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.68rem;
+  font-size: 0.76rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -524,30 +539,130 @@ button {
 .volume-control__slider {
   pointer-events: auto;
   width: 100%;
+  min-height: 1.75rem;
   accent-color: var(--cyan);
   cursor: pointer;
 }
 
 .volume-control__value {
   color: var(--paper);
-  font-size: 0.66rem;
+  font-size: 0.74rem;
   text-align: right;
 }
 
 /* TASK-010: settings, pause, result, serve hint */
+/* TASK-011: READY / serve cue and first-rally coach hint */
 .serve-hint {
   align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  min-width: 12rem;
   margin: 0.65rem 0 0;
-  padding: 0.35rem 0.7rem;
+  padding: 0.45rem 1rem 0.55rem;
   color: var(--gold);
-  background: rgba(8, 10, 22, 0.68);
-  border: 1px solid rgba(255, 212, 71, 0.35);
+  background: rgba(8, 10, 22, 0.86);
+  border: 1px solid rgba(255, 212, 71, 0.55);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   pointer-events: none;
+  text-align: center;
+}
+
+.ready-cue__eyebrow {
+  color: var(--paper);
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.32em;
+}
+
+.ready-cue__serve {
+  color: var(--gold);
+  font-size: 0.76rem;
+  letter-spacing: 0.18em;
+}
+
+.ready-cue__track {
+  width: 100%;
+  height: 0.22rem;
+  margin-top: 0.18rem;
+  overflow: hidden;
+  background: rgba(245, 241, 230, 0.18);
+}
+
+.ready-cue__sweep {
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: var(--gold);
+  transform: translateX(-110%);
+  animation-name: ready-cue-sweep;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  animation-iteration-count: infinite;
+}
+
+@keyframes ready-cue-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(230%);
+  }
+}
+
+.coach-hint {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(40rem, 94%);
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.85rem;
+  color: var(--paper);
+  background: rgba(8, 10, 22, 0.86);
+  border: 1px solid rgba(245, 241, 230, 0.34);
+  border-left: 0.3rem solid var(--cyan);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  text-align: left;
+}
+
+.coach-hint--marker {
+  border-left-color: var(--gold);
+}
+
+.coach-hint--smash {
+  border-left-color: var(--vermilion);
+}
+
+.coach-hint__label {
+  flex: none;
+  padding: 0.16rem 0.42rem;
+  color: var(--ink);
+  background: var(--cyan);
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.coach-hint--marker .coach-hint__label {
+  background: var(--gold);
+}
+
+.coach-hint--smash .coach-hint__label {
+  color: var(--paper);
+  background: var(--vermilion);
+}
+
+.coach-hint__text {
+  color: var(--paper);
 }
 
 .settings-panel {
@@ -603,15 +718,15 @@ button {
   gap: 1rem;
   color: var(--muted);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.68rem;
+  font-size: 0.76rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .settings-toggle__input {
   pointer-events: auto;
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1.25rem;
+  height: 1.25rem;
   accent-color: var(--cyan);
   cursor: pointer;
 }
@@ -620,14 +735,23 @@ button {
   pointer-events: auto;
   cursor: pointer;
   min-width: 6.5rem;
+  min-height: 2.25rem;
   padding: 0.3rem 0.5rem;
   color: var(--paper);
   background: rgba(8, 10, 22, 0.82);
   border: 1px solid var(--line);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.68rem;
+  font-size: 0.76rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.btn:focus-visible,
+.settings-select:focus-visible,
+.volume-control__slider:focus-visible,
+.settings-toggle__input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
 
 .pause-panel__top-actions {
@@ -647,7 +771,7 @@ button {
   margin: 0.9rem 0 0;
   color: var(--muted);
   font-family: 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.8rem;
+  font-size: 0.88rem;
   line-height: 1.5;
 }
 
@@ -658,7 +782,7 @@ button {
 .match-result__streak {
   margin: 0.85rem 0 1.2rem;
   color: var(--gold);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   font-weight: 900;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -797,6 +921,12 @@ button {
   .impact-callout__banner {
     animation: none;
   }
+
+  .ready-cue__sweep {
+    width: 100%;
+    transform: none;
+    animation: none;
+  }
 }
 
 .app-shell--reduced-motion *,
@@ -810,4 +940,38 @@ button {
 
 .app-shell--reduced-motion .impact-callout__banner {
   animation: none;
+}
+
+.app-shell--reduced-motion .ready-cue__sweep {
+  width: 100%;
+  transform: none;
+  animation: none;
+}
+
+/* TASK-011: higher-contrast overrides for users who request them. */
+@media (prefers-contrast: more) {
+  :root {
+    --line: rgba(245, 241, 230, 0.55);
+    --muted: #e2e5f2;
+  }
+
+  .score-hud,
+  .ai-meter,
+  .controls-hint--compact,
+  .serve-hint,
+  .coach-hint {
+    background: rgba(5, 7, 16, 0.96);
+  }
+
+  .pip {
+    border-color: var(--paper);
+  }
+
+  .ai-meter__bar {
+    background: rgba(245, 241, 230, 0.36);
+  }
+
+  .btn {
+    border-color: var(--paper);
+  }
 }

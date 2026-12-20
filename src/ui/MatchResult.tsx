@@ -51,7 +51,7 @@ export function MatchResult() {
         </p>
 
         <div className="match-modal__actions">
-          <button className="btn btn--primary" type="button" onClick={startMatch}>
+          <button className="btn btn--primary" type="button" onClick={startMatch} autoFocus>
             Rematch
           </button>
           <button className="btn btn--ghost" type="button" onClick={returnToMenu}>

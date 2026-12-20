@@ -129,10 +129,10 @@ export function PreferredAimMarker({ session }: { session: MatchSession }) {
       );
     }
     if (ringMatRef.current) {
-      ringMatRef.current.opacity = aligned ? 1 : 0.72 + pulse * 0.18;
+      ringMatRef.current.opacity = aligned ? 1 : 0.78 + pulse * 0.18;
     }
     if (coreMatRef.current) {
-      coreMatRef.current.opacity = aligned ? 1 : 0.65 + pulse * 0.15;
+      coreMatRef.current.opacity = aligned ? 1 : 0.72 + pulse * 0.16;
     }
 
     const ping = pingRef.current;
@@ -157,14 +157,14 @@ export function PreferredAimMarker({ session }: { session: MatchSession }) {
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, 0]}>
           <ringGeometry
             args={[
-              AIM.markerInnerRadius - 0.014,
-              AIM.markerOuterRadius + 0.016,
+              AIM.markerInnerRadius - 0.018,
+              AIM.markerOuterRadius + 0.022,
               4,
               1,
               Math.PI / 4,
             ]}
           />
-          <meshBasicMaterial color={INK} transparent opacity={0.55} depthWrite={false} />
+          <meshBasicMaterial color={INK} transparent opacity={0.68} depthWrite={false} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry
@@ -178,7 +178,11 @@ export function PreferredAimMarker({ session }: { session: MatchSession }) {
             depthWrite={false}
           />
         </mesh>
-        <mesh position={[0, 0.004, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <mesh position={[0, 0.002, 0]} rotation={[0, Math.PI / 4, 0]}>
+          <boxGeometry args={[AIM.markerCoreSize + 0.018, 0.008, AIM.markerCoreSize + 0.018]} />
+          <meshBasicMaterial color={INK} transparent opacity={0.6} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, 0.005, 0]} rotation={[0, Math.PI / 4, 0]}>
           <boxGeometry args={[AIM.markerCoreSize, 0.01, AIM.markerCoreSize]} />
           <meshBasicMaterial
             ref={coreMatRef}

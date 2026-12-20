@@ -137,6 +137,7 @@ describe('ui store', () => {
       },
       perfectCounters: 1,
       smashes: 4,
+      onboarding: { playerReturns: 2, markerHits: 1, smashes: 0 },
     });
 
     const state = useUiStore.getState();
@@ -151,7 +152,28 @@ describe('ui store', () => {
     expect(state.longestRally).toBe(9);
     expect(state.perfectCounters).toBe(1);
     expect(state.smashes).toBe(4);
+    expect(state.onboarding).toEqual({ playerReturns: 2, markerHits: 1, smashes: 0 });
     expect(state.lastPoint?.reason).toBe('floor');
+  });
+
+  it('resets first-rally onboarding progress on a new match or menu return', () => {
+    useUiStore.getState().startMatch();
+    useUiStore.setState({ onboarding: { playerReturns: 3, markerHits: 2, smashes: 1 } });
+
+    useUiStore.getState().startMatch();
+    expect(useUiStore.getState().onboarding).toEqual({
+      playerReturns: 0,
+      markerHits: 0,
+      smashes: 0,
+    });
+
+    useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 1, smashes: 0 } });
+    useUiStore.getState().returnToMenu();
+    expect(useUiStore.getState().onboarding).toEqual({
+      playerReturns: 0,
+      markerHits: 0,
+      smashes: 0,
+    });
   });
 
   it('persists settings toggles, quality, and volumes across restart/menu and rehydration', () => {
