@@ -166,6 +166,78 @@ export const IMPACT: {
   burstFxMs: 420,
 };
 
+/**
+ * Camera Director (`B-05`, TASK-007) shot poses, smoothing, shake, and the
+ * ball-safe screen rectangle (NDC). Positions/targets are world-space.
+ */
+export const CAMERA = {
+  sideIso: {
+    position: { x: -5.1, y: 3.25, z: 0.35 },
+    target: { x: 0, y: 0.3, z: 0 },
+    fov: 40,
+  },
+  menuShowcase: {
+    radius: 5.55,
+    height: 3.05,
+    angularSpeed: 0.12,
+    startYawOffset: 0.24,
+    target: { x: 0, y: 0.32, z: 0 },
+    fov: 40,
+  },
+  pointOrbit: {
+    angularSpeed: 0.45,
+    resultAngularSpeed: 0.18,
+    target: { x: 0, y: 0.3, z: 0 },
+    fov: 40,
+  },
+  impactClose: {
+    offset: { x: -2.3, y: 1.2, z: 0.75 },
+    fov: 32,
+    counterOffset: { x: -2.0, y: 1.05, z: 0.65 },
+    counterFov: 30,
+  },
+  perfectPunch: {
+    positionWeight: 0.12,
+    targetWeight: 0.1,
+    fov: 38.2,
+  },
+  rivalPunch: {
+    position: { x: -3.2, y: 2.95, z: 2.2 },
+    target: { x: 0, y: 0.35, z: -0.6 },
+    fov: 37.5,
+  },
+  smoothingSeconds: {
+    cutReturn: 0.09,
+    punchAttack: 0.028,
+    punchReturn: 0.11,
+    orbitActive: 0.05,
+    orbitReturn: 0.16,
+    defaultReturn: 0.12,
+    menu: 0.35,
+  },
+  safety: {
+    /* Comfort NDC rect: blending toward SIDE_ISO begins here. */
+    comfortX: 0.6,
+    comfortMinY: -0.5,
+    comfortMaxY: 0.54,
+    /* Safe NDC rect: by this boundary the camera is fully back on SIDE_ISO. */
+    safeX: 0.78,
+    safeMinY: -0.68,
+    safeMaxY: 0.72,
+  },
+  shake: {
+    maxAmplitude: 0.08,
+    durationMs: 180,
+    frequencyHz: 30,
+    normal: 0.01,
+    perfectReturn: 0.022,
+    smash: 0.055,
+    perfectCounter: 0.075,
+    rivalSmash: 0.038,
+    shank: 0.014,
+  },
+} as const;
+
 export const AI = {
   baseSkill: 0.5,
   reactionDelayMsAtSkill0: 260,

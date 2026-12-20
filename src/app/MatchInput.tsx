@@ -33,7 +33,14 @@ export function MatchInput({ session }: { session: MatchSession }) {
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (!gameplayActive()) {
+      const ui = useUiStore.getState();
+      if (
+        !gameplayActive() ||
+        ui.impactActive ||
+        session.engine.state.phase !== 'rally'
+      ) {
+        // Keep the reticle stable while impact cutaways or point orbits move
+        // the camera (raycasting uses the current camera pose).
         return;
       }
 

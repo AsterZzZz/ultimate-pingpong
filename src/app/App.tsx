@@ -1,6 +1,8 @@
 import { Canvas } from '@react-three/fiber';
 import { useState } from 'react';
 import { MatchSession } from '../game/matchSession';
+import { CameraDirector } from '../render/cameraDirector';
+import { CameraRig } from '../render/CameraRig';
 import { MainMenu } from '../ui/MainMenu';
 import { MatchOverlay } from '../ui/MatchOverlay';
 import { Effects } from './Effects';
@@ -15,8 +17,9 @@ import { ImpactDirector } from './timeController';
 export function App() {
   const [session] = useState(() => new MatchSession());
   const [director] = useState(() => new ImpactDirector());
+  const [cameraDirector] = useState(() => new CameraDirector());
   const screen = useUiStore((state) => state.screen);
-  useDevDebugBridge(session, director);
+  useDevDebugBridge(session, director, cameraDirector);
 
   return (
     <div className="app-shell">
@@ -30,6 +33,7 @@ export function App() {
           }}
         >
           <MatchSimulation session={session} director={director} />
+          <CameraRig session={session} impact={director} director={cameraDirector} />
           <MatchScene session={session} director={director} />
           <TimingFlash session={session} director={director} />
           <MatchInput session={session} />
