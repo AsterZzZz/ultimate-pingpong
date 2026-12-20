@@ -35,12 +35,19 @@ export type PlayerCommand =
   | { type: 'smashUp'; atTick: number };
 
 export interface AiProfile {
+  /** Adaptive difficulty scalar D (0.15–0.95) or fixed baseline skill (0–1). */
   skill: number;
   reactionDelayTicks: number;
   missChance: number;
   weakChance: number;
   perfectChance: number;
   smashChance: number;
+  /** Max perceived-intercept offset on the strike plane (world units, 0 = exact). */
+  predictionNoise: number;
+  /** Racket movement speed cap (world units per second). */
+  maxSpeed: number;
+  /** 0..1 bias toward corner/deep aim targets. */
+  cornerAggression: number;
 }
 
 export type ImpactTier =

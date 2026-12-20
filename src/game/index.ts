@@ -1,3 +1,4 @@
+export * from './adaptiveAi';
 export * from './ai';
 export * from './aim';
 export * from './ballistics';

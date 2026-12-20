@@ -176,11 +176,12 @@ Freeze holds the simulation, racket pose, and ball at contact while the monochro
 - **Impact Director (`TASK-006`):** `src/app/timeController.ts` owns the real-ms presentation timeline (`idle | freeze | burst | slomo`), freeze/burst/slomo progress, contact, tier/callout cues, shank flag, and a `requestsCutaway` hint (camera shot selection implemented in `TASK-007` via `CameraDirector`; audio duck/burst cues implemented in `TASK-008` via `AudioManager.updateFrame`).
 - **Camera Director (`TASK-007`):** `src/render/cameraDirector.ts` owns shot selection, pose smoothing, orbit timing, shake, and safe-rect math; `src/render/CameraRig.tsx` applies the camera pose each frame before scene/FX rendering.
 - **Audio Manager (`TASK-008`):** `src/audio/AudioManager.ts` owns the lazy Web Audio graph (master headroom → limiter → destination; SFX/UI/music buses), pooled voices with cached synthesized buffers, freeze ducking/burst layer, Smash charge riser, pause suspend/resume, and clamped volume settings; `src/audio/synth.ts` renders the procedural recipes. `src/app/AudioController.tsx` provides DOM gesture/UI-click/store sync (`AudioDomSync`) and per-frame impact/charge wiring (`AudioController`).
+- **Adaptive AI (`TASK-009`):** `src/game/adaptiveAi.ts` owns the pure `AdaptiveDifficultyTracker` (performance metrics + bounded difficulty scalar D), the point-end update rule, and `createAdaptiveAiProfile(D)` parameter mapping; `MatchSession` feeds engine events to it and remaps the rival profile only on `point` events. No DOM/React/Three.js dependencies.
 - **Persistence:** versioned `localStorage` for settings and records, wrapped in safe parsing.
 
 ### Core Types (implemented in `src/game/types.ts`)
 
-`TASK-002` implemented the simulation shape; `TASK-003` added racket state and tick-stamped player commands; `TASK-004` added the baseline `AiProfile`, `MatchSession` orchestration (engine + player controller + rival AI + accumulator), and the live input/debug loop. Adaptive metrics (`PerformanceMetrics`) and the changing difficulty scalar arrive in `TASK-009`.
+`TASK-002` implemented the simulation shape; `TASK-003` added racket state and tick-stamped player commands; `TASK-004` added the baseline `AiProfile`, `MatchSession` orchestration (engine + player controller + rival AI + accumulator), and the live input/debug loop. `TASK-009` extended `AiProfile` with adaptive perception/movement fields (`predictionNoise`, `maxSpeed`, `cornerAggression`) and added `PerformanceMetrics`/`AdaptivePointUpdate` in `src/game/adaptiveAi.ts`.
 
 ```ts
 export interface Vec2 { x: number; z: number; }
@@ -209,12 +210,19 @@ export type PlayerCommand =
   | { type: 'smashUp'; atTick: number };
 
 export interface AiProfile {
+  /** Adaptive difficulty scalar D (0.15–0.95) or fixed baseline skill (0–1). */
   skill: number;
   reactionDelayTicks: number;
   missChance: number;
   weakChance: number;
   perfectChance: number;
   smashChance: number;
+  /** Max perceived-intercept offset on the strike plane (0 = exact). */
+  predictionNoise: number;
+  /** Racket movement speed cap in units/s. */
+  maxSpeed: number;
+  /** 0..1 bias toward corner/deep aim targets. */
+  cornerAggression: number;
 }
 
 export type ImpactTier =
@@ -367,9 +375,9 @@ export type GameEvent =
 
 ### Adaptive AI
 
-**TASK-004/005A baseline:** `AiController` uses a fixed skill profile (default `AI.baseSkill = 0.5`): reaction delay ~20 ticks (~167 ms), seeded miss/weak/perfect/smash probabilities derived linearly from `skill` (timed against `idealSwingTick`), exact intercept prediction, bounded racket auto-position, and a hitbox check at contact. Valid plans use `engine.applyHit`; a `miss` plan that still meets the racket hitbox uses `engine.applyMishit`; if the racket is out of reach the ball passes untouched. It never reads player input or alters physics. Difficulty is not adaptive yet; the HUD shows the profile skill (50%). `TASK-009` adds the performance metrics and bounded adaptive scalar below.
+**Fixed-skill baseline (`TASK-004`/`TASK-005A`, retained via explicit `aiSkill`):** `AiController` uses a fixed skill profile (default `AI.baseSkill = 0.5`): reaction delay ~20 ticks (~167 ms), seeded miss/weak/perfect/smash probabilities derived linearly from `skill` (timed against `idealSwingTick`), exact intercept prediction, bounded racket auto-position, and a hitbox check at contact. Valid plans use `engine.applyHit`; a `miss` plan that still meets the racket hitbox uses `engine.applyMishit`; if the racket is out of reach the ball passes untouched. It never reads player input or alters physics.
 
-The target adaptive AI perceives through delay and noise; it never reads player input or changes ball physics directly.
+The adaptive AI perceives through delay and noise; it never reads player input or changes ball physics directly.
 
 | Parameter | Low difficulty (0.15) | High difficulty (0.95) |
 |---|---|---|
@@ -394,6 +402,8 @@ D' = clamp(D + 0.06 * clamp((P - 0.5) / 0.5, -1, 1), 0.15, 0.95)
 ```
 
 A ±0.05 deadband around `P = 0.5` prevents oscillation. The HUD shows the current intensity so adaptation is transparent, not hidden cheating.
+
+**Implemented (`TASK-009`):** `src/game/adaptiveAi.ts` provides `AdaptiveDifficultyTracker`, `computeAdaptivePerformance`, `updateAdaptiveDifficulty`, and `createAdaptiveAiProfile(D)`. The tracker consumes engine events: `strikeZone` (side `player`) counts return opportunities; valid `hit` events (grade ≠ `MISS`) count successful player returns, power hits (`PERFECT_RETURN`, `SMASH`, `PERFECT_COUNTER`), and `GOOD`/`PERFECT` timing; `serve` (1) plus each `hit` gives the rally length; `point` events close the point and update D only then. Recent point-win rate uses the last `AI.adaptive.pointWindow = 6` points blended `0.6/0.4` with normalized score margin (`0.5 + 0.5 × (player − rival) / total`); rally length normalizes average hits against 8. `D` starts at `0.45` (`AI.adaptive.startDifficulty`), clamps to `0.15–0.95`, and updates with step `0.06` and ±`0.05` deadband. The mapped profile covers all table parameters linearly between the endpoints, plus weak/perfect timing rates (`0.28→0.08`, `0.08→0.45`). `AiController` targets a seeded noisy intercept (each axis ±`predictionNoise` world units), caps racket speed at `maxSpeed`, biases lateral/depth aim rolls toward corners with `cornerAggression`, and still resolves contact against the true intercept — so noise can cause fair misses but never teleports a hit. `MatchSession` starts adaptive by default with a fresh tracker per match/reset and remaps the rival profile at point end (explicit `aiSkill` keeps a fixed non-adaptive profile). `B-10` displays the live scalar (initial 45%) and the provisional result overlay shows the final AI level.
 
 ### Asset Strategy
 
@@ -440,7 +450,7 @@ Every major component gets a stable Block ID. Code files carry the matching head
 | `B-07` | DOM HUD | Score, pips, rally count, serve indicator; dims while impact is active | `src/ui/ScoreHud.tsx`, `MatchOverlay.tsx` |
 | `B-08` | 3D/DOM | Aim reticle on rival half (cyan, gold when on the marker) + small gold preferred diamond prize that relocates randomly each turn with hop/spin/ripple animation (5–10% rival miss bonus) + golden timing flash from ball (hidden during impact/pause); shank uses muted ink burst | `src/render/AimReticle.tsx`, `PreferredAimMarker.tsx`; `src/app/TimingFlash.tsx` + bloom/impact pass via `src/app/Effects.tsx`; model in `src/game/aim.ts` (`getPreferredMarkerTarget`, `isAimAligned`, `getPreferredAimPrecision`), `playerController.ts`, `ai.ts` (`getEffectiveAiMissChance`), `AIM`/`AI` tuning |
 | `B-09` | DOM HUD | Impact callout banner ("PERFECT!", "SMASH!", "PERFECT COUNTER!", "RIVAL SMASH!") | `src/ui/ImpactCallout.tsx` |
-| `B-10` | DOM HUD | AI intensity meter | `src/ui/AiIntensityMeter.tsx` (shows fixed baseline skill 50% until TASK-009) |
+| `B-10` | DOM HUD | AI intensity meter (live adaptive difficulty scalar, starts 45%, clamped 15–95%) | `src/ui/AiIntensityMeter.tsx`; scalar in `src/game/adaptiveAi.ts` (`AdaptiveDifficultyTracker`), synced from `session.rival.profile.skill` at point end |
 | `B-11` | DOM Overlay | Pause and settings panel | provisional pause modal in `src/ui/MatchOverlay.tsx` (includes Master/SFX volume sliders from TASK-008); full `src/ui/PausePanel.tsx` in TASK-010 |
 | `B-12` | DOM Screen | Main menu (title + Start Match + How to Play; no eyebrow/tagline/debug note) | `src/ui/MainMenu.tsx` |
 | `B-13` | DOM Screen | Match result | provisional result modal in `src/ui/MatchOverlay.tsx`; full `src/ui/MatchResult.tsx` in TASK-010 |

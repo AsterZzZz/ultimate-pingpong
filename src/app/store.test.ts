@@ -14,7 +14,7 @@ describe('ui store', () => {
     expect(useUiStore.getState().playerScore).toBe(0);
     expect(useUiStore.getState().rivalScore).toBe(0);
     expect(useUiStore.getState().showControls).toBe(false);
-    expect(useUiStore.getState().aiIntensity).toBe(AI.baseSkill);
+    expect(useUiStore.getState().aiIntensity).toBe(AI.adaptive.startDifficulty);
     expect(useUiStore.getState().paused).toBe(false);
   });
 

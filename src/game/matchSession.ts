@@ -1,3 +1,4 @@
+import { AdaptiveDifficultyTracker, createAdaptiveAiProfile } from './adaptiveAi';
 import { AiController } from './ai';
 import { MatchEngine } from './engine';
 import { FixedStepAccumulator } from './loop';
@@ -13,7 +14,12 @@ export interface MatchSessionOptions {
   initialServer?: Side;
   readyTicks?: number;
   pointPauseTicks?: number;
+  /** Fixed skill profile; when provided, adaptive difficulty is disabled by default. */
   aiSkill?: number;
+  /** Enable point-end adaptive difficulty updates (default: true unless `aiSkill` is set). */
+  adaptive?: boolean;
+  /** Initial adaptive difficulty scalar D (default `AI.adaptive.startDifficulty`). */
+  initialDifficulty?: number;
   autoPosition?: boolean;
 }
 
@@ -29,21 +35,30 @@ export interface MatchAdvanceResult {
 
 /**
  * Pure session orchestration: fixed-step engine + player hit controller +
- * baseline rival AI + frame-time accumulator. Contains no React, DOM, or
- * Three.js dependencies so the whole loop is testable in Node.
+ * rival AI + frame-time accumulator. Contains no React, DOM, or Three.js
+ * dependencies so the whole loop is testable in Node. With adaptive mode on
+ * (default), engine events feed `AdaptiveDifficultyTracker` and the rival
+ * profile is remapped only when a point event arrives.
  */
 export class MatchSession {
   engine: MatchEngine;
   player: PlayerHitController;
   rival: AiController;
+  adaptive: AdaptiveDifficultyTracker | null;
   private readonly options: MatchSessionOptions;
   private readonly accumulator = new FixedStepAccumulator();
 
   constructor(options: MatchSessionOptions = {}) {
     this.options = { ...options };
     const seed = options.seed ?? 1;
+    const adaptiveEnabled = options.adaptive ?? options.aiSkill === undefined;
     this.engine = this.createEngine(seed);
     this.player = this.createPlayer(seed);
+    this.adaptive = adaptiveEnabled
+      ? new AdaptiveDifficultyTracker(
+          options.initialDifficulty ?? AI.adaptive.startDifficulty,
+        )
+      : null;
     this.rival = this.createRival(seed);
   }
 
@@ -63,6 +78,7 @@ export class MatchSession {
   reset(seed: number = this.options.seed ?? 1): void {
     this.engine = this.createEngine(seed);
     this.player = this.createPlayer(seed);
+    this.adaptive?.reset(this.options.initialDifficulty ?? AI.adaptive.startDifficulty);
     this.rival = this.createRival(seed);
     this.accumulator.reset();
   }
@@ -85,7 +101,13 @@ export class MatchSession {
         rivalHit = rivalResult.hit;
       }
 
-      events.push(...this.engine.drainEvents());
+      for (const event of this.engine.drainEvents()) {
+        const update = this.adaptive?.processEvent(event) ?? null;
+        if (update) {
+          this.rival.setProfile(createAdaptiveAiProfile(update.difficulty));
+        }
+        events.push(event);
+      }
     });
 
     return {
@@ -115,8 +137,15 @@ export class MatchSession {
   }
 
   private createRival(seed: number): AiController {
+    const rivalSeed = (seed ^ AI_SEED_SALT) >>> 0;
+    if (this.adaptive) {
+      return new AiController({
+        seed: rivalSeed,
+        profile: createAdaptiveAiProfile(this.adaptive.difficulty),
+      });
+    }
     return new AiController({
-      seed: (seed ^ AI_SEED_SALT) >>> 0,
+      seed: rivalSeed,
       skill: this.options.aiSkill ?? AI.baseSkill,
     });
   }

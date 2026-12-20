@@ -61,7 +61,7 @@ export function createInitialUiState() {
     rivalScore: 0,
     rallyCount: 0,
     server: 'player' as Side,
-    aiIntensity: AI.baseSkill,
+    aiIntensity: AI.adaptive.startDifficulty,
     pointsToWin: RULES.pointsToWin,
     longestRally: 0,
     winner: null as Side | null,

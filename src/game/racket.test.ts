@@ -97,6 +97,18 @@ describe('racket auto-positioning', () => {
     ).toBe(false);
   });
 
+  it('caps movement speed to an optional adaptive maxSpeed', () => {
+    const racket = createRacket('rival');
+    setRacketTarget(racket, { x: 1.2, y: 1.4, z: 0 });
+
+    for (let tick = 0; tick < 300; tick += 1) {
+      stepRacket(racket, 1 / 120, 2.0);
+      expect(Math.hypot(racket.vel.x, racket.vel.y)).toBeLessThanOrEqual(2.0 + 1e-6);
+    }
+    expect(racket.pos.x).toBeCloseTo(1.2, 2);
+    expect(racket.pos.y).toBeCloseTo(1.4, 2);
+  });
+
   it('returns to idle when the target is cleared', () => {
     const racket = createRacket('player');
     setRacketTarget(racket, { x: 1.2, y: 1.4, z: 0 });

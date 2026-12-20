@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createAdaptiveAiProfile } from './adaptiveAi';
 import { AiController, createAiProfile, getEffectiveAiMissChance } from './ai';
 import { MatchEngine } from './engine';
 import { predictIntercept } from './prediction';
@@ -339,5 +340,217 @@ describe('AiController', () => {
 
     expect(first.hit).toEqual(second.hit);
     expect(first.events).toEqual(second.events);
+  });
+});
+
+describe('AiController adaptive difficulty integration', () => {
+  it('uses the adaptive reaction delay endpoints (340 ms low, 90 ms high)', () => {
+    const lowProfile = {
+      ...createAdaptiveAiProfile(AI.adaptive.minDifficulty),
+      missChance: 0,
+      weakChance: 0,
+      perfectChance: 0,
+      smashChance: 0,
+      predictionNoise: 0,
+    };
+    const highProfile = {
+      ...createAdaptiveAiProfile(AI.adaptive.maxDifficulty),
+      missChance: 0,
+      weakChance: 0,
+      perfectChance: 0,
+      smashChance: 0,
+      predictionNoise: 0,
+    };
+
+    const low = runAiAgainstPlayerServe(7, lowProfile);
+    const high = runAiAgainstPlayerServe(7, highProfile);
+
+    expect(lowProfile.reactionDelayTicks).toBe(41);
+    expect(highProfile.reactionDelayTicks).toBe(11);
+    expect(low.firstWindupTick).toBe(1 + lowProfile.reactionDelayTicks);
+    expect(high.firstWindupTick).toBe(1 + highProfile.reactionDelayTicks);
+    expect(low.hit).not.toBeNull();
+    expect(high.hit).not.toBeNull();
+  });
+
+  it('applies seeded prediction noise to racket targeting without touching physics', () => {
+    const run = (noise: number, seed = 5) => {
+      const engine = new MatchEngine({
+        seed: 42,
+        initialServer: 'player',
+        readyTicks: 1,
+      });
+      const ai = new AiController({
+        seed,
+        profile: {
+          ...goodReturnProfile,
+          reactionDelayTicks: 0,
+          predictionNoise: noise,
+          maxSpeed: RACKET.maxSpeed,
+          cornerAggression: 0,
+        },
+      });
+      engine.step();
+      engine.drainEvents();
+      const prediction = predictIntercept(engine.state.ball, 'rival');
+      const ballBefore = { pos: { ...engine.state.ball.pos }, vel: { ...engine.state.ball.vel } };
+      ai.update(engine);
+      return {
+        prediction,
+        ballBefore,
+        ballAfter: { pos: { ...engine.state.ball.pos }, vel: { ...engine.state.ball.vel } },
+        target: { ...ai.racket.target },
+      };
+    };
+
+    const exact = run(0);
+    const noisy = run(AI.adaptive.parameters.predictionNoise.low);
+    const noisyAgain = run(AI.adaptive.parameters.predictionNoise.low);
+
+    expect(exact.prediction).not.toBeNull();
+    if (!exact.prediction) return;
+    const intercept = exact.prediction.position;
+    expect(exact.target.x).toBeCloseTo(
+      Math.min(Math.max(intercept.x, -RACKET.reachX), RACKET.reachX),
+      8,
+    );
+    expect(exact.target.y).toBeCloseTo(
+      Math.min(Math.max(intercept.y, RACKET.minY), RACKET.maxY),
+      8,
+    );
+
+    expect(noisy.target).toEqual(noisyAgain.target);
+    expect(Math.abs(noisy.target.x - exact.target.x)).toBeLessThanOrEqual(0.35 + 1e-8);
+    expect(Math.abs(noisy.target.y - exact.target.y)).toBeLessThanOrEqual(0.35 + 1e-8);
+    expect(
+      Math.abs(noisy.target.x - exact.target.x) +
+        Math.abs(noisy.target.y - exact.target.y),
+    ).toBeGreaterThan(0);
+    // AI perception never mutates the physical ball.
+    expect(noisy.ballAfter).toEqual(noisy.ballBefore);
+    expect(exact.ballAfter).toEqual(noisy.ballAfter);
+  });
+
+  it('caps rival racket movement at the adaptive maxSpeed', () => {
+    const engine = new MatchEngine({
+      seed: 42,
+      initialServer: 'player',
+      readyTicks: 1,
+    });
+    const ai = new AiController({
+      seed: 7,
+      profile: {
+        ...goodReturnProfile,
+        reactionDelayTicks: 0,
+        predictionNoise: 0,
+        maxSpeed: 2.0,
+      },
+    });
+
+    engine.step();
+    engine.drainEvents();
+    ai.update(engine);
+
+    let maxObserved = 0;
+    for (let tick = 0; tick < 60; tick += 1) {
+      engine.step();
+      ai.update(engine);
+      engine.drainEvents();
+      maxObserved = Math.max(maxObserved, Math.hypot(ai.racket.vel.x, ai.racket.vel.y));
+    }
+
+    expect(maxObserved).toBeLessThanOrEqual(2.0 + 1e-6);
+    expect(maxObserved).toBeGreaterThan(0);
+  });
+
+  it('produces fair misses from noisy perception even with zero planned miss chance', () => {
+    let misses = 0;
+    let rivalHits = 0;
+
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const engine = new MatchEngine({
+        seed: 42,
+        initialServer: 'player',
+        readyTicks: 1,
+        pointPauseTicks: 1,
+      });
+      const ai = new AiController({
+        seed,
+        profile: {
+          ...createAdaptiveAiProfile(AI.adaptive.minDifficulty),
+          missChance: 0,
+          weakChance: 0,
+          perfectChance: 0,
+          smashChance: 0,
+          reactionDelayTicks: 0,
+          predictionNoise: 1.5,
+        },
+      });
+      let rallyRivalHits = 0;
+
+      engine.step();
+      engine.drainEvents();
+      ai.update(engine);
+
+      for (let tick = 0; tick < 400 && engine.state.phase === 'rally'; tick += 1) {
+        engine.step();
+        const result = ai.update(engine);
+        engine.drainEvents();
+        if (result.hit) {
+          rallyRivalHits += 1;
+          rivalHits += 1;
+        }
+      }
+
+      const lastPoint = engine.state.lastPoint;
+      const missedContact =
+        rallyRivalHits === 0 &&
+        lastPoint?.winner === 'player' &&
+        (lastPoint.reason === 'floor' || lastPoint.reason === 'whiff');
+      if (missedContact) {
+        misses += 1;
+      }
+    }
+
+    expect(rivalHits).toBeGreaterThan(0);
+    expect(misses).toBeGreaterThan(0);
+  });
+
+  it('biases aim targets toward corners and depth as corner aggression rises', () => {
+    const meanAbsX = (aggression: number) => {
+      let sum = 0;
+      let count = 0;
+      for (let seed = 1; seed <= 30; seed += 1) {
+        const result = runAiAgainstPlayerServe(seed, {
+          ...createAdaptiveAiProfile(0.95),
+          reactionDelayTicks: 10,
+          missChance: 0,
+          weakChance: 0,
+          perfectChance: 0,
+          smashChance: 0,
+          predictionNoise: 0,
+          cornerAggression: aggression,
+        });
+        if (result.hit) {
+          sum += Math.abs(result.hit.aimTarget.x);
+          count += 1;
+        }
+      }
+      return sum / Math.max(count, 1);
+    };
+
+    expect(meanAbsX(0.85)).toBeGreaterThan(meanAbsX(0.15));
+  });
+
+  it('swaps parameters when setProfile is called', () => {
+    const ai = new AiController({ seed: 9, skill: 0.5 });
+    expect(ai.profile.skill).toBe(0.5);
+    expect(ai.profile.predictionNoise).toBe(0);
+
+    const high = createAdaptiveAiProfile(0.95);
+    ai.setProfile(high);
+    expect(ai.profile).toEqual(high);
+    expect(ai.profile.skill).toBeCloseTo(0.95, 8);
+    expect(ai.profile.smashChance).toBeCloseTo(0.55, 8);
   });
 });

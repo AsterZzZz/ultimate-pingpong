@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createAdaptiveAiProfile } from './adaptiveAi';
 import { MatchSession } from './matchSession';
+import { AI } from './tuning';
 import type { GameEvent } from './types';
 
 function advanceFrames(session: MatchSession, frames: number, events: GameEvent[] = []): GameEvent[] {
@@ -100,5 +102,130 @@ describe('MatchSession', () => {
     expect(a.state).toEqual(b.state);
     expect(a.events).toEqual(b.events);
     expect(a.state).not.toEqual(c.state);
+  });
+});
+
+describe('MatchSession adaptive AI', () => {
+  it('starts adaptive sessions at D = 0.45 with a matching rival profile', () => {
+    const session = new MatchSession({ seed: 42 });
+    expect(session.adaptive).not.toBeNull();
+    expect(session.adaptive?.difficulty).toBeCloseTo(AI.adaptive.startDifficulty, 8);
+    expect(session.rival.profile).toEqual(
+      createAdaptiveAiProfile(AI.adaptive.startDifficulty),
+    );
+  });
+
+  it('updates rival intensity only at point end and clamps the scalar', () => {
+    const session = new MatchSession({
+      seed: 99,
+      readyTicks: 1,
+      pointPauseTicks: 1,
+    });
+    const events: GameEvent[] = [];
+    let firstPointTick: number | null = null;
+
+    for (
+      let frame = 0;
+      frame < 60 * 30 && firstPointTick === null;
+      frame += 1
+    ) {
+      const frameEvents = session.advance(1000 / 60).events;
+      events.push(...frameEvents);
+      const point = frameEvents.find((event) => event.type === 'point');
+      if (point) {
+        firstPointTick = point.tick;
+      }
+    }
+
+    expect(firstPointTick).not.toBeNull();
+    const difficulty = session.adaptive?.difficulty ?? 0;
+    expect(difficulty).toBeGreaterThanOrEqual(AI.adaptive.minDifficulty);
+    expect(difficulty).toBeLessThanOrEqual(AI.adaptive.maxDifficulty);
+    expect(session.rival.profile.skill).toBeCloseTo(difficulty, 8);
+    // With no player input the rival wins points, so the rival eases off.
+    expect(difficulty).toBeLessThan(AI.adaptive.startDifficulty);
+
+    const afterFirstPoint = session.rival.profile;
+    const secondWave: GameEvent[] = [];
+    for (let frame = 0; frame < 60 * 30; frame += 1) {
+      secondWave.push(...session.advance(1000 / 60).events);
+      if (secondWave.some((event) => event.type === 'hit')) {
+        break;
+      }
+    }
+    // Non-point events do not remap the profile mid-rally.
+    expect(session.rival.profile).toEqual(afterFirstPoint);
+  });
+
+  it('keeps fixed-skill sessions non-adaptive when aiSkill is explicit', () => {
+    const session = new MatchSession({
+      seed: 42,
+      readyTicks: 1,
+      pointPauseTicks: 1,
+      aiSkill: 0.5,
+    });
+    const events: GameEvent[] = [];
+
+    for (let frame = 0; frame < 60 * 30; frame += 1) {
+      events.push(...session.advance(1000 / 60).events);
+      if (events.some((event) => event.type === 'point')) {
+        break;
+      }
+    }
+
+    expect(session.adaptive).toBeNull();
+    expect(events.some((event) => event.type === 'point')).toBe(true);
+    expect(session.rival.profile.skill).toBe(0.5);
+  });
+
+  it('resets adaptive difficulty with the match reset', () => {
+    const session = new MatchSession({
+      seed: 99,
+      readyTicks: 1,
+      pointPauseTicks: 1,
+    });
+    const events: GameEvent[] = [];
+
+    for (let frame = 0; frame < 60 * 30; frame += 1) {
+      events.push(...session.advance(1000 / 60).events);
+      if (events.some((event) => event.type === 'point')) {
+        break;
+      }
+    }
+    expect(session.adaptive?.difficulty).not.toBeCloseTo(AI.adaptive.startDifficulty, 8);
+
+    session.reset(99);
+    expect(session.adaptive?.difficulty).toBeCloseTo(AI.adaptive.startDifficulty, 8);
+    expect(session.rival.profile.skill).toBeCloseTo(AI.adaptive.startDifficulty, 8);
+  });
+
+  it('is deterministic for adaptive matches with the same seed', () => {
+    const run = () => {
+      const session = new MatchSession({
+        seed: 321,
+        readyTicks: 1,
+        pointPauseTicks: 1,
+      });
+      const events: GameEvent[] = [];
+      for (let frame = 0; frame < 60 * 120; frame += 1) {
+        events.push(...session.advance(1000 / 60).events);
+        if (events.filter((event) => event.type === 'point').length >= 3) {
+          break;
+        }
+      }
+      return {
+        events,
+        difficulty: session.adaptive?.difficulty,
+        profile: session.rival.profile,
+        state: session.engine.state,
+      };
+    };
+
+    const a = run();
+    const b = run();
+    expect(a.events).toEqual(b.events);
+    expect(a.difficulty).toBe(b.difficulty);
+    expect(a.profile).toEqual(b.profile);
+    expect(a.state).toEqual(b.state);
   });
 });

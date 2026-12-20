@@ -57,11 +57,18 @@ export function setRacketTarget(racket: RacketState, intercept: Vec3 | null): vo
 /**
  * Steps bounded auto-position movement: spring-damper steering clamped by
  * acceleration and speed, with position clamped to the reachable zone.
+ * `maxSpeed` lets the rival AI scale its movement cap with adaptive difficulty.
  */
-export function stepRacket(racket: RacketState, dtSeconds: number): void {
+export function stepRacket(
+  racket: RacketState,
+  dtSeconds: number,
+  maxSpeed: number = RACKET.maxSpeed,
+): void {
   if (dtSeconds <= 0) {
     return;
   }
+
+  const speedCap = maxSpeed > 0 ? maxSpeed : RACKET.maxSpeed;
 
   let ax =
     (racket.target.x - racket.pos.x) * RACKET.spring - racket.vel.x * RACKET.damping;
@@ -79,8 +86,8 @@ export function stepRacket(racket: RacketState, dtSeconds: number): void {
   racket.vel.y += ay * dtSeconds;
 
   const speed = Math.hypot(racket.vel.x, racket.vel.y);
-  if (speed > RACKET.maxSpeed) {
-    const scale = RACKET.maxSpeed / speed;
+  if (speed > speedCap) {
+    const scale = speedCap / speed;
     racket.vel.x *= scale;
     racket.vel.y *= scale;
   }

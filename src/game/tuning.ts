@@ -345,4 +345,41 @@ export const AI = {
   aimMaxX: 0.6,
   aimMinDepth: 0.5,
   aimMaxDepth: 1.15,
+  /**
+   * Adaptive AI (`TASK-009`).
+   * Scalar D starts at 0.45, stays within 0.15–0.95, and changes only at
+   * point end: D' = clamp(D + step * clamp((P - 0.5) / 0.5, -1, 1)).
+   * A ±deadband deadband around P = 0.5 holds D steady.
+   */
+  adaptive: {
+    startDifficulty: 0.45,
+    minDifficulty: 0.15,
+    maxDifficulty: 0.95,
+    step: 0.06,
+    deadband: 0.05,
+    pointWindow: 6,
+    rallyLengthTargetHits: 8,
+    weights: {
+      pointPressure: 0.35,
+      returnRate: 0.2,
+      rallyLength: 0.15,
+      powerRate: 0.2,
+      timingAccuracy: 0.1,
+    },
+    pointPressureWeights: {
+      recentWinRate: 0.6,
+      scoreMargin: 0.4,
+    },
+    /** Parameter endpoints at D = 0.15 (low) and D = 0.95 (high). */
+    parameters: {
+      reactionDelayMs: { low: 340, high: 90 },
+      maxSpeed: { low: 2.0, high: 4.5 },
+      predictionNoise: { low: 0.35, high: 0.03 },
+      errorRate: { low: 0.28, high: 0.04 },
+      smashChance: { low: 0.05, high: 0.55 },
+      cornerAggression: { low: 0.15, high: 0.85 },
+    },
+    weakRate: { low: 0.28, high: 0.08 },
+    perfectRate: { low: 0.08, high: 0.45 },
+  },
 } as const;

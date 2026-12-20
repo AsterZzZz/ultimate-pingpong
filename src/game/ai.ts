@@ -55,6 +55,9 @@ export function createAiProfile(skill: number): AiProfile {
     weakChance: lerp(AI.weakChanceAtSkill0, AI.weakChanceAtSkill1, s),
     perfectChance: lerp(AI.perfectChanceAtSkill0, AI.perfectChanceAtSkill1, s),
     smashChance: lerp(AI.smashChanceAtSkill0, AI.smashChanceAtSkill1, s),
+    predictionNoise: 0,
+    maxSpeed: RACKET.maxSpeed,
+    cornerAggression: 0,
   };
 }
 
@@ -80,21 +83,26 @@ interface AiPlan {
 }
 
 /**
- * Baseline rival AI.
+ * Rival AI controller.
  *
  * Reacts after `reactionDelayTicks`, predicts the intercept with the shared
- * predictor, auto-positions the rival racket, and executes a planned swing
- * with seeded timing/aim/shot choices. No adaptive difficulty yet; TASK-009
- * will drive `skill` from player performance.
+ * predictor, auto-positions the rival racket using the perceived (optionally
+ * noisy) intercept at `maxSpeed`, and executes a planned swing with seeded
+ * timing/aim/shot choices. The hitbox check always uses the true intercept, so
+ * perception noise can cause fair misses but never teleports a hit. Adaptive
+ * difficulty (`TASK-009`) drives the profile via `setProfile` at point end.
  */
 export class AiController {
   readonly racket: RacketState;
-  readonly profile: AiProfile;
+  profile: AiProfile;
   private rngState: number;
   private incomingKey: number | null = null;
   private reactAtTick: number | null = null;
   private plan: AiPlan | null = null;
+  /** True predicted intercept; the hitbox check always uses this. */
   private intercept: Vec3 | null = null;
+  /** Perceived intercept (true + seeded prediction noise) used for targeting. */
+  private perceivedIntercept: Vec3 | null = null;
   private resolved = false;
   private followThroughTicks = 0;
   private telegraphActive = false;
@@ -108,6 +116,11 @@ export class AiController {
     };
     this.racket = createRacket('rival');
     this.rngState = createRngState(options.seed ?? 1);
+  }
+
+  /** Applies a new profile, e.g. after a point-end adaptive difficulty update. */
+  setProfile(profile: AiProfile): void {
+    this.profile = { ...profile };
   }
 
   /** True after a Smash plan is chosen and before contact (telegraph window). */
@@ -138,11 +151,12 @@ export class AiController {
       this.reactAtTick = null;
       this.plan = null;
       this.intercept = null;
+      this.perceivedIntercept = null;
       this.resolved = false;
       this.telegraphActive = false;
       this.telegraphProgress = 0;
       setRacketTarget(this.racket, null);
-      stepRacket(this.racket, SIMULATION.fixedDt);
+      stepRacket(this.racket, SIMULATION.fixedDt, this.profile.maxSpeed);
       return result;
     }
 
@@ -151,6 +165,7 @@ export class AiController {
       this.reactAtTick = state.tick + this.profile.reactionDelayTicks;
       this.plan = null;
       this.intercept = null;
+      this.perceivedIntercept = null;
       this.resolved = false;
       this.telegraphActive = false;
       this.telegraphProgress = 0;
@@ -165,6 +180,7 @@ export class AiController {
       const prediction = predictIntercept(state.ball, 'rival');
       if (prediction) {
         this.intercept = prediction.position;
+        this.perceivedIntercept = this.applyPredictionNoise(prediction.position);
         const contactTick = state.tick + prediction.ticksUntil;
         this.plan = this.createPlan(contactTick, state.ball.aimPrecision);
         if (!this.plan.miss) {
@@ -211,11 +227,26 @@ export class AiController {
       this.followThroughTicks = RACKET.followThroughTicks;
     }
 
-    const tracking = !this.resolved && this.plan !== null && this.intercept !== null;
-    setRacketTarget(this.racket, tracking ? this.intercept : null);
-    stepRacket(this.racket, SIMULATION.fixedDt);
+    const tracking =
+      !this.resolved && this.plan !== null && this.perceivedIntercept !== null;
+    setRacketTarget(this.racket, tracking ? this.perceivedIntercept : null);
+    stepRacket(this.racket, SIMULATION.fixedDt, this.profile.maxSpeed);
 
     return result;
+  }
+
+  /**
+   * Adds seeded perception noise to the predicted intercept. Zero noise skips
+   * the RNG so the fixed-skill baseline keeps its original random stream.
+   */
+  private applyPredictionNoise(position: Vec3): Vec3 {
+    const noise = this.profile.predictionNoise;
+    if (!(noise > 0)) {
+      return { ...position };
+    }
+    const dx = (this.random() * 2 - 1) * noise;
+    const dy = (this.random() * 2 - 1) * noise;
+    return { x: position.x + dx, y: position.y + dy, z: position.z };
   }
 
   private createPlan(contactTick: number, aimPrecision: number): AiPlan {
@@ -223,9 +254,16 @@ export class AiController {
     const missRoll = this.random();
     const missChance = getEffectiveAiMissChance(profile.missChance, aimPrecision);
 
+    // Corner aggression biases lateral aim toward the edges and depth toward
+    // the opponent's end while consuming the same two seeded rolls as before.
+    const aggression = clamp(profile.cornerAggression, 0, 1);
+    const xRoll = this.random() * 2 - 1;
+    const zRoll = this.random();
+    const lateralRoll = Math.pow(Math.abs(xRoll), lerp(1, 0.4, aggression));
+    const depthRoll = Math.pow(zRoll, lerp(1, 0.55, aggression));
     const aimTarget: Vec2 = {
-      x: this.randomRange(-AI.aimMaxX, AI.aimMaxX),
-      z: this.randomRange(AI.aimMinDepth, AI.aimMaxDepth),
+      x: (xRoll < 0 ? -1 : 1) * lateralRoll * AI.aimMaxX,
+      z: lerp(AI.aimMinDepth, AI.aimMaxDepth, depthRoll),
     };
 
     if (missRoll < missChance) {
@@ -283,10 +321,6 @@ export class AiController {
     const result = nextRandom(this.rngState);
     this.rngState = result.state;
     return result.value;
-  }
-
-  private randomRange(min: number, max: number): number {
-    return min + (max - min) * this.random();
   }
 
   private randomInt(min: number, max: number): number {

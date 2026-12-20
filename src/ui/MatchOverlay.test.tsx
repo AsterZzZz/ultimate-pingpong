@@ -39,4 +39,20 @@ describe('MatchOverlay pause volume controls', () => {
     const { container } = render(<MatchOverlay />);
     expect(container.querySelectorAll('input[type="range"]')).toHaveLength(0);
   });
+
+  it('shows the final AI level on the result overlay', () => {
+    useUiStore.setState({
+      paused: false,
+      phase: 'matchEnd',
+      winner: 'player',
+      playerScore: 7,
+      rivalScore: 4,
+      longestRally: 11,
+      aiIntensity: 0.62,
+    });
+    const { container } = render(<MatchOverlay />);
+    expect(container.textContent).toContain('VICTORY!');
+    expect(container.textContent).toContain('Longest rally: 11 hits');
+    expect(container.textContent).toContain('Final AI level: 62%');
+  });
 });

@@ -149,7 +149,8 @@ export function MatchOverlay() {
               {playerScore} — {rivalScore}
             </p>
             <p className="match-modal__meta">
-              Longest rally: {longestRally} {longestRally === 1 ? 'hit' : 'hits'}
+              Longest rally: {longestRally} {longestRally === 1 ? 'hit' : 'hits'} · Final AI
+              level: {Math.round(aiIntensity * 100)}%
             </p>
             <div className="match-modal__actions">
               <button className="btn btn--primary" type="button" onClick={startMatch}>
