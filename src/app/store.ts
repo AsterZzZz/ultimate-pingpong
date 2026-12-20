@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { AI, AUDIO, RULES } from '../game/tuning';
 import {
+  RETICLE_SIZE_MAX,
+  RETICLE_SIZE_MIN,
   STORAGE_VERSION,
   loadRecords,
   loadSettings,
@@ -8,13 +10,14 @@ import {
   saveSettings,
   type PersistedSettings,
   type QualitySetting,
+  type ReticleStyle,
 } from '../persistence/storage';
 import type { ImpactTier, MatchPhase, PointResult } from '../game/types';
 import { createOnboardingState, type OnboardingState } from './onboarding';
 
 export type AppScreen = 'menu' | 'match';
 export type Side = 'player' | 'rival';
-export type { QualitySetting };
+export type { QualitySetting, ReticleStyle };
 
 export interface ImpactCalloutState {
   id: number;
@@ -59,6 +62,9 @@ export interface UiState extends MatchUiSnapshot {
   reducedMotion: boolean;
   timingFlash: boolean;
   quality: QualitySetting;
+  reticleStyle: ReticleStyle;
+  reticleSize: number;
+  coachHints: boolean;
   winStreak: number;
   bestStreak: number;
   matchesPlayed: number;
@@ -78,6 +84,9 @@ export interface UiState extends MatchUiSnapshot {
   toggleReducedMotion: () => void;
   toggleTimingFlash: () => void;
   setQuality: (value: QualitySetting) => void;
+  setReticleStyle: (value: ReticleStyle) => void;
+  setReticleSize: (value: number) => void;
+  toggleCoachHints: () => void;
   recordMatchResult: (result: MatchResultSummary) => void;
   togglePause: () => void;
   startImpact: (tier: ImpactTier) => void;
@@ -111,6 +120,9 @@ export function createInitialUiState() {
     reducedMotion: false,
     timingFlash: true,
     quality: 'auto' as QualitySetting,
+    reticleStyle: 'minimal' as ReticleStyle,
+    reticleSize: 1,
+    coachHints: true,
     winStreak: 0,
     bestStreak: 0,
     matchesPlayed: 0,
@@ -134,6 +146,9 @@ export function createHydratedUiState() {
     reducedMotion: settings.reducedMotion,
     timingFlash: settings.timingFlash,
     quality: settings.quality,
+    reticleStyle: settings.reticleStyle,
+    reticleSize: settings.reticleSize,
+    coachHints: settings.coachHints,
     winStreak: records.winStreak,
     bestStreak: records.bestStreak,
     matchesPlayed: records.matchesPlayed,
@@ -152,6 +167,17 @@ function normalizeQuality(value: string): QualitySetting {
   return value === 'low' || value === 'high' ? value : 'auto';
 }
 
+function normalizeReticleStyle(value: string): ReticleStyle {
+  return value === 'bold' ? 'bold' : 'minimal';
+}
+
+function clampReticleSize(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 1;
+  }
+  return Math.min(Math.max(value, RETICLE_SIZE_MIN), RETICLE_SIZE_MAX);
+}
+
 function settingsFrom(state: UiState): PersistedSettings {
   return {
     version: STORAGE_VERSION,
@@ -160,6 +186,9 @@ function settingsFrom(state: UiState): PersistedSettings {
     reducedMotion: state.reducedMotion,
     timingFlash: state.timingFlash,
     quality: state.quality,
+    reticleStyle: state.reticleStyle,
+    reticleSize: state.reticleSize,
+    coachHints: state.coachHints,
   };
 }
 
@@ -170,6 +199,9 @@ function pickSettings(state: UiState) {
     reducedMotion: state.reducedMotion,
     timingFlash: state.timingFlash,
     quality: state.quality,
+    reticleStyle: state.reticleStyle,
+    reticleSize: state.reticleSize,
+    coachHints: state.coachHints,
   };
 }
 
@@ -220,6 +252,18 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
   setQuality: (value) => {
     set({ quality: normalizeQuality(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  setReticleStyle: (value) => {
+    set({ reticleStyle: normalizeReticleStyle(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  setReticleSize: (value) => {
+    set({ reticleSize: clampReticleSize(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  toggleCoachHints: () => {
+    set((state) => ({ coachHints: !state.coachHints }));
     saveSettings(settingsFrom(get()));
   },
   recordMatchResult: (result) => {

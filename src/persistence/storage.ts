@@ -12,6 +12,10 @@ export const SETTINGS_STORAGE_KEY = 'ultimate-pingpong.settings';
 export const RECORDS_STORAGE_KEY = 'ultimate-pingpong.records';
 
 export type QualitySetting = 'auto' | 'low' | 'high';
+export type ReticleStyle = 'minimal' | 'bold';
+
+export const RETICLE_SIZE_MIN = 0.6;
+export const RETICLE_SIZE_MAX = 1.6;
 
 export interface PersistedSettings {
   version: typeof STORAGE_VERSION;
@@ -20,6 +24,9 @@ export interface PersistedSettings {
   reducedMotion: boolean;
   timingFlash: boolean;
   quality: QualitySetting;
+  reticleStyle: ReticleStyle;
+  reticleSize: number;
+  coachHints: boolean;
 }
 
 export interface PersistedRecords {
@@ -37,6 +44,9 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   reducedMotion: false,
   timingFlash: true,
   quality: 'auto',
+  reticleStyle: 'minimal',
+  reticleSize: 1,
+  coachHints: true,
 };
 
 export const DEFAULT_RECORDS: PersistedRecords = {
@@ -48,6 +58,7 @@ export const DEFAULT_RECORDS: PersistedRecords = {
 };
 
 const QUALITY_VALUES: readonly QualitySetting[] = ['auto', 'low', 'high'];
+const RETICLE_STYLE_VALUES: readonly ReticleStyle[] = ['minimal', 'bold'];
 
 function getLocalStorage(): Storage | null {
   try {
@@ -79,6 +90,19 @@ function readQuality(value: unknown, fallback: QualitySetting): QualitySetting {
   return typeof value === 'string' && QUALITY_VALUES.includes(value as QualitySetting)
     ? (value as QualitySetting)
     : fallback;
+}
+
+function readReticleStyle(value: unknown, fallback: ReticleStyle): ReticleStyle {
+  return typeof value === 'string' && RETICLE_STYLE_VALUES.includes(value as ReticleStyle)
+    ? (value as ReticleStyle)
+    : fallback;
+}
+
+function clampRange(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(Math.max(value, min), max);
 }
 
 function readCount(value: unknown, fallback = 0): number {
@@ -129,6 +153,14 @@ export function sanitizeSettings(value: unknown): PersistedSettings {
     reducedMotion: readBoolean(value.reducedMotion, DEFAULT_SETTINGS.reducedMotion),
     timingFlash: readBoolean(value.timingFlash, DEFAULT_SETTINGS.timingFlash),
     quality: readQuality(value.quality, DEFAULT_SETTINGS.quality),
+    reticleStyle: readReticleStyle(value.reticleStyle, DEFAULT_SETTINGS.reticleStyle),
+    reticleSize: clampRange(
+      value.reticleSize,
+      RETICLE_SIZE_MIN,
+      RETICLE_SIZE_MAX,
+      DEFAULT_SETTINGS.reticleSize,
+    ),
+    coachHints: readBoolean(value.coachHints, DEFAULT_SETTINGS.coachHints),
   };
 }
 

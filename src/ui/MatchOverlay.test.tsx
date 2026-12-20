@@ -53,21 +53,43 @@ describe('MatchOverlay UX', () => {
     const quality = container.querySelector(
       'select[aria-label="Quality"]',
     ) as HTMLSelectElement | null;
+    const reticleSize = container.querySelector(
+      'input[aria-label="Reticle Size"]',
+    ) as HTMLInputElement | null;
+    const reticleStyle = container.querySelector(
+      'select[aria-label="Reticle Style"]',
+    ) as HTMLSelectElement | null;
+    const coachHints = container.querySelector(
+      'input[aria-label="Coach Hints"]',
+    ) as HTMLInputElement | null;
 
     expect(reduced).not.toBeNull();
     expect(timingFlash).not.toBeNull();
     expect(quality).not.toBeNull();
+    expect(reticleSize).not.toBeNull();
+    expect(reticleStyle).not.toBeNull();
+    expect(coachHints).not.toBeNull();
     expect(reduced?.checked).toBe(false);
     expect(timingFlash?.checked).toBe(true);
     expect(quality?.value).toBe('auto');
+    expect(reticleSize?.value).toBe('1');
+    expect(reticleStyle?.value).toBe('minimal');
+    expect(coachHints?.checked).toBe(true);
 
     fireEvent.click(reduced!);
     fireEvent.click(timingFlash!);
     fireEvent.change(quality!, { target: { value: 'low' } });
+    fireEvent.change(reticleSize!, { target: { value: '1.3' } });
+    fireEvent.change(reticleStyle!, { target: { value: 'bold' } });
+    fireEvent.click(coachHints!);
 
     expect(useUiStore.getState().reducedMotion).toBe(true);
     expect(useUiStore.getState().timingFlash).toBe(false);
     expect(useUiStore.getState().quality).toBe('low');
+    expect(useUiStore.getState().reticleSize).toBe(1.3);
+    expect(useUiStore.getState().reticleStyle).toBe('bold');
+    expect(useUiStore.getState().coachHints).toBe(false);
+    expect(container.textContent).toContain('130%');
   });
 
   it('resumes, restarts, and quits from the pause panel', () => {
@@ -175,6 +197,18 @@ describe('MatchOverlay UX', () => {
 
     act(() => {
       useUiStore.setState({ phase: 'rally', paused: true });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint')).toBeNull();
+  });
+
+  it('hides the coach hint when coach hints are disabled in settings', () => {
+    useUiStore.setState({ paused: false, phase: 'rally', impactActive: false });
+    const { container, rerender } = render(<MatchOverlay />);
+    expect(container.querySelector('.coach-hint')).not.toBeNull();
+
+    act(() => {
+      useUiStore.setState({ coachHints: false });
     });
     rerender(<MatchOverlay />);
     expect(container.querySelector('.coach-hint')).toBeNull();

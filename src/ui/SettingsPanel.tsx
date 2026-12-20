@@ -1,4 +1,5 @@
-import { useUiStore, type QualitySetting } from '../app/store';
+import { useUiStore, type QualitySetting, type ReticleStyle } from '../app/store';
+import { RETICLE_SIZE_MAX, RETICLE_SIZE_MIN } from '../persistence/storage';
 
 // [B-11] Settings panel — shared by the pause panel and the main menu.
 interface SettingsPanelProps {
@@ -11,11 +12,17 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const reducedMotion = useUiStore((state) => state.reducedMotion);
   const timingFlash = useUiStore((state) => state.timingFlash);
   const quality = useUiStore((state) => state.quality);
+  const reticleStyle = useUiStore((state) => state.reticleStyle);
+  const reticleSize = useUiStore((state) => state.reticleSize);
+  const coachHints = useUiStore((state) => state.coachHints);
   const setMasterVolume = useUiStore((state) => state.setMasterVolume);
   const setSfxVolume = useUiStore((state) => state.setSfxVolume);
   const toggleReducedMotion = useUiStore((state) => state.toggleReducedMotion);
   const toggleTimingFlash = useUiStore((state) => state.toggleTimingFlash);
   const setQuality = useUiStore((state) => state.setQuality);
+  const setReticleStyle = useUiStore((state) => state.setReticleStyle);
+  const setReticleSize = useUiStore((state) => state.setReticleSize);
+  const toggleCoachHints = useUiStore((state) => state.toggleCoachHints);
 
   return (
     <section
@@ -75,7 +82,48 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
         </label>
       </div>
 
+      <div className="volume-controls">
+        <label className="volume-control">
+          <span className="volume-control__label">Reticle Size</span>
+          <input
+            className="volume-control__slider"
+            type="range"
+            min={RETICLE_SIZE_MIN}
+            max={RETICLE_SIZE_MAX}
+            step={0.05}
+            value={reticleSize}
+            onChange={(event) => setReticleSize(Number(event.target.value))}
+            aria-label="Reticle Size"
+          />
+          <span className="volume-control__value">
+            {Math.round(reticleSize * 100)}%
+          </span>
+        </label>
+      </div>
+
       <div className="settings-toggles">
+        <label className="settings-toggle">
+          <span className="settings-toggle__label">Reticle Style</span>
+          <select
+            className="settings-select"
+            value={reticleStyle}
+            onChange={(event) => setReticleStyle(event.target.value as ReticleStyle)}
+            aria-label="Reticle Style"
+          >
+            <option value="minimal">Minimal</option>
+            <option value="bold">Bold</option>
+          </select>
+        </label>
+        <label className="settings-toggle">
+          <span className="settings-toggle__label">Coach Hints</span>
+          <input
+            className="settings-toggle__input"
+            type="checkbox"
+            checked={coachHints}
+            onChange={() => toggleCoachHints()}
+            aria-label="Coach Hints"
+          />
+        </label>
         <label className="settings-toggle">
           <span className="settings-toggle__label">Reduced Motion</span>
           <input

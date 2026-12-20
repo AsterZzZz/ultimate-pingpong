@@ -14,8 +14,9 @@ export function CoachHint() {
   const paused = useUiStore((state) => state.paused);
   const impactActive = useUiStore((state) => state.impactActive);
   const winner = useUiStore((state) => state.winner);
+  const coachHints = useUiStore((state) => state.coachHints);
 
-  if (paused || impactActive || winner !== null) {
+  if (!coachHints || paused || impactActive || winner !== null) {
     return null;
   }
 

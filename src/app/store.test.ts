@@ -182,24 +182,37 @@ describe('ui store', () => {
     useUiStore.getState().toggleReducedMotion();
     useUiStore.getState().toggleTimingFlash();
     useUiStore.getState().setQuality('low');
+    useUiStore.getState().setReticleStyle('bold');
+    useUiStore.getState().setReticleSize(0.5);
+    useUiStore.getState().toggleCoachHints();
 
+    expect(useUiStore.getState().reticleSize).toBe(0.6);
     expect(loadSettings()).toMatchObject({
       masterVolume: 0.4,
       sfxVolume: 0.55,
       reducedMotion: true,
       timingFlash: false,
       quality: 'low',
+      reticleStyle: 'bold',
+      reticleSize: 0.6,
+      coachHints: false,
     });
 
     useUiStore.getState().startMatch();
     expect(useUiStore.getState().reducedMotion).toBe(true);
     expect(useUiStore.getState().timingFlash).toBe(false);
     expect(useUiStore.getState().quality).toBe('low');
+    expect(useUiStore.getState().reticleStyle).toBe('bold');
+    expect(useUiStore.getState().reticleSize).toBe(0.6);
+    expect(useUiStore.getState().coachHints).toBe(false);
 
     useUiStore.getState().returnToMenu();
     expect(useUiStore.getState().reducedMotion).toBe(true);
     expect(useUiStore.getState().timingFlash).toBe(false);
     expect(useUiStore.getState().quality).toBe('low');
+    expect(useUiStore.getState().reticleStyle).toBe('bold');
+    expect(useUiStore.getState().reticleSize).toBe(0.6);
+    expect(useUiStore.getState().coachHints).toBe(false);
 
     const hydrated = createHydratedUiState();
     expect(hydrated.masterVolume).toBeCloseTo(0.4, 5);
@@ -207,6 +220,20 @@ describe('ui store', () => {
     expect(hydrated.reducedMotion).toBe(true);
     expect(hydrated.timingFlash).toBe(false);
     expect(hydrated.quality).toBe('low');
+    expect(hydrated.reticleStyle).toBe('bold');
+    expect(hydrated.reticleSize).toBe(0.6);
+    expect(hydrated.coachHints).toBe(false);
+  });
+
+  it('defaults the reticle to minimal style at 100% and clamps size updates', () => {
+    expect(useUiStore.getState().reticleStyle).toBe('minimal');
+    expect(useUiStore.getState().reticleSize).toBe(1);
+    expect(useUiStore.getState().coachHints).toBe(true);
+
+    useUiStore.getState().setReticleSize(9);
+    expect(useUiStore.getState().reticleSize).toBe(1.6);
+    useUiStore.getState().setReticleSize(Number.NaN);
+    expect(useUiStore.getState().reticleSize).toBe(1);
   });
 
   it('tracks win streaks, local records, and match stats across matches', () => {
