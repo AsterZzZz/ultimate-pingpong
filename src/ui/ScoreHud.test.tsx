@@ -21,6 +21,7 @@ describe('ScoreHud', () => {
     expect(container.textContent).toContain('RALLY 04');
     expect(container.textContent).toContain('SERVE: YOU');
     expect(container.querySelectorAll('.pip--filled')).toHaveLength(3);
+    expect(container.querySelectorAll('.score-hud__score .score-hud__value')).toHaveLength(2);
   });
 
   it('announces score state to assistive tech via a polite live region', () => {

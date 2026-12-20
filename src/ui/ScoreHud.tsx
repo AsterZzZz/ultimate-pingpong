@@ -56,7 +56,13 @@ export function ScoreHud({
 
       <div className="score-hud__center">
         <div className="score-hud__score" aria-hidden="true">
-          {playerScore} <span>—</span> {rivalScore}
+          <span key={`player-${playerScore}`} className="score-hud__value">
+            {playerScore}
+          </span>{' '}
+          <span className="score-hud__dash">—</span>{' '}
+          <span key={`rival-${rivalScore}`} className="score-hud__value">
+            {rivalScore}
+          </span>
         </div>
         <div className="score-hud__meta" aria-hidden="true">
           RALLY {rallyLabel} · SERVE: {serveLabel}

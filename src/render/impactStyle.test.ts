@@ -38,6 +38,20 @@ describe('impact presentation styles', () => {
     }
   });
 
+  it('keeps NORMAL/shank bursts clean and scales density with tier', () => {
+    expect(IMPACT_STYLES.NORMAL.speedLineCount).toBe(0);
+    expect(SHANK_STYLE.speedLineCount).toBe(0);
+    expect(IMPACT_STYLES.SMASH.shardCount).toBeGreaterThan(
+      IMPACT_STYLES.PERFECT_RETURN.shardCount,
+    );
+    expect(IMPACT_STYLES.PERFECT_COUNTER.shardCount).toBeGreaterThan(
+      IMPACT_STYLES.SMASH.shardCount,
+    );
+    expect(IMPACT_STYLES.PERFECT_COUNTER.speedLineCount).toBeGreaterThan(
+      IMPACT_STYLES.PERFECT_RETURN.speedLineCount,
+    );
+  });
+
   it('swaps in the muted shank style and resolves accent colors', () => {
     expect(getImpactStyle('NORMAL', true)).toBe(SHANK_STYLE);
     expect(getImpactStyle('SMASH', false)).toBe(IMPACT_STYLES.SMASH);

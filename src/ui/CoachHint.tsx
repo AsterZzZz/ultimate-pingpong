@@ -27,6 +27,7 @@ export function CoachHint() {
 
   return (
     <aside
+      key={hint.id}
       className={`coach-hint coach-hint--${hint.id}`}
       role="status"
       aria-live="polite"

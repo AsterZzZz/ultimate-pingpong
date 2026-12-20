@@ -635,6 +635,15 @@ export class AudioManager {
       return;
     }
 
+    // Low paddle-body layer under every valid hit (TASK-012): gives normal
+    // returns more weight and keeps power hits from sounding thin.
+    const thumpRate = sideRate * (hit.tier === 'SMASH' || hit.tier === 'PERFECT_COUNTER' ? 0.92 : 1);
+    this.play('paddleThump', {
+      volume: AUDIO.hitThump[hit.tier],
+      rate: thumpRate,
+      pan,
+    });
+
     switch (hit.tier) {
       case 'PERFECT_RETURN':
         this.play('paddlePop', { volume: 0.62, rate: 1.15, pan });

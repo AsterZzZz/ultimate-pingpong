@@ -1,5 +1,6 @@
 export const SFX_IDS = [
   'paddlePop',
+  'paddleThump',
   'smashCrack',
   'subBoom',
   'shatterBurst',
@@ -23,6 +24,7 @@ export type SfxId = (typeof SFX_IDS)[number];
 
 export const SFX_DURATION_SECONDS: Record<SfxId, number> = {
   paddlePop: 0.09,
+  paddleThump: 0.11,
   smashCrack: 0.2,
   subBoom: 0.45,
   shatterBurst: 0.36,
@@ -44,6 +46,7 @@ export const SFX_DURATION_SECONDS: Record<SfxId, number> = {
 
 const PEAK_TARGET: Record<SfxId, number> = {
   paddlePop: 0.82,
+  paddleThump: 0.7,
   smashCrack: 0.95,
   subBoom: 0.95,
   shatterBurst: 0.85,
@@ -139,6 +142,20 @@ export function renderSfx(id: SfxId, sampleRate = 44100): Float32Array {
         const env = (1 - Math.exp(-t / 0.0007)) * Math.exp(-t / 0.024);
         const click = rand() * Math.exp(-t / 0.003) * 0.18;
         samples[index] = Math.sin(phase) * env + Math.sin(phase * 2) * env * 0.16 + click;
+      }
+      break;
+    }
+    case 'paddleThump': {
+      const rand = makeNoise(0x1b3c4d5e);
+      let phase = 0;
+      for (let index = 0; index < length; index += 1) {
+        const t = index / sr;
+        const frequency = 62 + 46 * Math.exp(-t / 0.026);
+        phase += (TWO_PI * frequency) / sr;
+        const env = (1 - Math.exp(-t / 0.0015)) * Math.exp(-t / 0.032);
+        const body = Math.sin(phase) * env;
+        const knock = rand() * Math.exp(-t / 0.006) * 0.14;
+        samples[index] = body + Math.sin(phase * 2) * env * 0.12 + knock;
       }
       break;
     }

@@ -75,8 +75,8 @@ export const PHYSICS = {
     targetMaxX: 0.72,
     targetMinDepth: 0.4,
     targetMaxDepth: 1.25,
-    errorMaxX: 0.22,
-    errorMaxDepth: 0.3,
+    errorMaxX: 0.2,
+    errorMaxDepth: 0.27,
     errorTargetMaxX: 1.0,
     errorTargetMinDepth: 0.2,
     errorTargetMaxDepth: 1.62,
@@ -118,7 +118,7 @@ export const RACKET = {
   acceleration: 75,
   spring: 140,
   damping: 24,
-  followThroughTicks: 14,
+  followThroughTicks: 10,
 } as const;
 
 /**
@@ -214,7 +214,7 @@ export const CAMERA = {
   },
   pointOrbit: {
     angularSpeed: 0.45,
-    resultAngularSpeed: 0.18,
+    resultAngularSpeed: 0.15,
     target: { x: 0, y: 0.3, z: 0 },
     fov: 40,
   },
@@ -225,9 +225,9 @@ export const CAMERA = {
     counterFov: 30,
   },
   perfectPunch: {
-    positionWeight: 0.12,
-    targetWeight: 0.1,
-    fov: 38.2,
+    positionWeight: 0.15,
+    targetWeight: 0.13,
+    fov: 37.8,
   },
   rivalPunch: {
     position: { x: -3.2, y: 2.95, z: 2.2 },
@@ -235,12 +235,12 @@ export const CAMERA = {
     fov: 37.5,
   },
   smoothingSeconds: {
-    cutReturn: 0.09,
-    punchAttack: 0.028,
-    punchReturn: 0.11,
-    orbitActive: 0.05,
-    orbitReturn: 0.16,
-    defaultReturn: 0.12,
+    cutReturn: 0.08,
+    punchAttack: 0.022,
+    punchReturn: 0.1,
+    orbitActive: 0.045,
+    orbitReturn: 0.14,
+    defaultReturn: 0.11,
     menu: 0.35,
   },
   safety: {
@@ -257,11 +257,11 @@ export const CAMERA = {
     maxAmplitude: 0.08,
     durationMs: 180,
     frequencyHz: 30,
-    normal: 0.01,
-    perfectReturn: 0.022,
-    smash: 0.055,
-    perfectCounter: 0.075,
-    rivalSmash: 0.038,
+    normal: 0.012,
+    perfectReturn: 0.024,
+    smash: 0.06,
+    perfectCounter: 0.082,
+    rivalSmash: 0.04,
     shank: 0.014,
   },
 } as const;
@@ -286,6 +286,8 @@ export const AUDIO: {
   };
   burst: Record<ImpactTier, AudioBurstMix>;
   shankBurst: AudioBurstMix;
+  /** Low paddle-body thump layer mixed under every valid hit (TASK-012). */
+  hitThump: Record<ImpactTier, number>;
 } = {
   masterHeadroom: 0.85,
   defaults: {
@@ -323,6 +325,13 @@ export const AUDIO: {
     RIVAL_SMASH: { boom: 0.55, shatter: 0.28, chime: 0 },
   },
   shankBurst: { boom: 0.12, shatter: 0.08, chime: 0 },
+  hitThump: {
+    NORMAL: 0.24,
+    PERFECT_RETURN: 0.3,
+    SMASH: 0.4,
+    PERFECT_COUNTER: 0.44,
+    RIVAL_SMASH: 0.36,
+  },
 };
 
 export const AI = {
