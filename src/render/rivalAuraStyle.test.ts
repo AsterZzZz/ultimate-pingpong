@@ -1,71 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { AdditiveBlending } from 'three';
+import { NormalBlending } from 'three';
 import {
-  createRivalAuraGeometry,
-  createRivalAuraMaterial,
+  createRivalAuraHaloMaterial,
+  getRivalAuraGlowColors,
   RIVAL_AURA,
-  RIVAL_AURA_FRAGMENT_SHADER,
-  RIVAL_AURA_VERTEX_SHADER,
+  RIVAL_AURA_HALO_FRAGMENT_SHADER,
+  RIVAL_AURA_HALO_VERTEX_SHADER,
 } from './rivalAuraStyle';
 
-describe('rival fire aura style (TASK-020C)', () => {
-  it('keeps the fire palette HDR, red-dominant, and properly sized', () => {
-    expect(RIVAL_AURA.width).toBeGreaterThan(0);
-    expect(RIVAL_AURA.height).toBeGreaterThan(0);
+describe('rival hex aura style (TASK-020D)', () => {
+  it('restores the hex ring style with HDR red-dominant bloom glow colors', () => {
+    expect(RIVAL_AURA.coreHex).toBe('#ff2f1e');
+    expect(RIVAL_AURA.ringHex).toBe('#ff1b12');
+    expect(RIVAL_AURA.outerHex).toBe('#d10f0c');
+    expect(RIVAL_AURA.coreRadius).toBeGreaterThan(0);
+    expect(RIVAL_AURA.ringRadii[1]).toBeGreaterThan(RIVAL_AURA.ringRadii[0]);
+    expect(RIVAL_AURA.outerRadii[1]).toBeGreaterThan(RIVAL_AURA.outerRadii[0]);
+    expect(RIVAL_AURA.inkOpacity).toBeGreaterThan(0);
+    expect(RIVAL_AURA.haloSize).toBeGreaterThan(1);
     expect(RIVAL_AURA.progressScale).toBeGreaterThan(0);
+    expect(RIVAL_AURA.pulseScale).toBeGreaterThan(0);
 
-    for (const rgb of [
-      RIVAL_AURA.coreColor,
-      RIVAL_AURA.bodyColor,
-      RIVAL_AURA.tipColor,
-      RIVAL_AURA.violetColor,
-      RIVAL_AURA.haloColor,
-      RIVAL_AURA.emberColor,
-    ]) {
-      expect(Math.max(...rgb)).toBeGreaterThan(1.05);
-    }
-    for (const rgb of [
-      RIVAL_AURA.coreColor,
-      RIVAL_AURA.bodyColor,
-      RIVAL_AURA.tipColor,
-      RIVAL_AURA.haloColor,
-    ]) {
-      expect(rgb[0]).toBeGreaterThan(rgb[1]);
-      expect(rgb[0]).toBeGreaterThan(rgb[2]);
+    for (const rgb of getRivalAuraGlowColors()) {
+      expect(rgb[0]).toBeGreaterThan(rgb[1] * 3);
+      expect(rgb[0]).toBeGreaterThan(rgb[2] * 3);
+      // Luminance above the 1.05 bloom threshold so the glow actually blooms.
+      const luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+      expect(luminance).toBeGreaterThan(1.05);
     }
   });
 
-  it('builds a centered billboard quad for the rising flame', () => {
-    const geometry = createRivalAuraGeometry();
-    const positions = geometry.getAttribute('position');
-    const uvs = geometry.getAttribute('uv');
-    expect(positions.count).toBe(4);
-    expect(uvs.count).toBe(4);
-    expect(positions.getY(0)).toBe(-0.5);
-    expect(positions.getY(2)).toBe(0.5);
-    expect(uvs.getY(0)).toBe(0);
-    expect(uvs.getY(2)).toBe(1);
-    expect(geometry.getIndex()?.count).toBe(6);
-    geometry.dispose();
-  });
+  it('ships an additive radial halo shader with no textures', () => {
+    expect(RIVAL_AURA_HALO_FRAGMENT_SHADER).toContain('uniform vec3 uColor;');
+    expect(RIVAL_AURA_HALO_FRAGMENT_SHADER).toContain('uniform float uOpacity;');
+    expect(RIVAL_AURA_HALO_FRAGMENT_SHADER).toContain('uniform float uTime;');
+    expect(RIVAL_AURA_HALO_FRAGMENT_SHADER).toContain('exp(');
+    expect(RIVAL_AURA_HALO_FRAGMENT_SHADER).not.toContain('texture2D');
+    expect(RIVAL_AURA_HALO_VERTEX_SHADER).toContain('projectionMatrix');
 
-  it('ships an additive procedural flame shader with no textures or ink', () => {
-    expect(RIVAL_AURA_FRAGMENT_SHADER).toContain('float fbm(');
-    expect(RIVAL_AURA_FRAGMENT_SHADER).toContain('uniform float uTime;');
-    expect(RIVAL_AURA_FRAGMENT_SHADER).toContain('uniform float uIntensity;');
-    expect(RIVAL_AURA_FRAGMENT_SHADER).toContain('uniform float uProgress;');
-    expect(RIVAL_AURA_FRAGMENT_SHADER).toContain('ember');
-    expect(RIVAL_AURA_FRAGMENT_SHADER).not.toContain('texture2D');
-    expect(RIVAL_AURA_VERTEX_SHADER).toContain('projectionMatrix');
-
-    const material = createRivalAuraMaterial();
-    expect(material.blending).toBe(AdditiveBlending);
+    const material = createRivalAuraHaloMaterial();
+    expect(material.blending).toBe(NormalBlending);
     expect(material.transparent).toBe(true);
     expect(material.depthTest).toBe(false);
     expect(material.depthWrite).toBe(false);
     expect(material.toneMapped).toBe(false);
-    expect(material.uniforms.uIntensity.value).toBe(0);
-    expect(material.uniforms.uSeed.value).toBe(RIVAL_AURA.seed);
+    expect(material.uniforms.uOpacity.value).toBe(0);
     material.dispose();
   });
 });

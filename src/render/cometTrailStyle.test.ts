@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AdditiveBlending } from 'three';
+import { AdditiveBlending, DynamicDrawUsage } from 'three';
+import type { BufferAttribute } from 'three';
 import {
   COMET_HEAD_FRAGMENT_SHADER,
   COMET_TRAIL,
@@ -8,11 +9,12 @@ import {
   createCometHeadMaterial,
   createCometTrailGeometry,
   createCometTrailMaterial,
+  getCometTrailDuration,
   getCometTrailProfile,
 } from './cometTrailStyle';
 
-describe('fiery comet trail (TASK-020C)', () => {
-  it('maps speed and power to a clamped, rising trail profile', () => {
+describe('flowing comet trail (TASK-020C / TASK-020D)', () => {
+  it('maps speed and power to a clamped, rising trail profile and duration', () => {
     const slow = getCometTrailProfile(0, 0);
     const min = getCometTrailProfile(COMET_TRAIL.minSpeed, 0.2);
     const fast = getCometTrailProfile(COMET_TRAIL.fullSpeed, 1);
@@ -27,35 +29,54 @@ describe('fiery comet trail (TASK-020C)', () => {
     expect(fast.heat).toBeGreaterThan(min.heat);
     expect(fast.intensity).toBeGreaterThan(min.intensity);
     expect(getCometTrailProfile(Number.NaN, Number.NaN).visible).toBe(false);
+
+    // TASK-020D dims the trail so it no longer washes the scene out.
+    expect(fast.intensity).toBeLessThanOrEqual(0.8);
+    expect(COMET_TRAIL.headIntensity).toBeLessThan(0.7);
+
+    expect(getCometTrailDuration(1.2, 6)).toBeCloseTo(0.2, 8);
+    expect(getCometTrailDuration(0.01, 9.5)).toBe(COMET_TRAIL.minTrailDuration);
+    expect(getCometTrailDuration(50, 0.6)).toBe(COMET_TRAIL.maxTrailDuration);
+    expect(getCometTrailDuration(Number.NaN, Number.NaN)).toBe(
+      COMET_TRAIL.minTrailDuration,
+    );
   });
 
-  it('keeps the comet palette HDR and anchored to the head', () => {
+  it('keeps the palette dim (only the head core crosses the bloom cut) and builds a dynamic ribbon', () => {
+    const luminance = (rgb: readonly [number, number, number]) =>
+      0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+
+    expect(luminance(COMET_TRAIL.headCoreColor)).toBeGreaterThan(1.05);
+    expect(luminance(COMET_TRAIL.headCoreColor)).toBeLessThan(1.4);
     for (const rgb of [
-      COMET_TRAIL.headCoreColor,
       COMET_TRAIL.headHaloColor,
       COMET_TRAIL.bodyOrange,
       COMET_TRAIL.bodyPink,
       COMET_TRAIL.tailViolet,
     ]) {
-      expect(Math.max(...rgb)).toBeGreaterThan(1.05);
+      expect(luminance(rgb)).toBeLessThan(1.05);
+      expect(Math.max(...rgb)).toBeLessThan(2);
     }
     expect(COMET_TRAIL.lengthMax).toBeGreaterThan(COMET_TRAIL.lengthMin);
     expect(COMET_TRAIL.width).toBeGreaterThan(0);
     expect(COMET_TRAIL.headSize).toBeGreaterThan(0);
+    expect(COMET_TRAIL.ribbonPoints).toBeGreaterThan(3);
+    expect(COMET_TRAIL.sampleCapacity).toBeGreaterThan(COMET_TRAIL.ribbonPoints);
 
     const geometry = createCometTrailGeometry();
     const positions = geometry.getAttribute('position');
     const uvs = geometry.getAttribute('uv');
-    expect(positions.count).toBe(4);
-    expect(uvs.count).toBe(4);
-    // Head edge sits at local y = 0 (ball position), tail extends to y = 1.
-    expect(positions.getY(0)).toBe(0);
-    expect(positions.getY(1)).toBe(0);
-    expect(positions.getY(2)).toBe(1);
-    expect(positions.getY(3)).toBe(1);
+    const points = COMET_TRAIL.ribbonPoints;
+    expect(positions.count).toBe(points * 2);
+    expect(uvs.count).toBe(points * 2);
+    expect((positions as BufferAttribute).usage).toBe(DynamicDrawUsage);
+    expect(uvs.getX(0)).toBe(0);
+    expect(uvs.getX(1)).toBe(1);
     expect(uvs.getY(0)).toBe(0);
-    expect(uvs.getY(2)).toBe(1);
-    expect(geometry.getIndex()?.count).toBe(6);
+    expect(uvs.getY(1)).toBe(0);
+    expect(uvs.getY((points - 1) * 2)).toBe(1);
+    expect(uvs.getY((points - 1) * 2 + 1)).toBe(1);
+    expect(geometry.getIndex()?.count).toBe((points - 1) * 6);
     geometry.dispose();
   });
 
