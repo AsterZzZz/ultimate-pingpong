@@ -48,8 +48,10 @@
 - **Audio:** Web Audio synthesized SFX with an output limiter; duck during freeze; burst on freeze end; respect volume settings.
 
 ## Verified Commands
-- `run`: TBD (TASK-001)
-- `lint`: TBD (TASK-001)
-- `typecheck`: TBD (TASK-001)
-- `test`: TBD (TASK-001)
-- `build`: TBD (TASK-001)
+Verified in TASK-001 on 2026-12-20 (Node 24.24.0, npm 11.11.1).
+- `run`: `npm run dev` — serves `http://127.0.0.1:5173`
+- `lint`: `npm run lint`
+- `typecheck`: `npm run typecheck`
+- `test`: `npm test`
+- `build`: `npm run build`
+- `preview`: `npm run preview` — serves `http://127.0.0.1:4173`

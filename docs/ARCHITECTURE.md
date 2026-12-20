@@ -7,7 +7,7 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 | Module | Status | Added | Last Updated | Last Task |
 |---|---|---|---|---|
 | Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-001 |
-| App Shell & Tooling (`src/app/`, build config) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
+| App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Simulation Engine (`src/game/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Racket & Input (`src/game/racket.ts`, `src/app/input/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Adaptive AI (`src/game/ai.ts`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
@@ -15,9 +15,9 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 | Impact Director & FX (`src/render/ImpactLayer.tsx`, `src/app/timeController.ts`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Dynamic Camera (`src/render/CameraRig.tsx`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Audio Manager (`src/audio/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
-| HUD & Screens (`src/ui/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
+| HUD & Screens (`src/ui/`) | Scaffold | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Persistence & Records (`src/persistence/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
-| Tests & QA (`src/**/*.test.ts`, smoke checks) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
+| Tests & QA (`src/**/*.test.ts`, smoke checks) | Scaffold | 2026-12-20 | 2026-12-20 | TASK-001 |
 
 Status values: `Planned`, `Scaffold`, `In Progress`, `Active`, `Deferred`.
 
@@ -25,11 +25,24 @@ Status values: `Planned`, `Scaffold`, `In Progress`, `Active`, `Deferred`.
 
 | Purpose | Command |
 |---|---|
-| Run dev server | TBD (TASK-001) |
-| Lint | TBD (TASK-001) |
-| Typecheck | TBD (TASK-001) |
-| Test | TBD (TASK-001) |
-| Production build | TBD (TASK-001) |
+| Run dev server | `npm run dev` (`http://127.0.0.1:5173`) |
+| Lint | `npm run lint` |
+| Typecheck | `npm run typecheck` |
+| Test | `npm test` |
+| Production build | `npm run build` |
+| Preview build | `npm run preview` (`http://127.0.0.1:4173`) |
+
+Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
+
+## Current Implementation (TASK-001)
+
+- `src/main.tsx` — React entry point.
+- `src/app/App.tsx` — R3F `Canvas` + UI screen switch (menu/match shell).
+- `src/app/store.ts` — Zustand UI store (screen, placeholder HUD values, controls overlay).
+- `src/app/PlaceholderScene.tsx` — animated placeholder table/rackets/ball (`B-01`–`B-04`); replaced by the toon scene in TASK-005.
+- `src/ui/MainMenu.tsx` (`B-12`), `src/ui/ControlsHint.tsx` (`B-14`), `src/ui/ScoreHud.tsx` (`B-07`), `src/ui/AiIntensityMeter.tsx` (`B-10`) — shell UI components.
+- `src/index.css` — shell styling, palette variables, and reduced-motion rules.
+- Tests: `src/app/store.test.ts`, `src/ui/ScoreHud.test.tsx` (3 tests).
 
 ## System Shape
 

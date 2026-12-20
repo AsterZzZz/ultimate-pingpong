@@ -6,7 +6,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 
 | Status | Task | Scope | Date |
 |---|---|---|---|
-| [ ] | TASK-001 | Scaffold and toolchain: Vite + React + TS + R3F + Zustand + Vitest + ESLint; Canvas/HUD shell; verify run/lint/typecheck/test/build and record commands in `AGENTS.md` | — |
+| [x] | TASK-001 | Scaffold and toolchain: Vite + React + TS + R3F + Zustand + Vitest + ESLint; Canvas/HUD shell; verify run/lint/typecheck/test/build and record commands in `AGENTS.md` | 2026-12-20 |
 | [ ] | TASK-002 | Pure simulation core: types, tuning, 120 Hz loop, ball/table/net/strike-zone physics, rules/scoring, deterministic seed, typed events, unit tests | — |
 | [ ] | TASK-003 | Racket and hit model: auto-position predictor, tick-stamped input, mouse aim raycast, timing grades, shot solver, assists, impact-tier resolver, tests | — |
 | [ ] | TASK-004 | Baseline rival AI + debug loop: AI intercept/move/return, placeholder scene, minimal HUD, full first-to-7 match playable | — |
@@ -48,6 +48,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 
 ## Backlog / Tech Debt
 
+- Tech debt (TASK-001): production build warns about a >500 kB chunk (Three.js; ~1.14 MB raw / 312 KB gzip). Address with manual chunks or lazy loading in TASK-013.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.
 - Best-of-3 sets and boss/stage ladder.
