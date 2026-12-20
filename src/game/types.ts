@@ -1,0 +1,122 @@
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type Side = 'player' | 'rival';
+
+export type MatchPhase = 'ready' | 'rally' | 'point' | 'matchEnd';
+
+export type TimingGrade = 'PERFECT' | 'GOOD' | 'EARLY' | 'LATE' | 'MISS';
+
+export type ShotType = 'RETURN' | 'SMASH';
+
+export type ImpactTier =
+  | 'NORMAL'
+  | 'PERFECT_RETURN'
+  | 'SMASH'
+  | 'PERFECT_COUNTER'
+  | 'RIVAL_SMASH';
+
+export type BounceSurface = 'table' | 'net' | 'floor';
+
+export type PointReason =
+  | 'out'
+  | 'net'
+  | 'floor'
+  | 'second_bounce'
+  | 'own_half'
+  | 'whiff';
+
+export interface BallState {
+  pos: Vec3;
+  vel: Vec3;
+  spin: Vec3;
+  live: boolean;
+  lastHitter: Side | null;
+  bouncesSinceHit: number;
+  lastBounceSide: Side | null;
+  isSmash: boolean;
+  strikeZonePassed: boolean;
+  power: number;
+}
+
+export interface HitEvent {
+  tick: number;
+  side: Side;
+  shot: ShotType;
+  grade: TimingGrade;
+  tier: ImpactTier;
+  power: number;
+  contact: Vec3;
+  aimTarget: Vec3;
+  incomingSmash: boolean;
+}
+
+export interface HitInput {
+  side: Side;
+  /** Target on the opponent's half; x is lateral, z is depth/sign toward the opponent. */
+  aimTarget: Vec2;
+  shot: ShotType;
+  grade?: TimingGrade;
+  tier?: ImpactTier;
+  power?: number;
+}
+
+export interface PointResult {
+  winner: Side;
+  loser: Side;
+  reason: PointReason;
+  score: Record<Side, number>;
+  rallyCount: number;
+}
+
+export interface MatchState {
+  phase: MatchPhase;
+  tick: number;
+  seed: number;
+  rngState: number;
+  score: Record<Side, number>;
+  server: Side;
+  initialServer: Side;
+  pointsToWin: number;
+  /** Hits in the current rally, including the serve as hit 1. */
+  rallyCount: number;
+  longestRally: number;
+  phaseTimerTicks: number;
+  winner: Side | null;
+  lastPoint: PointResult | null;
+  ball: BallState;
+}
+
+export type GameEvent =
+  | { type: 'serve'; server: Side; tick: number }
+  | { type: 'strikeZone'; side: Side; tick: number; intercept: Vec3 }
+  | {
+      type: 'bounce';
+      surface: BounceSurface;
+      side: Side | null;
+      pos: Vec3;
+      tick: number;
+    }
+  | { type: 'hit'; hit: HitEvent }
+  | { type: 'impactEnd'; tier: ImpactTier }
+  | {
+      type: 'point';
+      winner: Side;
+      reason: PointReason;
+      score: Record<Side, number>;
+      tick: number;
+    }
+  | {
+      type: 'matchEnd';
+      winner: Side;
+      score: Record<Side, number>;
+      tick: number;
+    };

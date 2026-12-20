@@ -6,7 +6,7 @@ The racket auto-positions; the player owns timing, aim, and smash decisions. Str
 
 ## Status
 
-**TASK-001 — Project scaffold.** The app shell, placeholder 3D scene, HUD shell, and toolchain are in place. The simulation, AI, toon scene, impact director, and camera systems arrive in later roadmap tasks.
+**TASK-002 — Pure simulation core.** The app shell, placeholder 3D scene, HUD shell, and toolchain are in place. The deterministic 120 Hz simulation core lives in `src/game/` (physics, rules, scoring, seeded RNG, typed events, legal-return hook) with 39 simulation unit tests. Input/racket control, AI, toon scene, impact director, and camera systems arrive in later roadmap tasks.
 
 See `ROADMAP.md` for the full plan and `docs/SPEC_AND_LAYOUT.md` for the approved specification.
 

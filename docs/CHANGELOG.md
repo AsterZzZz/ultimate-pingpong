@@ -5,6 +5,10 @@ Format: `YYYY-MM-DD — TASK-xxx — <summary>. Verification: <checks>.`
 
 ## Unreleased
 
+- 2026-12-20 — TASK-002 — Implemented the pure deterministic simulation core.
+  - Changes: `src/game/` types, tuning, fixed 120 Hz accumulator, seeded Mulberry32 RNG, ballistic solver, swept ball/table/net/plane physics, rules/scoring, and `MatchEngine` with timed auto-serve, strike-zone events, queued typed events, deterministic seeds, and legal-return hook.
+  - Verification: `lint`, `typecheck`, `test` (42 passed across 8 files; 39 new simulation tests), `build`, purity check, browser runtime smoke (WebGL canvas rendered, no Vite error overlay).
+  - Notes: `applyHit()` is a simplified hook; timing windows, aim error, and impact-tier resolution follow in TASK-003. Net/out/own-half/second-bounce engine paths rely on pure rule/collision tests for now (logged in Backlog).
 - 2026-12-20 — TASK-001 — Scaffolded the app shell and toolchain.
   - Changes: Vite 8 + React 19 + TypeScript 5.9 + R3F 9 + Zustand 5 + Vitest 5 + ESLint 10; placeholder R3F scene (`B-01`–`B-04`); menu shell (`B-12`), score HUD (`B-07`), AI intensity meter (`B-10`), controls/how-to-play (`B-14`); 3 unit tests.
   - Verification: `lint`, `typecheck`, `test` (3 passed), `build`, browser runtime smoke (menu -> how-to-play -> start match -> back to menu; WebGL canvas rendered; no Vite error overlay).

@@ -70,7 +70,8 @@ flowchart LR
   end
 
   subgraph SIM["Deterministic Simulation · 120 Hz · pure TypeScript"]
-    IA --> ME["Match Engine"]
+    IA -->|"Commands"| ME["MatchEngine + rules"]
+    LOOP["FixedStepAccumulator · 120 Hz"] --> ME
     AI["Adaptive AI Controller"] -->|"rival intent"| ME
     ME <--> PH["Arcade Physics + Collision"]
     ME -->|"delayed, noisy snapshot"| AI
@@ -152,9 +153,14 @@ Freeze holds the simulation, racket pose, and ball at contact while the monochro
 - **Impact Director:** owns presentation timing (`idle | freeze | burst | slomo`), camera shot selection, FX cues, and audio cues.
 - **Persistence:** versioned `localStorage` for settings and records, wrapped in safe parsing.
 
-### Core Types
+### Core Types (implemented in `src/game/types.ts`)
+
+`TASK-002` implements the pure simulation shape below. Rackets (`RacketState`), adaptive AI (`AiProfile`, `PerformanceMetrics`), and input commands (`PlayerCommand`) are added to this blueprint in `TASK-003`, `TASK-004`, and `TASK-009`.
 
 ```ts
+export interface Vec2 { x: number; z: number; }
+export interface Vec3 { x: number; y: number; z: number; }
+
 export type Side = 'player' | 'rival';
 export type MatchPhase = 'ready' | 'rally' | 'point' | 'matchEnd';
 export type TimingGrade = 'PERFECT' | 'GOOD' | 'EARLY' | 'LATE' | 'MISS';
@@ -165,38 +171,51 @@ export type ImpactTier =
   | 'SMASH'
   | 'PERFECT_COUNTER'
   | 'RIVAL_SMASH';
+export type BounceSurface = 'table' | 'net' | 'floor';
+export type PointReason =
+  | 'out'
+  | 'net'
+  | 'floor'
+  | 'second_bounce'
+  | 'own_half'
+  | 'whiff';
 
 export interface MatchState {
   phase: MatchPhase;
   tick: number;                   // 120 Hz simulation tick
-  seed: number;
+  seed: number;                   // normalized 32-bit seed
+  rngState: number;               // deterministic PRNG state
   score: Record<Side, number>;
   server: Side;
+  initialServer: Side;
   pointsToWin: number;            // 7
-  rallyCount: number;
+  rallyCount: number;             // hits in current rally, serve = hit 1
+  longestRally: number;
+  phaseTimerTicks: number;        // ready countdown / point pause
+  winner: Side | null;            // set once a side reaches pointsToWin
+  lastPoint: PointResult | null;
   ball: BallState;
-  rackets: Record<Side, RacketState>;
-  ai: AiProfile;
-  metrics: PerformanceMetrics;
 }
 
 export interface BallState {
   pos: Vec3;
   vel: Vec3;
   spin: Vec3;
-  lastHitter: Side | null;
-  bounces: number;
-  isSmash: boolean;               // incoming power-shot flag
   live: boolean;
+  lastHitter: Side | null;
+  bouncesSinceHit: number;
+  lastBounceSide: Side | null;
+  isSmash: boolean;               // incoming power-shot flag
+  strikeZonePassed: boolean;
+  power: number;                  // 0..1
 }
 
-export interface RacketState {
-  side: Side;
-  pos: Vec3;
-  vel: Vec3;
-  target: Vec3;
-  swing: 'idle' | 'windup' | 'strike' | 'followThrough';
-  smashChargeMs: number;
+export interface PointResult {
+  winner: Side;
+  loser: Side;
+  reason: PointReason;
+  score: Record<Side, number>;
+  rallyCount: number;
 }
 
 export interface HitEvent {
@@ -211,24 +230,42 @@ export interface HitEvent {
   incomingSmash: boolean;
 }
 
+export interface HitInput {
+  side: Side;
+  aimTarget: Vec2;                // target on opponent half
+  shot: ShotType;
+  grade?: TimingGrade;
+  tier?: ImpactTier;
+  power?: number;
+}
+
 export type GameEvent =
   | { type: 'serve'; server: Side; tick: number }
-  | { type: 'bounce'; surface: 'table' | 'net' | 'floor'; pos: Vec3; tick: number }
+  | { type: 'strikeZone'; side: Side; tick: number; intercept: Vec3 }
+  | {
+      type: 'bounce';
+      surface: BounceSurface;
+      side: Side | null;
+      pos: Vec3;
+      tick: number;
+    }
   | { type: 'hit'; hit: HitEvent }
   | { type: 'impactEnd'; tier: ImpactTier }
-  | { type: 'point'; winner: Side; reason: string; score: Record<Side, number> }
-  | { type: 'matchEnd'; winner: Side; score: Record<Side, number> };
+  | {
+      type: 'point';
+      winner: Side;
+      reason: PointReason;
+      score: Record<Side, number>;
+      tick: number;
+    }
+  | { type: 'matchEnd'; winner: Side; score: Record<Side, number>; tick: number };
 ```
 
-Player input is tick-stamped:
-
-```ts
-export type PlayerCommand =
-  | { type: 'aim'; target: Vec2 }
-  | { type: 'swingDown'; atTick: number }
-  | { type: 'smashDown'; atTick: number }
-  | { type: 'smashUp'; atTick: number };
-```
+**Engine contract (`TASK-002`):**
+- `FixedStepAccumulator.advance(frameDeltaMs, step)` runs fixed 120 Hz steps (max 5 per frame, 250 ms frame-delta clamp) and returns `{ steps, alpha }` for render interpolation.
+- `MatchEngine.step()` advances exactly one fixed tick. `MatchEngine.drainEvents()` returns and clears queued `GameEvent`s.
+- `MatchEngine.applyHit(input)` is the legal-return hook for `TASK-003`; it validates ownership and bounce state, solves a ballistic arc, and emits `hit`. Timing windows, aim error, and impact-tier resolution arrive in `TASK-003`.
+- The same seed plus the same input stream produces identical state and events; all randomness comes from `rngState` via Mulberry32.
 
 ### Physics & Arcade Assist
 - Fixed **120 Hz** simulation with an accumulator; render interpolation for smoothness; max 5 steps per frame.
@@ -239,6 +276,14 @@ export type PlayerCommand =
 - **Smash:** faster, flatter arc with stronger speed falloff for aim assist; power scales with charge.
 - **Perfect Counter:** fastest legal return, minimal error, strong aim magnetism toward the reticle.
 - All tunable values — table dimensions, gravity, timing windows, assists, impact durations, AI ranges, camera limits — live in one tuning module.
+
+**Implemented world model (`TASK-002`):**
+- Table: top surface `y = 0`, half-width `0.9`, half-length `1.5`, net height `0.18`, floor `y = -0.75`, ball radius `0.05`.
+- Strike plane: `z = ±1.95`; miss line: `z = ±2.65`. A valid return requires exactly one bounce on the receiver's half; a `strikeZone` event fires when the ball crosses the receiver's strike plane after a valid bounce.
+- Point reasons: `out`, `net`, `floor`, `second_bounce`, `own_half`, `whiff`. Floor contact after a valid bounce is a missed return (`floor`); crossing the miss line without a return is `whiff`; failing to land on the table is `out`.
+- Serves auto-launch after an 800 ms ready countdown (96 ticks), alternate every 2 points, and count as rally hit 1. Point pauses last 600 ms (72 ticks).
+- Deterministic serve variation comes from the seeded RNG; the fixed-step engine has no wall-clock dependency.
+- All numbers live in `src/game/tuning.ts` (`SIMULATION`, `TABLE`, `PHYSICS`, `RULES`).
 
 ### Adaptive AI
 
