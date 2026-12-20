@@ -93,7 +93,8 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
 
       <p className="controls-panel__note">
         First to 7 points wins. Serves are automatic and alternate every two points. Your
-        first rallies show a short coach hint strip that retires as you land each skill.
+        first rallies show a short coach hint strip that retires as you land each skill
+        (hide it in Settings, where you can also resize and restyle the reticle).
       </p>
     </section>
   );

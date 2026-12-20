@@ -3,6 +3,7 @@ import {
   DEFAULT_RECORDS,
   DEFAULT_SETTINGS,
   RECORDS_STORAGE_KEY,
+  RETICLE_SIZE_MAX,
   SETTINGS_STORAGE_KEY,
   STORAGE_VERSION,
   loadRecords,
@@ -71,6 +72,9 @@ describe('persistence storage', () => {
         reducedMotion: true,
         timingFlash: false,
         quality: 'high',
+        reticleStyle: 'bold',
+        reticleSize: 5,
+        coachHints: false,
       },
       storage,
     );
@@ -92,6 +96,9 @@ describe('persistence storage', () => {
       reducedMotion: true,
       timingFlash: false,
       quality: 'high',
+      reticleStyle: 'bold',
+      reticleSize: RETICLE_SIZE_MAX,
+      coachHints: false,
     });
     expect(loadRecords(storage)).toEqual({
       version: STORAGE_VERSION,
@@ -135,6 +142,15 @@ describe('persistence storage', () => {
         quality: 'low',
       }),
     ).toEqual({ ...DEFAULT_SETTINGS, quality: 'low' });
+
+    expect(
+      sanitizeSettings({
+        version: STORAGE_VERSION,
+        reticleStyle: 'fancy',
+        reticleSize: Number.NaN,
+        coachHints: 'yes',
+      }),
+    ).toEqual(DEFAULT_SETTINGS);
 
     expect(
       sanitizeRecords({

@@ -34,6 +34,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | Status | Task | Scope | Date |
 |---|---|---|---|
 | [x] | TASK-011 | Readability and onboarding: READY/serve cues, reticle and timing-ring clarity, first-rally hints, contrast and accessibility pass | 2026-12-20 |
+| [x] | TASK-011B | Playtest feedback (Master-assigned): player-configurable aim reticle (minimal default restored from pre-TASK-011 + optional bold contrast style, size slider 60%–160%) and Coach Hints on/off toggle; both persisted in settings | 2026-12-20 |
 | [ ] | TASK-012 | Feel tuning and polish pass: timing windows, assists, hit-stop/freeze/slomo durations, camera shots, SFX layering, FX density, UI motion | — |
 | [ ] | TASK-018 | Graphics polish — surface textures: procedural and/or free CC0 bundled texture pass (table felt weave, grass speckle/patches, wood/rubber, ball/racket sheen); generate/cache once, UV tiling, contrast protection for ball/racket/marker readability, quality tiers; log any external files in `docs/ASSETS.md` (free only, never paid) | — |
 | [ ] | TASK-019 | Graphics polish — wind & ambient motion: instanced grass/foliage vertex-shader wind field, drifting leaves/dust motes, subtle net/flag flutter; render-only, deterministic visual timing, zero per-frame allocations; Reduced Motion disables/reduces motion | — |
