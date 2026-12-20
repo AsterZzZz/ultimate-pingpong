@@ -43,7 +43,7 @@ export class MatchSession {
     this.options = { ...options };
     const seed = options.seed ?? 1;
     this.engine = this.createEngine(seed);
-    this.player = this.createPlayer();
+    this.player = this.createPlayer(seed);
     this.rival = this.createRival(seed);
   }
 
@@ -62,7 +62,7 @@ export class MatchSession {
 
   reset(seed: number = this.options.seed ?? 1): void {
     this.engine = this.createEngine(seed);
-    this.player = this.createPlayer();
+    this.player = this.createPlayer(seed);
     this.rival = this.createRival(seed);
     this.accumulator.reset();
   }
@@ -107,8 +107,11 @@ export class MatchSession {
     });
   }
 
-  private createPlayer(): PlayerHitController {
-    return new PlayerHitController({ autoPosition: this.options.autoPosition });
+  private createPlayer(seed: number): PlayerHitController {
+    return new PlayerHitController({
+      autoPosition: this.options.autoPosition,
+      seed,
+    });
   }
 
   private createRival(seed: number): AiController {

@@ -58,7 +58,7 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
         </div>
         <div>
           <dt>Preferred spot</dt>
-          <dd>Land the reticle on the small gold diamond as you hit: your racket meets the ball's path and the rival is 5–10% more likely to miss (dead-centre gives the full 10%).</dd>
+          <dd>The gold diamond jumps to a new spot on the table each turn. Land the reticle on it as you hit and the rival is 5–10% more likely to miss (dead-centre gives the full 10%).</dd>
         </div>
         <div>
           <dt>Click / Space</dt>

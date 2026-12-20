@@ -23,6 +23,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-008 | Audio and sync: Web Audio buses, synthesized SFX palette, freeze ducking, burst boom, limiter, volumes/pause, gesture unlock | 2026-12-20 |
 | [x] | TASK-008A | Playtest feedback (Master-assigned): racket idle counter-steer tracking, gold preferred mouse-position marker + aligned reticle, rival red Smash windup aura telegraph | 2026-12-20 |
 | [x] | TASK-008B | Playtest feedback (Master-assigned): shrink preferred marker, award 5–10% rival miss bonus when player hits with reticle on the marker (precision-graded, deterministic) | 2026-12-20 |
+| [x] | TASK-008C | Playtest feedback (Master-assigned): relocate preferred marker deterministically to a random table spot each turn with hop/spin/ripple move animation | 2026-12-20 |
 | [ ] | TASK-009 | Adaptive AI v1 (`B-10`): performance metrics, bounded difficulty updates, parameter mapping, intensity meter, fairness tests | — |
 | [ ] | TASK-010 | Match UX and flow (`B-07`, `B-11`–`B-14`): menu, how-to-play, pause/settings, result, rematch, quit, local best, focus-loss pause | — |
 

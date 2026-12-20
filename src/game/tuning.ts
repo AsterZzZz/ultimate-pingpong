@@ -122,20 +122,25 @@ export const RACKET = {
 } as const;
 
 /**
- * Preferred mouse aim marker (`B-08`, TASK-008A/008B).
- * The player racket targets `intercept.x - aim.x * aimCounterSteer`, so aiming
- * at `preferredX` (the opponent-half center line) puts the racket exactly on
- * the ball's intercept path. The small gold diamond at `preferredDepth` is the
- * precision sweet spot: landing the reticle inside `markerOuterRadius` at the
- * moment of a hit raises the rival's miss chance by `AI.preferredMissBonusMin`
- * to `AI.preferredMissBonusMax` (5–10%), scaled by how centered it is.
+ * Preferred aim marker (`B-08`, TASK-008A/008B/008C).
+ * A small gold diamond relocates to a deterministic random spot on the rival
+ * half each player turn (seeded hash of match seed + turn). Landing the
+ * reticle inside `markerOuterRadius` at the moment of a hit raises the rival's
+ * miss chance by `AI.preferredMissBonusMin`..`Max` (5–10%), graded by distance
+ * to the marker center. Spawn bounds stay inside the legal aim zone and within
+ * `RACKET.contactRadius` after counter-steer (`|x| ≤ 0.58` → offset ≤ 0.36), so
+ * aiming at the marker never makes the ball physically unreachable.
  */
 export const AIM = {
-  preferredX: 0,
-  preferredDepth: 0.8,
   markerInnerRadius: 0.075,
   markerOuterRadius: 0.105,
   markerCoreSize: 0.045,
+  spawnMinX: -0.58,
+  spawnMaxX: 0.58,
+  spawnMinDepth: 0.48,
+  spawnMaxDepth: 1.18,
+  moveDurationMs: 360,
+  moveHopHeight: 0.28,
 } as const;
 
 /**

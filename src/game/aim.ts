@@ -22,18 +22,45 @@ export function clampAimTarget(side: Side, target: Vec2): Vec2 {
  * result onto the opponent's legal target zone. Returns null for rays that
  * miss or point away from the plane.
  */
-/** Distance on the aim plane from the reticle to the preferred marker center. */
-export function getPreferredAimDistance(aim: Readonly<Vec2>): number {
-  return Math.hypot(aim.x - AIM.preferredX, aim.z + AIM.preferredDepth);
+function markerHashUnit(seed: number, turn: number, salt: number): number {
+  let value = (
+    Math.imul((seed >>> 0) ^ salt, 0x9e3779b1) ^
+    Math.imul((turn + 1) >>> 0, 0x85ebca6b)
+  ) >>> 0;
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d) >>> 0;
+  value = Math.imul(value ^ (value >>> 15), 0x846ca68b) >>> 0;
+  value = (value ^ (value >>> 16)) >>> 0;
+  return value / 0xffffffff;
 }
 
 /**
- * True when the reticle is on the small preferred-position marker, where the
- * counter-steered racket intercepts the ball's path and the hit earns the
- * rival-miss pressure bonus.
+ * Deterministic random preferred-marker target on the rival half for a given
+ * match seed + player turn. Bounds live in `AIM` so the spot stays on the
+ * table/legal aim zone and reachable after the racket's counter-steer.
  */
-export function isAimAligned(aim: Readonly<Vec2>): boolean {
-  return getPreferredAimDistance(aim) <= AIM.markerOuterRadius;
+export function getPreferredMarkerTarget(seed: number, turn: number): Vec2 {
+  const lateral = markerHashUnit(seed, turn, 0x9e3779b9);
+  const depthUnit = markerHashUnit(seed, turn, 0x85ebca6b);
+  return {
+    x: AIM.spawnMinX + (AIM.spawnMaxX - AIM.spawnMinX) * lateral,
+    z: -(AIM.spawnMinDepth + (AIM.spawnMaxDepth - AIM.spawnMinDepth) * depthUnit),
+  };
+}
+
+/** Distance on the aim plane from the reticle to the preferred marker center. */
+export function getPreferredAimDistance(
+  aim: Readonly<Vec2>,
+  marker: Readonly<Vec2>,
+): number {
+  return Math.hypot(aim.x - marker.x, aim.z - marker.z);
+}
+
+/**
+ * True when the reticle is on the current preferred marker, where the hit
+ * earns the rival-miss pressure bonus.
+ */
+export function isAimAligned(aim: Readonly<Vec2>, marker: Readonly<Vec2>): boolean {
+  return getPreferredAimDistance(aim, marker) <= AIM.markerOuterRadius;
 }
 
 /**
@@ -41,8 +68,11 @@ export function isAimAligned(aim: Readonly<Vec2>): boolean {
  * the marker's outer edge, and 0 outside the marker. Drives the graded 5–10%
  * rival miss bonus and visual alignment feedback.
  */
-export function getPreferredAimPrecision(aim: Readonly<Vec2>): number {
-  const distance = getPreferredAimDistance(aim);
+export function getPreferredAimPrecision(
+  aim: Readonly<Vec2>,
+  marker: Readonly<Vec2>,
+): number {
+  const distance = getPreferredAimDistance(aim, marker);
   if (distance >= AIM.markerOuterRadius) {
     return 0;
   }

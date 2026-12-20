@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getPreferredMarkerTarget } from './aim';
 import { MatchEngine } from './engine';
 import { PlayerHitController } from './playerController';
 import type { AttemptResolution } from './playerController';
@@ -181,6 +182,8 @@ describe('PlayerHitController', () => {
 
   it('records preferred-marker precision on player hits for the rival miss bonus', () => {
     const centered = createRig({ aim: { x: 0, z: -0.8 } });
+    const marker = { ...centered.controller.preferredMarker };
+    centered.controller.setAim(marker);
     centered.controller.queueCommand({
       type: 'swingDown',
       atTick: centered.idealSwingTick - 6,
@@ -190,7 +193,10 @@ describe('PlayerHitController', () => {
     expect(centeredResult.hit?.aimPrecision).toBeCloseTo(1, 6);
     expect(centered.engine.state.ball.aimPrecision).toBeCloseTo(1, 6);
 
-    const offMarker = createRig({ aim: { x: 0.2, z: -0.8 } });
+    const offMarker = createRig({ aim: { x: 0, z: -0.8 } });
+    const offMarkerTarget = { ...offMarker.controller.preferredMarker };
+    const offX = offMarkerTarget.x > 0 ? offMarkerTarget.x - 0.3 : offMarkerTarget.x + 0.3;
+    offMarker.controller.setAim({ x: offX, z: offMarkerTarget.z });
     offMarker.controller.queueCommand({
       type: 'swingDown',
       atTick: offMarker.idealSwingTick - 6,
@@ -205,6 +211,16 @@ describe('PlayerHitController', () => {
     expect(mishitResult.resolution).toMatchObject({ outcome: 'mishit' });
     expect(mishitResult.hit?.aimPrecision).toBe(0);
     expect(mishit.engine.state.ball.aimPrecision).toBe(0);
+  });
+
+  it('moves the preferred marker to the deterministic next spot on each new incoming turn', () => {
+    const { engine, controller } = createRig({ aim: { x: 0, z: -0.8 } });
+    // createRig advances to the first incoming turn (turn 1) with default seed 1.
+    expect(controller.preferredMarker).toEqual(getPreferredMarkerTarget(1, 1));
+
+    engine.step();
+    controller.update(engine);
+    expect(controller.preferredMarker).toEqual(getPreferredMarkerTarget(1, 1));
   });
 
   it('shifts the racket opposite the aim reticle as aim changes', () => {

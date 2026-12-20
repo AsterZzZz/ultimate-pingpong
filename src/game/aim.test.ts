@@ -3,6 +3,7 @@ import {
   clampAimTarget,
   getPreferredAimDistance,
   getPreferredAimPrecision,
+  getPreferredMarkerTarget,
   isAimAligned,
   raycastAimTarget,
 } from './aim';
@@ -72,26 +73,49 @@ describe('raycastAimTarget', () => {
 });
 
 describe('preferred aim marker', () => {
-  const center = { x: AIM.preferredX, z: -AIM.preferredDepth };
+  const marker = { x: 0.25, z: -0.7 };
+
+  it('generates deterministic per-turn marker targets inside the safe spawn bounds', () => {
+    const seen = new Set<string>();
+    for (let turn = 0; turn < 12; turn += 1) {
+      const first = getPreferredMarkerTarget(42, turn);
+      const second = getPreferredMarkerTarget(42, turn);
+      expect(second).toEqual(first);
+      expect(first.x).toBeGreaterThanOrEqual(AIM.spawnMinX);
+      expect(first.x).toBeLessThanOrEqual(AIM.spawnMaxX);
+      expect(-first.z).toBeGreaterThanOrEqual(AIM.spawnMinDepth);
+      expect(-first.z).toBeLessThanOrEqual(AIM.spawnMaxDepth);
+      // Legal aim zone and reachable after counter-steer.
+      expect(Math.abs(first.x)).toBeLessThanOrEqual(PHYSICS.hit.targetMaxX);
+      expect(Math.abs(first.x)).toBeLessThanOrEqual(0.4 / 0.62);
+      seen.add(`${first.x.toFixed(4)},${first.z.toFixed(4)}`);
+    }
+    expect(seen.size).toBe(12);
+    expect(getPreferredMarkerTarget(43, 0)).not.toEqual(getPreferredMarkerTarget(42, 0));
+  });
 
   it('reports alignment only while the reticle is on the small marker', () => {
-    expect(isAimAligned(center)).toBe(true);
+    expect(isAimAligned(marker, marker)).toBe(true);
     const inside = AIM.markerOuterRadius * 0.7;
-    expect(isAimAligned({ x: AIM.preferredX + inside, z: -AIM.preferredDepth })).toBe(true);
-    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.preferredDepth + inside })).toBe(true);
+    expect(isAimAligned({ x: marker.x + inside, z: marker.z }, marker)).toBe(true);
+    expect(isAimAligned({ x: marker.x, z: marker.z + inside }, marker)).toBe(true);
 
-    expect(isAimAligned({ x: AIM.markerOuterRadius + 0.005, z: -AIM.preferredDepth })).toBe(false);
-    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.preferredDepth + AIM.markerOuterRadius + 0.005 })).toBe(false);
-    expect(isAimAligned({ x: 0, z: -AIM.preferredDepth - 0.4 })).toBe(false);
+    expect(isAimAligned({ x: marker.x + AIM.markerOuterRadius + 0.005, z: marker.z }, marker)).toBe(
+      false,
+    );
+    expect(isAimAligned({ x: marker.x, z: marker.z + AIM.markerOuterRadius + 0.005 }, marker)).toBe(
+      false,
+    );
+    expect(isAimAligned({ x: 0, z: -0.8 }, marker)).toBe(false);
   });
 
   it('grades precision from 1 at the marker center down to 0 at its edge', () => {
-    expect(getPreferredAimDistance(center)).toBe(0);
-    expect(getPreferredAimPrecision(center)).toBeCloseTo(1, 8);
-    const halfway = { x: AIM.preferredX + AIM.markerOuterRadius * 0.5, z: -AIM.preferredDepth };
-    expect(getPreferredAimPrecision(halfway)).toBeCloseTo(0.5, 8);
-    const edge = { x: AIM.preferredX + AIM.markerOuterRadius, z: -AIM.preferredDepth };
-    expect(getPreferredAimPrecision(edge)).toBe(0);
-    expect(getPreferredAimPrecision({ x: 0.5, z: -0.8 })).toBe(0);
+    expect(getPreferredAimDistance(marker, marker)).toBe(0);
+    expect(getPreferredAimPrecision(marker, marker)).toBeCloseTo(1, 8);
+    const halfway = { x: marker.x + AIM.markerOuterRadius * 0.5, z: marker.z };
+    expect(getPreferredAimPrecision(halfway, marker)).toBeCloseTo(0.5, 8);
+    const edge = { x: marker.x + AIM.markerOuterRadius, z: marker.z };
+    expect(getPreferredAimPrecision(edge, marker)).toBeCloseTo(0, 8);
+    expect(getPreferredAimPrecision({ x: 0.5, z: -0.8 }, marker)).toBe(0);
   });
 });

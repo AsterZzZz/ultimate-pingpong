@@ -1,4 +1,8 @@
-import { clampAimTarget, getPreferredAimPrecision } from './aim';
+import {
+  clampAimTarget,
+  getPreferredAimPrecision,
+  getPreferredMarkerTarget,
+} from './aim';
 import type { MatchEngine } from './engine';
 import { predictIntercept } from './prediction';
 import {
@@ -48,6 +52,8 @@ export interface PlayerUpdateResult {
 export interface PlayerControllerOptions {
   aim?: Vec2;
   autoPosition?: boolean;
+  /** Seed for the deterministic per-turn preferred-marker placement. */
+  seed?: number;
 }
 
 const DEFAULT_AIM: Vec2 = { x: 0, z: -0.8 };
@@ -68,8 +74,12 @@ const DEFAULT_AIM: Vec2 = { x: 0, z: -0.8 };
  */
 export class PlayerHitController {
   readonly racket: RacketState;
+  /** Current preferred marker target on the rival half (moves each turn). */
+  readonly preferredMarker: Vec2;
   aim: Vec2;
   private readonly autoPosition: boolean;
+  private readonly markerSeed: number;
+  private markerTurn = 0;
   private queuedCommands: TickCommand[] = [];
   private smashHeld = false;
   private smashDownTick: number | null = null;
@@ -86,6 +96,8 @@ export class PlayerHitController {
     this.racket = createRacket('player');
     this.autoPosition = options.autoPosition ?? true;
     this.aim = clampAimTarget('player', options.aim ?? DEFAULT_AIM);
+    this.markerSeed = options.seed ?? 1;
+    this.preferredMarker = getPreferredMarkerTarget(this.markerSeed, 0);
   }
 
   /** Predicted physical contact tick for the current incoming ball. */
@@ -145,6 +157,12 @@ export class PlayerHitController {
         this.attemptTaken = false;
         this.attemptResolved = false;
         this.pendingAttempt = null;
+        // Each new incoming ball is a new player turn: relocate the preferred
+        // marker deterministically so every return has a fresh precision spot.
+        this.markerTurn += 1;
+        const nextMarker = getPreferredMarkerTarget(this.markerSeed, this.markerTurn);
+        this.preferredMarker.x = nextMarker.x;
+        this.preferredMarker.z = nextMarker.z;
       }
 
       if (this.contactTick === null) {
@@ -379,7 +397,7 @@ export class PlayerHitController {
       grade,
       tier,
       power,
-      aimPrecision: getPreferredAimPrecision(this.aim),
+      aimPrecision: getPreferredAimPrecision(this.aim, this.preferredMarker),
     });
 
     this.startFollowThrough();

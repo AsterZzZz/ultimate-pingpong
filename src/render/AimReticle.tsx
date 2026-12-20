@@ -28,7 +28,7 @@ export function AimReticle({ session }: { session: MatchSession }) {
       return;
     }
     group.position.set(aim.x, TABLE.topY + 0.018, aim.z);
-    const aligned = isAimAligned(aim);
+    const aligned = isAimAligned(aim, sessionRef.current.player.preferredMarker);
     const pulse = 1 + Math.sin(clock.getElapsedTime() * 5) * 0.045;
     group.scale.setScalar(pulse * (aligned ? 1.06 : 1));
 
