@@ -35,7 +35,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 |---|---|---|---|
 | [x] | TASK-011 | Readability and onboarding: READY/serve cues, reticle and timing-ring clarity, first-rally hints, contrast and accessibility pass | 2026-12-20 |
 | [x] | TASK-011B | Playtest feedback (Master-assigned): player-configurable aim reticle (minimal default restored from pre-TASK-011 + optional bold contrast style, size slider 60%–160%) and Coach Hints on/off toggle; both persisted in settings | 2026-12-20 |
-| [ ] | TASK-012 | Feel tuning and polish pass: timing windows, assists, hit-stop/freeze/slomo durations, camera shots, SFX layering, FX density, UI motion | — |
+| [x] | TASK-012 | Feel tuning and polish pass: timing windows, assists, hit-stop/freeze/slomo durations, camera shots, SFX layering, FX density, UI motion | 2026-12-20 |
 | [ ] | TASK-018 | Graphics polish — surface textures: procedural and/or free CC0 bundled texture pass (table felt weave, grass speckle/patches, wood/rubber, ball/racket sheen); generate/cache once, UV tiling, contrast protection for ball/racket/marker readability, quality tiers; log any external files in `docs/ASSETS.md` (free only, never paid) | — |
 | [ ] | TASK-019 | Graphics polish — wind & ambient motion: instanced grass/foliage vertex-shader wind field, drifting leaves/dust motes, subtle net/flag flutter; render-only, deterministic visual timing, zero per-frame allocations; Reduced Motion disables/reduces motion | — |
 | [ ] | TASK-020 | Graphics polish — god rays & post FX: additive sun-shaft cards with noise (optional screen-space god-ray pass), color grading/vignette/subtle chromatic aberration/impact radial blur; keep selective bloom + impact-frame pass compatible, half-res/tiered cost, browser perf check, Reduced Motion disables | — |
@@ -63,9 +63,9 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 - Tech debt (TASK-005): net strips and some scenery are individual meshes rather than instanced; review draw calls, shadow strategy, and adaptive DPR in TASK-013.
 - Tech debt (TASK-005B): `EffectComposer` + `Bloom` adds a full-screen postprocess pass; review GPU cost and quality/reduced-motion presets in TASK-013, and verify bundle impact (`postprocessing` added to the vendor chunk).
 - Tech debt (TASK-006): the impact-frame pass runs inside the existing `EffectComposer` buffer (not a separate scaled snapshot yet); quality/resolution scaling stays in TASK-013.
-- Tech debt (TASK-007): camera shot poses are smoothed/blended per frame without scenery raycast collision; review camera clipping and shot timings in TASK-012/TASK-013.
-- Tech debt (TASK-008): music bus is reserved at volume 0 with no ambience bed (volumes and settings now persist locally via `src/persistence/storage.ts` in TASK-010).
-- Tech debt (TASK-009): adaptive parameter curves use linear interpolation between the spec endpoints; review feel, metric weights, and difficulty pacing in TASK-012 (full match stats now show on the `B-13` result screen via TASK-010).
+- Tech debt (TASK-007): camera shot poses are smoothed/blended per frame without scenery raycast collision; shot smoothing, punch framing, and orbit timing were tuned in TASK-012, while scenery clipping/occlusion checks remain in TASK-013.
+- Tech debt (TASK-008): music bus is reserved at volume 0 with no ambience bed (volumes and settings now persist locally via `src/persistence/storage.ts` in TASK-010; TASK-012 added a `paddleThump` body layer under valid hits).
+- Tech debt (TASK-009): adaptive parameter curves use linear interpolation between the spec endpoints; curves and pacing were reviewed in TASK-012 and retained as-is (full match stats now show on the `B-13` result screen via TASK-010); regression coverage stays in TASK-016.
 - Asset policy (DOCS-001): third-party assets are allowed only if free (never paid), openly licensed, minimal, logged in `docs/ASSETS.md`, and bundled locally; no runtime network fetches/CDNs. Graphics tasks TASK-018–TASK-020 follow this policy.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.

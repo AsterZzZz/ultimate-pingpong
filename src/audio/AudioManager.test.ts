@@ -355,16 +355,16 @@ describe('AudioManager', () => {
       1,
     );
 
-    expectEvent({ type: 'hit', hit: hitEvent() }, 'paddlePop', 1);
+    expectEvent({ type: 'hit', hit: hitEvent() }, 'paddlePop', 2);
     expectEvent(
       { type: 'hit', hit: hitEvent({ grade: 'MISS', tier: 'NORMAL' }) },
       'shank',
       1,
     );
-    expectEvent({ type: 'hit', hit: hitEventForTier('SMASH') }, 'smashCrack', 2);
-    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') }, 'perfectChime', 2);
-    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') }, 'counterChime', 3);
-    expectEvent({ type: 'hit', hit: hitEventForTier('RIVAL_SMASH') }, 'smashCrack', 2);
+    expectEvent({ type: 'hit', hit: hitEventForTier('SMASH') }, 'smashCrack', 3);
+    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') }, 'perfectChime', 3);
+    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') }, 'counterChime', 4);
+    expectEvent({ type: 'hit', hit: hitEventForTier('RIVAL_SMASH') }, 'smashCrack', 3);
 
     expectEvent(
       {
@@ -408,6 +408,30 @@ describe('AudioManager', () => {
       'matchLose',
       1,
     );
+  });
+
+  it('layers the paddle-body thump under every valid hit but not under shanks', async () => {
+    const { manager, ctx } = createManager();
+    await manager.unlock();
+
+    manager.handleGameEvent({ type: 'hit', hit: hitEvent({ tier: 'NORMAL' }) });
+    expect(ctx.sources.map((source) => source.playbackRate.value)).toEqual([1, 1]);
+
+    manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('SMASH') });
+    expect(manager.getDebugState().plays).toBe(5);
+
+    const playsBeforeShank = manager.getDebugState().plays;
+    manager.handleGameEvent({
+      type: 'hit',
+      hit: hitEvent({ grade: 'MISS', tier: 'NORMAL' }),
+    });
+    expect(manager.getDebugState().plays).toBe(playsBeforeShank + 1);
+    expect(manager.getDebugState().lastSfx).toBe('shank');
+
+    // Each valid hit starts with the thump layer before the signature sound.
+    const thumpVolumes = AUDIO.hitThump;
+    expect(thumpVolumes.PERFECT_COUNTER).toBeGreaterThan(thumpVolumes.PERFECT_RETURN);
+    expect(thumpVolumes.SMASH).toBeGreaterThan(thumpVolumes.NORMAL);
   });
 
   it('ducks during freeze and fires the tier burst layer when the burst begins', async () => {

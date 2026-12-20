@@ -24,9 +24,9 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
   NORMAL: {
     accentHex: '#f5f1e6',
     shardCount: 0,
-    speedLineCount: 1,
+    speedLineCount: 0,
     freezeLines: 0,
-    flash: 0.16,
+    flash: 0.12,
     shardScale: 0.6,
   },
   PERFECT_RETURN: {
@@ -39,26 +39,26 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
   },
   SMASH: {
     accentHex: '#2ee6d6',
-    shardCount: 14,
+    shardCount: 16,
     speedLineCount: 8,
     freezeLines: 0.75,
-    flash: 0.8,
-    shardScale: 1,
+    flash: 0.85,
+    shardScale: 1.05,
   },
   PERFECT_COUNTER: {
     accentHex: '#ffd447',
-    shardCount: 22,
-    speedLineCount: 12,
+    shardCount: 20,
+    speedLineCount: 11,
     freezeLines: 1,
     flash: 1,
-    shardScale: 1.15,
+    shardScale: 1.18,
   },
   RIVAL_SMASH: {
     accentHex: '#ff5a3c',
-    shardCount: 8,
+    shardCount: 9,
     speedLineCount: 4,
     freezeLines: 0.35,
-    flash: 0.6,
+    flash: 0.55,
     shardScale: 0.9,
   },
 };
@@ -66,10 +66,10 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
 /** Muted ink accent for mistimed shanks (grade MISS); no callout. */
 export const SHANK_STYLE: ImpactTierStyle = {
   accentHex: '#8b93a8',
-  shardCount: 5,
-  speedLineCount: 1,
+  shardCount: 4,
+  speedLineCount: 0,
   freezeLines: 0,
-  flash: 0.14,
+  flash: 0.12,
   shardScale: 0.75,
 };
 
