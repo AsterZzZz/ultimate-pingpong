@@ -20,8 +20,12 @@ export function MatchOverlay() {
   const longestRally = useUiStore((state) => state.longestRally);
   const winner = useUiStore((state) => state.winner);
   const impactActive = useUiStore((state) => state.impactActive);
+  const masterVolume = useUiStore((state) => state.masterVolume);
+  const sfxVolume = useUiStore((state) => state.sfxVolume);
   const startMatch = useUiStore((state) => state.startMatch);
   const returnToMenu = useUiStore((state) => state.returnToMenu);
+  const setMasterVolume = useUiStore((state) => state.setMasterVolume);
+  const setSfxVolume = useUiStore((state) => state.setSfxVolume);
   const togglePause = useUiStore((state) => state.togglePause);
 
   const matchOver = phase === 'matchEnd' && winner !== null;
@@ -64,7 +68,7 @@ export function MatchOverlay() {
       </div>
 
       {paused && !matchOver && (
-        // [B-11] Pause panel (minimal TASK-004 version)
+        // [B-11] Pause panel (minimal TASK-004 version + TASK-008 audio volumes)
         <div className="modal-backdrop">
           <section
             className="match-modal"
@@ -79,6 +83,40 @@ export function MatchOverlay() {
             <p className="match-modal__meta">
               Mouse aim · Click/Space swing · Hold RMB/Shift smash · Esc/P pause
             </p>
+            <div className="volume-controls">
+              <label className="volume-control">
+                <span className="volume-control__label">Master Volume</span>
+                <input
+                  className="volume-control__slider"
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={masterVolume}
+                  onChange={(event) => setMasterVolume(Number(event.target.value))}
+                  aria-label="Master Volume"
+                />
+                <span className="volume-control__value">
+                  {Math.round(masterVolume * 100)}%
+                </span>
+              </label>
+              <label className="volume-control">
+                <span className="volume-control__label">SFX Volume</span>
+                <input
+                  className="volume-control__slider"
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={sfxVolume}
+                  onChange={(event) => setSfxVolume(Number(event.target.value))}
+                  aria-label="SFX Volume"
+                />
+                <span className="volume-control__value">
+                  {Math.round(sfxVolume * 100)}%
+                </span>
+              </label>
+            </div>
             <div className="match-modal__actions">
               <button className="btn btn--primary" type="button" onClick={togglePause}>
                 Resume

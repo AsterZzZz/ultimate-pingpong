@@ -1,0 +1,98 @@
+import { useFrame } from '@react-three/fiber';
+import { useEffect } from 'react';
+import type { AudioManager } from '../audio/AudioManager';
+import type { MatchSession } from '../game/matchSession';
+import { getSmashChargeRatio } from '../render/racketPose';
+import { useUiStore } from './store';
+import type { ImpactDirector } from './timeController';
+
+/**
+ * DOM-level audio bridge (`TASK-008`), mounted outside the R3F Canvas so the
+ * first pointer/keyboard gesture unlocks audio even on the very first click.
+ * - Unlocks the AudioContext on the first pointer/keyboard gesture.
+ * - Plays synthesized UI clicks for button activation.
+ * - Syncs paused + volume settings from the Zustand store to the manager.
+ */
+export function AudioDomSync({ audio }: { audio: AudioManager }) {
+  useEffect(() => {
+    const applyStoreState = () => {
+      const state = useUiStore.getState();
+      audio.setVolumes(state.masterVolume, state.sfxVolume);
+      audio.setPaused(state.paused);
+    };
+    applyStoreState();
+
+    return useUiStore.subscribe((state, previous) => {
+      if (
+        state.masterVolume !== previous.masterVolume ||
+        state.sfxVolume !== previous.sfxVolume
+      ) {
+        audio.setVolumes(state.masterVolume, state.sfxVolume);
+      }
+      if (state.paused !== previous.paused) {
+        audio.setPaused(state.paused);
+      }
+    });
+  }, [audio]);
+
+  useEffect(() => {
+    const handleGesture = () => {
+      void audio.unlock();
+    };
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const button = target.closest('button');
+      if (button && !button.hasAttribute('disabled')) {
+        audio.play('uiClick', { bus: 'ui', volume: 0.5 });
+      }
+    };
+
+    window.addEventListener('pointerdown', handleGesture, true);
+    window.addEventListener('keydown', handleGesture, true);
+    window.addEventListener('click', handleClick, true);
+    return () => {
+      window.removeEventListener('pointerdown', handleGesture, true);
+      window.removeEventListener('keydown', handleGesture, true);
+      window.removeEventListener('click', handleClick, true);
+    };
+  }, [audio]);
+
+  return null;
+}
+
+/**
+ * Per-frame audio sync inside the R3F Canvas: feeds the Impact Director
+ * timeline (freeze ducking, burst layer) and the Smash charge riser ratio to
+ * the AudioManager. Mounted after MatchSimulation so hit events are handled
+ * before the new impact phase is observed.
+ */
+export function AudioController({
+  session,
+  impact,
+  audio,
+}: {
+  session: MatchSession;
+  impact: ImpactDirector;
+  audio: AudioManager;
+}) {
+  useFrame((_, delta) => {
+    const ui = useUiStore.getState();
+    const chargeRatio =
+      ui.screen === 'match' && !ui.paused
+        ? getSmashChargeRatio(session.player.racket)
+        : 0;
+    audio.updateFrame(delta, {
+      impactActive: impact.active,
+      impactPhase: impact.phase,
+      impactTier: impact.tier,
+      impactShank: impact.shank,
+      impactSequence: impact.sequence,
+      chargeRatio,
+    });
+  });
+
+  return null;
+}

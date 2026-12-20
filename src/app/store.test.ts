@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AI } from '../game/tuning';
+import { AI, AUDIO } from '../game/tuning';
 import { createInitialUiState, useUiStore } from './store';
 
 describe('ui store', () => {
@@ -88,6 +88,29 @@ describe('ui store', () => {
     expect(useUiStore.getState().impactTier).toBeNull();
     expect(useUiStore.getState().callout).toBeNull();
     expect(useUiStore.getState().pauseRequested).toBe(false);
+  });
+
+  it('clamps audio volumes and preserves them across match restarts and menus', () => {
+    expect(useUiStore.getState().masterVolume).toBe(AUDIO.defaults.masterVolume);
+    expect(useUiStore.getState().sfxVolume).toBe(AUDIO.defaults.sfxVolume);
+
+    useUiStore.getState().setMasterVolume(0.35);
+    useUiStore.getState().setSfxVolume(2);
+    expect(useUiStore.getState().masterVolume).toBe(0.35);
+    expect(useUiStore.getState().sfxVolume).toBe(1);
+
+    useUiStore.getState().startMatch();
+    expect(useUiStore.getState().masterVolume).toBe(0.35);
+    expect(useUiStore.getState().sfxVolume).toBe(1);
+
+    useUiStore.getState().returnToMenu();
+    expect(useUiStore.getState().masterVolume).toBe(0.35);
+    expect(useUiStore.getState().sfxVolume).toBe(1);
+
+    useUiStore.getState().setMasterVolume(-1);
+    useUiStore.getState().setSfxVolume(Number.NaN);
+    expect(useUiStore.getState().masterVolume).toBe(0);
+    expect(useUiStore.getState().sfxVolume).toBe(0);
   });
 
   it('syncs match snapshots without disturbing pause or screen state', () => {

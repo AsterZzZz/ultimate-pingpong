@@ -18,6 +18,12 @@ export interface ImpactTierTiming {
   callout: string | null;
 }
 
+export interface AudioBurstMix {
+  boom: number;
+  shatter: number;
+  chime: number;
+}
+
 export const SIMULATION = {
   hz: 120,
   fixedDt: 1 / 120,
@@ -237,6 +243,65 @@ export const CAMERA = {
     shank: 0.014,
   },
 } as const;
+
+/**
+ * Audio Manager (`TASK-008`) graph, limiter, ducking, voice pools, charge
+ * riser, and title-match burst mix. Recipe waveforms live in
+ * `src/audio/synth.ts`.
+ */
+export const AUDIO: {
+  masterHeadroom: number;
+  defaults: { masterVolume: number; sfxVolume: number; musicVolume: number };
+  limiter: { threshold: number; knee: number; ratio: number; attack: number; release: number };
+  duck: { gain: number; smoothSeconds: number };
+  voices: { sfx: number; ui: number };
+  charge: {
+    minFrequency: number;
+    maxFrequency: number;
+    minGain: number;
+    maxGain: number;
+    smoothSeconds: number;
+  };
+  burst: Record<ImpactTier, AudioBurstMix>;
+  shankBurst: AudioBurstMix;
+} = {
+  masterHeadroom: 0.85,
+  defaults: {
+    masterVolume: 0.8,
+    sfxVolume: 0.9,
+    musicVolume: 0,
+  },
+  limiter: {
+    threshold: -6,
+    knee: 0,
+    ratio: 20,
+    attack: 0.002,
+    release: 0.12,
+  },
+  duck: {
+    gain: 0.28,
+    smoothSeconds: 0.012,
+  },
+  voices: {
+    sfx: 24,
+    ui: 4,
+  },
+  charge: {
+    minFrequency: 150,
+    maxFrequency: 520,
+    minGain: 0.035,
+    maxGain: 0.11,
+    smoothSeconds: 0.03,
+  },
+  burst: {
+    NORMAL: { boom: 0.16, shatter: 0, chime: 0 },
+    PERFECT_RETURN: { boom: 0.5, shatter: 0.32, chime: 0 },
+    SMASH: { boom: 0.9, shatter: 0.72, chime: 0 },
+    PERFECT_COUNTER: { boom: 1, shatter: 0.85, chime: 0.35 },
+    RIVAL_SMASH: { boom: 0.55, shatter: 0.28, chime: 0 },
+  },
+  shankBurst: { boom: 0.12, shatter: 0.08, chime: 0 },
+};
 
 export const AI = {
   baseSkill: 0.5,

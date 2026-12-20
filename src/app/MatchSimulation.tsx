@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
+import type { AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
 import { IMPACT } from '../game/tuning';
 import type { GameEvent } from '../game/types';
@@ -45,9 +46,11 @@ function syncMatchUi(session: MatchSession): void {
 export function MatchSimulation({
   session,
   director,
+  audio,
 }: {
   session: MatchSession;
   director: ImpactDirector;
+  audio: AudioManager;
 }) {
   const syncedMatchId = useRef<number | null>(null);
 
@@ -94,6 +97,7 @@ export function MatchSimulation({
     let hudChanged = false;
 
     for (const event of result.events) {
+      audio.handleGameEvent(event);
       if (event.type === 'hit' && director.trigger(event.hit)) {
         const store = useUiStore.getState();
         store.startImpact(event.hit.tier);

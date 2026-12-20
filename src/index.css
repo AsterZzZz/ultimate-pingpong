@@ -473,6 +473,37 @@ button {
   line-height: 1.5;
 }
 
+.volume-controls {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0 0 1.1rem;
+}
+
+.volume-control {
+  display: grid;
+  grid-template-columns: 7.2rem 1fr 2.6rem;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--muted);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.volume-control__slider {
+  pointer-events: auto;
+  width: 100%;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.volume-control__value {
+  color: var(--paper);
+  font-size: 0.66rem;
+  text-align: right;
+}
+
 .match-modal__actions {
   display: flex;
   flex-wrap: wrap;

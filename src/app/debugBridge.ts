@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
 import type { CameraDirector } from '../render/cameraDirector';
 import type { ImpactDirector } from './timeController';
@@ -9,28 +10,31 @@ declare global {
       session: MatchSession;
       director: ImpactDirector;
       cameraDirector: CameraDirector;
+      audio: AudioManager;
     };
   }
 }
 
 /**
  * Development-only hook for the debug loop and browser smoke tests (TASK-004,
- * extended in TASK-006 with the Impact Director and TASK-007 with the Camera
- * Director). Stripped in production because `import.meta.env.DEV` is false.
+ * extended with the Impact Director in TASK-006, Camera Director in TASK-007,
+ * and Audio Manager in TASK-008). Stripped in production because
+ * `import.meta.env.DEV` is false.
  */
 export function useDevDebugBridge(
   session: MatchSession,
   director: ImpactDirector,
   cameraDirector: CameraDirector,
+  audio: AudioManager,
 ): void {
   useEffect(() => {
     if (!import.meta.env.DEV) {
       return;
     }
 
-    window.__ultimatePingpong = { session, director, cameraDirector };
+    window.__ultimatePingpong = { session, director, cameraDirector, audio };
     return () => {
       delete window.__ultimatePingpong;
     };
-  }, [session, director, cameraDirector]);
+  }, [session, director, cameraDirector, audio]);
 }

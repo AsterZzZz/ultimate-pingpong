@@ -20,7 +20,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-005B | Playtest polish (Master-assigned): rackets face the ball/opponents (+ camera yaw), replace Smash charge ring with a visible racket pull-back, replace timing rings with a vertical+horizontal golden HDR flash from the ball + selective bloom | 2026-12-20 |
 | [x] | TASK-006 | Impact Director and monochrome frame (`B-06`, `B-08`, `B-09`): TimeController, offscreen pass, burst/shatter pools, speed lines, callouts, timing-flash/shank feedback polish | 2026-12-20 |
 | [x] | TASK-007 | Dynamic camera director (`B-05`): soft side-isometric base cam, impact close-ups, point orbit, menu showcase, safe-rect constraint, covered cuts, shake caps, Reduced Motion | 2026-12-20 |
-| [ ] | TASK-008 | Audio and sync: Web Audio buses, synthesized SFX palette, freeze ducking, burst boom, limiter, volumes/pause, gesture unlock | — |
+| [x] | TASK-008 | Audio and sync: Web Audio buses, synthesized SFX palette, freeze ducking, burst boom, limiter, volumes/pause, gesture unlock | 2026-12-20 |
 | [ ] | TASK-009 | Adaptive AI v1 (`B-10`): performance metrics, bounded difficulty updates, parameter mapping, intensity meter, fairness tests | — |
 | [ ] | TASK-010 | Match UX and flow (`B-07`, `B-11`–`B-14`): menu, how-to-play, pause/settings, result, rematch, quit, local best, focus-loss pause | — |
 
@@ -57,6 +57,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 - Tech debt (TASK-005B): `EffectComposer` + `Bloom` adds a full-screen postprocess pass; review GPU cost and quality/reduced-motion presets in TASK-013, and verify bundle impact (`postprocessing` added to the vendor chunk).
 - Tech debt (TASK-006): the impact-frame pass runs inside the existing `EffectComposer` buffer (not a separate scaled snapshot yet); quality/resolution scaling stays in TASK-013.
 - Tech debt (TASK-007): camera shot poses are smoothed/blended per frame without scenery raycast collision; review camera clipping and shot timings in TASK-012/TASK-013.
+- Tech debt (TASK-008): volume sliders live in the provisional pause modal and are not persisted yet (settings panel + localStorage arrive in TASK-010); music bus is reserved at volume 0 with no ambience bed.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.
 - Best-of-3 sets and boss/stage ladder.

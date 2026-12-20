@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AI, RULES } from '../game/tuning';
+import { AI, AUDIO, RULES } from '../game/tuning';
 import type { ImpactTier, MatchPhase, PointResult } from '../game/types';
 
 export type AppScreen = 'menu' | 'match';
@@ -30,6 +30,8 @@ export interface UiState extends MatchUiSnapshot {
   paused: boolean;
   pointsToWin: number;
   showControls: boolean;
+  masterVolume: number;
+  sfxVolume: number;
   impactActive: boolean;
   impactTier: ImpactTier | null;
   pauseRequested: boolean;
@@ -39,6 +41,8 @@ export interface UiState extends MatchUiSnapshot {
   returnToMenu: () => void;
   toggleControls: () => void;
   closeControls: () => void;
+  setMasterVolume: (value: number) => void;
+  setSfxVolume: (value: number) => void;
   togglePause: () => void;
   startImpact: (tier: ImpactTier) => void;
   endImpact: () => void;
@@ -63,12 +67,21 @@ export function createInitialUiState() {
     winner: null as Side | null,
     lastPoint: null as PointResult | null,
     showControls: false,
+    masterVolume: AUDIO.defaults.masterVolume,
+    sfxVolume: AUDIO.defaults.sfxVolume,
     impactActive: false,
     impactTier: null as ImpactTier | null,
     pauseRequested: false,
     callout: null as ImpactCalloutState | null,
     calloutSeq: 0,
   };
+}
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(Math.max(value, 0), 1);
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -78,15 +91,21 @@ export const useUiStore = create<UiState>((set) => ({
       ...createInitialUiState(),
       screen: 'match',
       matchId: state.matchId + 1,
+      masterVolume: state.masterVolume,
+      sfxVolume: state.sfxVolume,
     })),
   returnToMenu: () =>
     set((state) => ({
       ...createInitialUiState(),
       screen: 'menu',
       matchId: state.matchId,
+      masterVolume: state.masterVolume,
+      sfxVolume: state.sfxVolume,
     })),
   toggleControls: () => set((state) => ({ showControls: !state.showControls })),
   closeControls: () => set({ showControls: false }),
+  setMasterVolume: (value) => set({ masterVolume: clampVolume(value) }),
+  setSfxVolume: (value) => set({ sfxVolume: clampVolume(value) }),
   togglePause: () =>
     set((state) => {
       if (state.impactActive) {
