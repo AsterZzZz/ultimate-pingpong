@@ -25,9 +25,9 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-008B | Playtest feedback (Master-assigned): shrink preferred marker, award 5–10% rival miss bonus when player hits with reticle on the marker (precision-graded, deterministic) | 2026-12-20 |
 | [x] | TASK-008C | Playtest feedback (Master-assigned): relocate preferred marker deterministically to a random table spot each turn with hop/spin/ripple move animation | 2026-12-20 |
 | [x] | TASK-009 | Adaptive AI v1 (`B-10`): performance metrics, bounded difficulty updates, parameter mapping, intensity meter, fairness tests | 2026-12-20 |
-| [ ] | TASK-010 | Match UX and flow (`B-07`, `B-11`–`B-14`): menu, how-to-play, pause/settings, result, rematch, quit, local best, focus-loss pause | — |
+| [x] | TASK-010 | Match UX and flow (`B-07`, `B-11`–`B-14`): menu, how-to-play, pause/settings, result, rematch, quit, local best, focus-loss pause | 2026-12-20 |
 
-**Vertical-slice milestone:** menu -> match -> adaptive rival -> impact moments -> result -> rematch, with all Block IDs wired.
+**Vertical-slice milestone:** menu -> match -> adaptive rival -> impact moments -> result -> rematch, with all Block IDs wired. Completed with `TASK-010` (2026-12-20).
 
 ## Phase 2 — UX / Visual / Audio Polish
 
@@ -58,13 +58,13 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 
 - Tech debt (TASK-001): production build warns about a >500 kB chunk (Three.js; ~1.14 MB raw / 312 KB gzip). Address with manual chunks or lazy loading in TASK-013.
 - Tech debt (TASK-002): engine integration tests cover serve/bounce/strike-zone/returns/serve-alternation/match-end/determinism; net, out, own-half, and second-bounce engine paths still rely on pure rule/collision tests. Direct engine coverage remains open for TASK-016.
-- Tech debt (TASK-004): the playable debug loop uses placeholder geometry with no toon shading, impact presentation, dynamic camera, or audio yet (scheduled TASK-005–TASK-008); pause/result overlays are provisional until TASK-010.
+- Tech debt (TASK-004): the playable debug loop used placeholder geometry with no toon shading, impact presentation, dynamic camera, or audio (resolved in TASK-005–TASK-008); provisional pause/result overlays were replaced by the full `B-11`/`B-13` UX in TASK-010.
 - Tech debt (TASK-005): net strips and some scenery are individual meshes rather than instanced; review draw calls, shadow strategy, and adaptive DPR in TASK-013.
 - Tech debt (TASK-005B): `EffectComposer` + `Bloom` adds a full-screen postprocess pass; review GPU cost and quality/reduced-motion presets in TASK-013, and verify bundle impact (`postprocessing` added to the vendor chunk).
 - Tech debt (TASK-006): the impact-frame pass runs inside the existing `EffectComposer` buffer (not a separate scaled snapshot yet); quality/resolution scaling stays in TASK-013.
 - Tech debt (TASK-007): camera shot poses are smoothed/blended per frame without scenery raycast collision; review camera clipping and shot timings in TASK-012/TASK-013.
-- Tech debt (TASK-008): volume sliders live in the provisional pause modal and are not persisted yet (settings panel + localStorage arrive in TASK-010); music bus is reserved at volume 0 with no ambience bed.
-- Tech debt (TASK-009): adaptive parameter curves use linear interpolation between the spec endpoints; review feel, metric weights, and difficulty pacing in TASK-012; the provisional result modal shows only the final AI level (full match stats arrive in TASK-010).
+- Tech debt (TASK-008): music bus is reserved at volume 0 with no ambience bed (volumes and settings now persist locally via `src/persistence/storage.ts` in TASK-010).
+- Tech debt (TASK-009): adaptive parameter curves use linear interpolation between the spec endpoints; review feel, metric weights, and difficulty pacing in TASK-012 (full match stats now show on the `B-13` result screen via TASK-010).
 - Asset policy (DOCS-001): third-party assets are allowed only if free (never paid), openly licensed, minimal, logged in `docs/ASSETS.md`, and bundled locally; no runtime network fetches/CDNs. Graphics tasks TASK-018–TASK-020 follow this policy.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.

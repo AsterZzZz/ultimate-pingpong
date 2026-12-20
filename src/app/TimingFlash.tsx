@@ -56,7 +56,8 @@ export function TimingFlash({
       return;
     }
 
-    if (useUiStore.getState().paused || director.active) {
+    const ui = useUiStore.getState();
+    if (ui.paused || ui.screen !== 'match' || director.active || !ui.timingFlash) {
       group.visible = false;
       return;
     }

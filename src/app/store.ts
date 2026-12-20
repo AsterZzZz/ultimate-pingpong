@@ -1,9 +1,19 @@
 import { create } from 'zustand';
 import { AI, AUDIO, RULES } from '../game/tuning';
+import {
+  STORAGE_VERSION,
+  loadRecords,
+  loadSettings,
+  saveRecords,
+  saveSettings,
+  type PersistedSettings,
+  type QualitySetting,
+} from '../persistence/storage';
 import type { ImpactTier, MatchPhase, PointResult } from '../game/types';
 
 export type AppScreen = 'menu' | 'match';
 export type Side = 'player' | 'rival';
+export type { QualitySetting };
 
 export interface ImpactCalloutState {
   id: number;
@@ -22,6 +32,18 @@ export interface MatchUiSnapshot {
   longestRally: number;
   winner: Side | null;
   lastPoint: PointResult | null;
+  perfectCounters: number;
+  smashes: number;
+}
+
+export interface MatchResultSummary {
+  winner: Side;
+  playerScore: number;
+  rivalScore: number;
+  longestRally: number;
+  finalAiIntensity: number;
+  perfectCounters: number;
+  smashes: number;
 }
 
 export interface UiState extends MatchUiSnapshot {
@@ -32,6 +54,14 @@ export interface UiState extends MatchUiSnapshot {
   showControls: boolean;
   masterVolume: number;
   sfxVolume: number;
+  reducedMotion: boolean;
+  timingFlash: boolean;
+  quality: QualitySetting;
+  winStreak: number;
+  bestStreak: number;
+  matchesPlayed: number;
+  wins: number;
+  newBestStreak: boolean;
   impactActive: boolean;
   impactTier: ImpactTier | null;
   pauseRequested: boolean;
@@ -43,6 +73,10 @@ export interface UiState extends MatchUiSnapshot {
   closeControls: () => void;
   setMasterVolume: (value: number) => void;
   setSfxVolume: (value: number) => void;
+  toggleReducedMotion: () => void;
+  toggleTimingFlash: () => void;
+  setQuality: (value: QualitySetting) => void;
+  recordMatchResult: (result: MatchResultSummary) => void;
   togglePause: () => void;
   startImpact: (tier: ImpactTier) => void;
   endImpact: () => void;
@@ -66,14 +100,41 @@ export function createInitialUiState() {
     longestRally: 0,
     winner: null as Side | null,
     lastPoint: null as PointResult | null,
+    perfectCounters: 0,
+    smashes: 0,
     showControls: false,
     masterVolume: AUDIO.defaults.masterVolume,
     sfxVolume: AUDIO.defaults.sfxVolume,
+    reducedMotion: false,
+    timingFlash: true,
+    quality: 'auto' as QualitySetting,
+    winStreak: 0,
+    bestStreak: 0,
+    matchesPlayed: 0,
+    wins: 0,
+    newBestStreak: false,
     impactActive: false,
     impactTier: null as ImpactTier | null,
     pauseRequested: false,
     callout: null as ImpactCalloutState | null,
     calloutSeq: 0,
+  };
+}
+
+export function createHydratedUiState() {
+  const settings = loadSettings();
+  const records = loadRecords();
+  return {
+    ...createInitialUiState(),
+    masterVolume: settings.masterVolume,
+    sfxVolume: settings.sfxVolume,
+    reducedMotion: settings.reducedMotion,
+    timingFlash: settings.timingFlash,
+    quality: settings.quality,
+    winStreak: records.winStreak,
+    bestStreak: records.bestStreak,
+    matchesPlayed: records.matchesPlayed,
+    wins: records.wins,
   };
 }
 
@@ -84,28 +145,111 @@ function clampVolume(value: number): number {
   return Math.min(Math.max(value, 0), 1);
 }
 
-export const useUiStore = create<UiState>((set) => ({
-  ...createInitialUiState(),
+function normalizeQuality(value: string): QualitySetting {
+  return value === 'low' || value === 'high' ? value : 'auto';
+}
+
+function settingsFrom(state: UiState): PersistedSettings {
+  return {
+    version: STORAGE_VERSION,
+    masterVolume: state.masterVolume,
+    sfxVolume: state.sfxVolume,
+    reducedMotion: state.reducedMotion,
+    timingFlash: state.timingFlash,
+    quality: state.quality,
+  };
+}
+
+function pickSettings(state: UiState) {
+  return {
+    masterVolume: state.masterVolume,
+    sfxVolume: state.sfxVolume,
+    reducedMotion: state.reducedMotion,
+    timingFlash: state.timingFlash,
+    quality: state.quality,
+  };
+}
+
+function pickRecords(state: UiState) {
+  return {
+    winStreak: state.winStreak,
+    bestStreak: state.bestStreak,
+    matchesPlayed: state.matchesPlayed,
+    wins: state.wins,
+  };
+}
+
+export const useUiStore = create<UiState>((set, get) => ({
+  ...createHydratedUiState(),
   startMatch: () =>
     set((state) => ({
       ...createInitialUiState(),
       screen: 'match',
       matchId: state.matchId + 1,
-      masterVolume: state.masterVolume,
-      sfxVolume: state.sfxVolume,
+      ...pickSettings(state),
+      ...pickRecords(state),
     })),
   returnToMenu: () =>
     set((state) => ({
       ...createInitialUiState(),
       screen: 'menu',
       matchId: state.matchId,
-      masterVolume: state.masterVolume,
-      sfxVolume: state.sfxVolume,
+      ...pickSettings(state),
+      ...pickRecords(state),
     })),
   toggleControls: () => set((state) => ({ showControls: !state.showControls })),
   closeControls: () => set({ showControls: false }),
-  setMasterVolume: (value) => set({ masterVolume: clampVolume(value) }),
-  setSfxVolume: (value) => set({ sfxVolume: clampVolume(value) }),
+  setMasterVolume: (value) => {
+    set({ masterVolume: clampVolume(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  setSfxVolume: (value) => {
+    set({ sfxVolume: clampVolume(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  toggleReducedMotion: () => {
+    set((state) => ({ reducedMotion: !state.reducedMotion }));
+    saveSettings(settingsFrom(get()));
+  },
+  toggleTimingFlash: () => {
+    set((state) => ({ timingFlash: !state.timingFlash }));
+    saveSettings(settingsFrom(get()));
+  },
+  setQuality: (value) => {
+    set({ quality: normalizeQuality(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  recordMatchResult: (result) => {
+    const state = get();
+    const won = result.winner === 'player';
+    const winStreak = won ? state.winStreak + 1 : 0;
+    const newBestStreak = won && winStreak > state.bestStreak;
+    const bestStreak = Math.max(state.bestStreak, winStreak);
+    const matchesPlayed = state.matchesPlayed + 1;
+    const wins = state.wins + (won ? 1 : 0);
+
+    set({
+      winStreak,
+      bestStreak,
+      matchesPlayed,
+      wins,
+      newBestStreak,
+      winner: result.winner,
+      playerScore: result.playerScore,
+      rivalScore: result.rivalScore,
+      longestRally: result.longestRally,
+      aiIntensity: result.finalAiIntensity,
+      perfectCounters: result.perfectCounters,
+      smashes: result.smashes,
+    });
+    saveRecords({
+      version: STORAGE_VERSION,
+      winStreak,
+      bestStreak,
+      matchesPlayed,
+      wins,
+    });
+  },
   togglePause: () =>
     set((state) => {
       if (state.impactActive) {

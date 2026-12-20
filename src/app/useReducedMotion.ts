@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useUiStore } from './store';
 
 export function prefersReducedMotion(): boolean {
   return (
@@ -23,4 +24,14 @@ export function useReducedMotionPreference(): boolean {
   }, []);
 
   return reduced;
+}
+
+/**
+ * Effective Reduced Motion state: the OS preference OR the in-game Settings
+ * toggle (persisted, TASK-010). Render layers should use this hook.
+ */
+export function useEffectiveReducedMotion(): boolean {
+  const system = useReducedMotionPreference();
+  const setting = useUiStore((state) => state.reducedMotion);
+  return system || setting;
 }

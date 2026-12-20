@@ -3,8 +3,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Vector2, Vector3 } from 'three';
 import { ImpactFrameEffect } from '../render/impactFrameEffect';
+import { useUiStore } from './store';
 import type { ImpactDirector } from './timeController';
-import { useReducedMotionPreference } from './useReducedMotion';
+import { useEffectiveReducedMotion } from './useReducedMotion';
 
 const ImpactFrame = wrapEffect(ImpactFrameEffect);
 
@@ -18,7 +19,8 @@ const ImpactFrame = wrapEffect(ImpactFrameEffect);
 export function Effects({ director }: { director: ImpactDirector }) {
   const effectRef = useRef<ImpactFrameEffect | null>(null);
   const camera = useThree((state) => state.camera);
-  const reducedMotion = useReducedMotionPreference();
+  const reducedMotion = useEffectiveReducedMotion();
+  const quality = useUiStore((state) => state.quality);
   const projected = useMemo(() => new Vector3(), []);
   const focusUv = useMemo(() => new Vector2(0.5, 0.5), []);
 
@@ -38,7 +40,7 @@ export function Effects({ director }: { director: ImpactDirector }) {
   });
 
   return (
-    <EffectComposer multisampling={4}>
+    <EffectComposer multisampling={quality === 'low' ? 0 : 4}>
       <Bloom
         mipmapBlur
         luminanceThreshold={1.05}

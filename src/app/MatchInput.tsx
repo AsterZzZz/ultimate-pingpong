@@ -18,6 +18,8 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
  * - LMB / Space: tick-stamped Return swing.
  * - RMB / Shift: tick-stamped Smash hold/release.
  * - Esc / P: pause toggle.
+ * - Window blur / hidden tab: releases a held smash and auto-pauses
+ *   (deferred while an impact sequence is active).
  */
 export function MatchInput({ session }: { session: MatchSession }) {
   const camera = useThree((state) => state.camera);
@@ -129,9 +131,28 @@ export function MatchInput({ session }: { session: MatchSession }) {
       session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
     };
 
-    const onBlur = () => {
-      if (gameplayActive()) {
-        session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
+    const pauseForFocusLoss = () => {
+      const ui = useUiStore.getState();
+      if (
+        ui.screen !== 'match' ||
+        ui.paused ||
+        ui.phase === 'matchEnd' ||
+        session.engine.state.phase === 'matchEnd'
+      ) {
+        return;
+      }
+      session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
+      // A pause requested during an impact sequence is deferred by the store
+      // until the sequence ends; avoid cancelling an existing request.
+      if (!ui.pauseRequested) {
+        ui.togglePause();
+      }
+    };
+
+    const onBlur = () => pauseForFocusLoss();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        pauseForFocusLoss();
       }
     };
 
@@ -142,6 +163,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       domElement.removeEventListener('pointermove', onPointerMove);
@@ -151,6 +173,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [camera, domElement, session]);
 

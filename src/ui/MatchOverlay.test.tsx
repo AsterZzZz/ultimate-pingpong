@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInitialUiState, useUiStore } from '../app/store';
 import { MatchOverlay } from './MatchOverlay';
 
-describe('MatchOverlay pause volume controls', () => {
+describe('MatchOverlay UX', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     useUiStore.setState(createInitialUiState());
     useUiStore.setState({ screen: 'match', paused: true });
   });
@@ -40,7 +41,77 @@ describe('MatchOverlay pause volume controls', () => {
     expect(container.querySelectorAll('input[type="range"]')).toHaveLength(0);
   });
 
-  it('shows the final AI level on the result overlay', () => {
+  it('renders settings toggles and quality in the pause panel and updates the store', () => {
+    const { container } = render(<MatchOverlay />);
+
+    const reduced = container.querySelector(
+      'input[aria-label="Reduced Motion"]',
+    ) as HTMLInputElement | null;
+    const timingFlash = container.querySelector(
+      'input[aria-label="Timing Flash"]',
+    ) as HTMLInputElement | null;
+    const quality = container.querySelector(
+      'select[aria-label="Quality"]',
+    ) as HTMLSelectElement | null;
+
+    expect(reduced).not.toBeNull();
+    expect(timingFlash).not.toBeNull();
+    expect(quality).not.toBeNull();
+    expect(reduced?.checked).toBe(false);
+    expect(timingFlash?.checked).toBe(true);
+    expect(quality?.value).toBe('auto');
+
+    fireEvent.click(reduced!);
+    fireEvent.click(timingFlash!);
+    fireEvent.change(quality!, { target: { value: 'low' } });
+
+    expect(useUiStore.getState().reducedMotion).toBe(true);
+    expect(useUiStore.getState().timingFlash).toBe(false);
+    expect(useUiStore.getState().quality).toBe('low');
+  });
+
+  it('resumes, restarts, and quits from the pause panel', () => {
+    const { container } = render(<MatchOverlay />);
+
+    const panel = () => {
+      const dialog = container.querySelector('.pause-panel');
+      expect(dialog).not.toBeNull();
+      return within(dialog as HTMLElement);
+    };
+
+    fireEvent.click(panel().getByText('Restart Match'));
+    expect(useUiStore.getState().screen).toBe('match');
+    expect(useUiStore.getState().matchId).toBe(1);
+    expect(useUiStore.getState().paused).toBe(false);
+
+    act(() => {
+      useUiStore.setState({ paused: true });
+    });
+    fireEvent.click(panel().getByText('Resume'));
+    expect(useUiStore.getState().paused).toBe(false);
+
+    act(() => {
+      useUiStore.setState({ paused: true });
+    });
+    fireEvent.click(panel().getByText('Quit to Menu'));
+    expect(useUiStore.getState().screen).toBe('menu');
+  });
+
+  it('shows the serve hint while ready and hides it while paused', () => {
+    useUiStore.setState({ paused: false, phase: 'ready', server: 'rival' });
+    const { container, rerender } = render(<MatchOverlay />);
+    expect(container.querySelector('.serve-hint')?.textContent).toContain(
+      'RIVAL SERVE · AUTO-SERVE',
+    );
+
+    act(() => {
+      useUiStore.setState({ paused: true });
+    });
+    rerender(<MatchOverlay />);
+    expect(container.querySelector('.serve-hint')).toBeNull();
+  });
+
+  it('shows match stats and a new best streak on the result overlay', () => {
     useUiStore.setState({
       paused: false,
       phase: 'matchEnd',
@@ -49,10 +120,62 @@ describe('MatchOverlay pause volume controls', () => {
       rivalScore: 4,
       longestRally: 11,
       aiIntensity: 0.62,
+      perfectCounters: 3,
+      smashes: 8,
+      bestStreak: 4,
+      newBestStreak: true,
     });
     const { container } = render(<MatchOverlay />);
     expect(container.textContent).toContain('VICTORY!');
-    expect(container.textContent).toContain('Longest rally: 11 hits');
-    expect(container.textContent).toContain('Final AI level: 62%');
+    expect(container.textContent).toContain('7 — 4');
+    expect(container.textContent).toContain('Perfect Counters 3 · Smashes 8');
+    expect(container.textContent).toContain('Longest Rally 11 · Final AI Level 62%');
+    expect(container.textContent).toContain('NEW BEST STREAK: 4');
+  });
+
+  it('shows rival victory and the existing best streak after a loss', () => {
+    useUiStore.setState({
+      paused: false,
+      phase: 'matchEnd',
+      winner: 'rival',
+      playerScore: 3,
+      rivalScore: 7,
+      longestRally: 6,
+      aiIntensity: 0.5,
+      perfectCounters: 1,
+      smashes: 2,
+      bestStreak: 4,
+      newBestStreak: false,
+    });
+    const { container } = render(<MatchOverlay />);
+    expect(container.textContent).toContain('RIVAL WINS');
+    expect(container.textContent).toContain('BEST STREAK: 4');
+    expect(container.textContent).not.toContain('NEW BEST STREAK');
+  });
+
+  it('starts a rematch and returns to the main menu from the result overlay', () => {
+    useUiStore.setState({
+      paused: false,
+      phase: 'matchEnd',
+      winner: 'player',
+      playerScore: 7,
+      rivalScore: 4,
+    });
+    const { getByText } = render(<MatchOverlay />);
+
+    fireEvent.click(getByText('Rematch'));
+    expect(useUiStore.getState().paused).toBe(false);
+    expect(useUiStore.getState().matchId).toBe(1);
+
+    act(() => {
+      useUiStore.setState({
+        phase: 'matchEnd',
+        winner: 'player',
+        playerScore: 7,
+        rivalScore: 4,
+      });
+    });
+    fireEvent.click(getByText('Main Menu'));
+    expect(useUiStore.getState().screen).toBe('menu');
   });
 });

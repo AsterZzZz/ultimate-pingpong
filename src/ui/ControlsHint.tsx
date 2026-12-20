@@ -78,12 +78,16 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
         </div>
         <div>
           <dt>Esc / P</dt>
-          <dd>Pause the match.</dd>
+          <dd>Pause the match. Losing window focus also pauses automatically.</dd>
+        </div>
+        <div>
+          <dt>Serve</dt>
+          <dd>Automatic; the server's racket launches the ball and service alternates every two points.</dd>
         </div>
       </dl>
 
       <p className="controls-panel__note">
-        Serves are automatic and alternate every two points. First to 7 wins.
+        First to 7 points wins. Serves are automatic and alternate every two points.
       </p>
     </section>
   );

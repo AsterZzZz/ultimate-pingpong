@@ -181,6 +181,36 @@ button {
   text-transform: uppercase;
 }
 
+.menu-records {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4rem;
+  margin: 1.4rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(245, 241, 230, 0.12);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.menu-records__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.menu-records__label {
+  color: var(--muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.menu-records__value {
+  color: var(--gold);
+  font-family: 'Arial Black', 'Segoe UI', Impact, system-ui, sans-serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+}
+
 .match-shell {
   position: relative;
   width: 100%;
@@ -504,6 +534,136 @@ button {
   text-align: right;
 }
 
+/* TASK-010: settings, pause, result, serve hint */
+.serve-hint {
+  align-self: center;
+  margin: 0.65rem 0 0;
+  padding: 0.35rem 0.7rem;
+  color: var(--gold);
+  background: rgba(8, 10, 22, 0.68);
+  border: 1px solid rgba(255, 212, 71, 0.35);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.settings-panel {
+  margin: 1.1rem 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(245, 241, 230, 0.12);
+}
+
+.settings-panel--modal {
+  width: min(30rem, 100%);
+  margin: 0;
+  padding: 1.6rem;
+  background: linear-gradient(155deg, #161b40, #0a0d20);
+  border: 1px solid var(--line);
+  border-top: 0.35rem solid var(--cyan);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+.settings-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.settings-panel--modal .settings-panel__header {
+  margin-bottom: 1.1rem;
+}
+
+.settings-panel__title {
+  margin: 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.settings-panel--modal .settings-panel__title {
+  font-size: 1.4rem;
+  letter-spacing: 0.02em;
+}
+
+.settings-toggles {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--muted);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.settings-toggle__input {
+  pointer-events: auto;
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.settings-select {
+  pointer-events: auto;
+  cursor: pointer;
+  min-width: 6.5rem;
+  padding: 0.3rem 0.5rem;
+  color: var(--paper);
+  background: rgba(8, 10, 22, 0.82);
+  border: 1px solid var(--line);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pause-panel__top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 1rem;
+}
+
+.pause-panel .match-modal__actions {
+  margin-top: 0.4rem;
+}
+
+.match-result__stats {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.match-result__stats p {
+  margin: 0;
+}
+
+.match-result__streak {
+  margin: 0.85rem 0 1.2rem;
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
 .match-modal__actions {
   display: flex;
   flex-wrap: wrap;
@@ -637,4 +797,17 @@ button {
   .impact-callout__banner {
     animation: none;
   }
+}
+
+.app-shell--reduced-motion *,
+.app-shell--reduced-motion *::before,
+.app-shell--reduced-motion *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+.app-shell--reduced-motion .impact-callout__banner {
+  animation: none;
 }

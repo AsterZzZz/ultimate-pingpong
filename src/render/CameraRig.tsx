@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import type { Camera } from 'three';
 import { useUiStore } from '../app/store';
 import type { ImpactDirector } from '../app/timeController';
-import { useReducedMotionPreference } from '../app/useReducedMotion';
+import { useEffectiveReducedMotion } from '../app/useReducedMotion';
 import type { MatchSession } from '../game/matchSession';
 import type { CameraDirector } from './cameraDirector';
 import { getBallSafetyBlend, pullPoseTowardBase } from './cameraDirector';
@@ -26,7 +26,7 @@ export function CameraRig({
   director: CameraDirector;
 }) {
   const camera = useThree((state) => state.camera);
-  const reducedMotion = useReducedMotionPreference();
+  const reducedMotion = useEffectiveReducedMotion();
   const position = useMemo(() => new Vector3(), []);
   const target = useMemo(() => new Vector3(), []);
   const ballNdc = useMemo(() => new Vector3(), []);

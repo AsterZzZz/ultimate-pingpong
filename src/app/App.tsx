@@ -15,6 +15,7 @@ import { TimingFlash } from './TimingFlash';
 import { useDevDebugBridge } from './debugBridge';
 import { useUiStore } from './store';
 import { ImpactDirector } from './timeController';
+import { useEffectiveReducedMotion } from './useReducedMotion';
 
 export function App() {
   const [session] = useState(() => new MatchSession());
@@ -22,14 +23,18 @@ export function App() {
   const [cameraDirector] = useState(() => new CameraDirector());
   const [audio] = useState(() => new AudioManager());
   const screen = useUiStore((state) => state.screen);
+  const quality = useUiStore((state) => state.quality);
+  const reducedMotion = useEffectiveReducedMotion();
   useDevDebugBridge(session, director, cameraDirector, audio);
 
   return (
-    <div className="app-shell">
+    <div
+      className={reducedMotion ? 'app-shell app-shell--reduced-motion' : 'app-shell'}
+    >
       <AudioDomSync audio={audio} />
       <div className="scene-layer" aria-hidden="true">
         <Canvas
-          dpr={[1, 2]}
+          dpr={[1, quality === 'low' ? 1 : 2]}
           camera={{ position: [-5.1, 3.25, 0.35], fov: 40 }}
           gl={{ antialias: true }}
           onCreated={({ camera }) => {

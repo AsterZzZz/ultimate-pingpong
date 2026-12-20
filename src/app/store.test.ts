@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AI, AUDIO } from '../game/tuning';
-import { createInitialUiState, useUiStore } from './store';
+import { loadRecords, loadSettings } from '../persistence/storage';
+import { createHydratedUiState, createInitialUiState, useUiStore } from './store';
 
 describe('ui store', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     useUiStore.setState(createInitialUiState());
   });
 
@@ -133,6 +135,8 @@ describe('ui store', () => {
         score: { player: 3, rival: 2 },
         rallyCount: 6,
       },
+      perfectCounters: 1,
+      smashes: 4,
     });
 
     const state = useUiStore.getState();
@@ -145,6 +149,100 @@ describe('ui store', () => {
     expect(state.server).toBe('rival');
     expect(state.aiIntensity).toBe(0.72);
     expect(state.longestRally).toBe(9);
+    expect(state.perfectCounters).toBe(1);
+    expect(state.smashes).toBe(4);
     expect(state.lastPoint?.reason).toBe('floor');
+  });
+
+  it('persists settings toggles, quality, and volumes across restart/menu and rehydration', () => {
+    useUiStore.getState().setMasterVolume(0.4);
+    useUiStore.getState().setSfxVolume(0.55);
+    useUiStore.getState().toggleReducedMotion();
+    useUiStore.getState().toggleTimingFlash();
+    useUiStore.getState().setQuality('low');
+
+    expect(loadSettings()).toMatchObject({
+      masterVolume: 0.4,
+      sfxVolume: 0.55,
+      reducedMotion: true,
+      timingFlash: false,
+      quality: 'low',
+    });
+
+    useUiStore.getState().startMatch();
+    expect(useUiStore.getState().reducedMotion).toBe(true);
+    expect(useUiStore.getState().timingFlash).toBe(false);
+    expect(useUiStore.getState().quality).toBe('low');
+
+    useUiStore.getState().returnToMenu();
+    expect(useUiStore.getState().reducedMotion).toBe(true);
+    expect(useUiStore.getState().timingFlash).toBe(false);
+    expect(useUiStore.getState().quality).toBe('low');
+
+    const hydrated = createHydratedUiState();
+    expect(hydrated.masterVolume).toBeCloseTo(0.4, 5);
+    expect(hydrated.sfxVolume).toBeCloseTo(0.55, 5);
+    expect(hydrated.reducedMotion).toBe(true);
+    expect(hydrated.timingFlash).toBe(false);
+    expect(hydrated.quality).toBe('low');
+  });
+
+  it('tracks win streaks, local records, and match stats across matches', () => {
+    const win = {
+      winner: 'player' as const,
+      playerScore: 7,
+      rivalScore: 4,
+      longestRally: 11,
+      finalAiIntensity: 0.62,
+      perfectCounters: 3,
+      smashes: 8,
+    };
+
+    useUiStore.getState().startMatch();
+    useUiStore.getState().recordMatchResult(win);
+    let state = useUiStore.getState();
+    expect(state.winStreak).toBe(1);
+    expect(state.bestStreak).toBe(1);
+    expect(state.newBestStreak).toBe(true);
+    expect(state.wins).toBe(1);
+    expect(state.matchesPlayed).toBe(1);
+    expect(state.perfectCounters).toBe(3);
+    expect(state.smashes).toBe(8);
+
+    useUiStore.getState().startMatch();
+    state = useUiStore.getState();
+    expect(state.newBestStreak).toBe(false);
+    expect(state.winStreak).toBe(1);
+    expect(state.perfectCounters).toBe(0);
+    expect(state.smashes).toBe(0);
+
+    useUiStore.getState().recordMatchResult(win);
+    state = useUiStore.getState();
+    expect(state.winStreak).toBe(2);
+    expect(state.bestStreak).toBe(2);
+    expect(state.newBestStreak).toBe(true);
+    expect(state.wins).toBe(2);
+    expect(state.matchesPlayed).toBe(2);
+
+    useUiStore.getState().startMatch();
+    useUiStore.getState().recordMatchResult({
+      ...win,
+      winner: 'rival',
+      playerScore: 3,
+      rivalScore: 7,
+    });
+    state = useUiStore.getState();
+    expect(state.winStreak).toBe(0);
+    expect(state.bestStreak).toBe(2);
+    expect(state.newBestStreak).toBe(false);
+    expect(state.wins).toBe(2);
+    expect(state.matchesPlayed).toBe(3);
+    expect(loadRecords()).toMatchObject({
+      winStreak: 0,
+      bestStreak: 2,
+      matchesPlayed: 3,
+      wins: 2,
+    });
+    expect(createHydratedUiState().bestStreak).toBe(2);
   });
 });
