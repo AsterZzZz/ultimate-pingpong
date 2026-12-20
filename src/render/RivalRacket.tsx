@@ -1,14 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { BackSide } from 'three';
-import type { Group, Mesh, ShaderMaterial } from 'three';
-import { useEffectiveReducedMotion } from '../app/useReducedMotion';
+import { BackSide, DoubleSide, PlaneGeometry } from 'three';
+import type { Group, Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
 import { useUiStore } from '../app/store';
 import type { MatchSession } from '../game/matchSession';
 import {
-  createRivalAuraGeometry,
-  createRivalAuraMaterial,
+  createRivalAuraHaloMaterial,
   RIVAL_AURA,
+  RIVAL_AURA_CORE_COLOR,
+  RIVAL_AURA_GLOW_CORE_COLOR,
+  RIVAL_AURA_GLOW_OUTER_COLOR,
+  RIVAL_AURA_GLOW_RING_COLOR,
+  RIVAL_AURA_OUTER_COLOR,
+  RIVAL_AURA_RING_COLOR,
 } from './rivalAuraStyle';
 import { getRacketScale, getRacketSwing } from './racketPose';
 import { getSurfaceTextures } from './textures';
@@ -21,34 +25,43 @@ import { getToonRamp, INK } from './toon';
  * Orientation: blade face points toward the player (+Z) with a slight yaw
  * toward the side camera so the hitting face reads clearly.
  *
- * While the AI has planned a Smash and is winding up, a billboarded procedural
- * fire aura (`TASK-020C`) rises around the racket — soft additive flame
- * tongues, embers, and an HDR core that blooms, replacing the old flat hex
- * rings + ink backing.
+ * While the AI has planned a Smash and is winding up, the original readable
+ * hex-ring aura returns (`TASK-020D`): normal-blended saturated red core glow +
+ * counter-rotating inner/outer hex rings + ink backing, now with extra flare —
+ * HDR additive glow duplicates, a soft radial bloom halo, and a slightly
+ * stronger pulse/scale ramp — so selective bloom makes it glow.
  */
 export function RivalRacket({ session }: { session: MatchSession }) {
   const sessionRef = useRef(session);
   const racketRef = useRef<Group>(null);
-  const auraRef = useRef<Mesh>(null);
+  const auraRef = useRef<Group>(null);
+  const haloRef = useRef<Mesh>(null);
+  const ringRef = useRef<Group>(null);
+  const outerRef = useRef<Group>(null);
+  const coreMatRef = useRef<MeshBasicMaterial>(null);
+  const ringMatRef = useRef<MeshBasicMaterial>(null);
+  const outerMatRef = useRef<MeshBasicMaterial>(null);
+  const coreGlowMatRef = useRef<MeshBasicMaterial>(null);
+  const ringGlowMatRef = useRef<MeshBasicMaterial>(null);
+  const outerGlowMatRef = useRef<MeshBasicMaterial>(null);
   const camera = useThree((state) => state.camera);
-  const reducedMotion = useEffectiveReducedMotion();
   const ramp = getToonRamp();
   // TASK-018: procedural blade sheen map.
   const quality = useUiStore((state) => state.quality);
   const textures = getSurfaceTextures(quality);
 
-  const auraAssets = useMemo(() => {
-    const geometry = createRivalAuraGeometry();
-    const material = createRivalAuraMaterial();
+  const haloAssets = useMemo(() => {
+    const geometry = new PlaneGeometry(1, 1);
+    const material = createRivalAuraHaloMaterial();
     return { geometry, material };
   }, []);
 
   useEffect(
     () => () => {
-      auraAssets.geometry.dispose();
-      auraAssets.material.dispose();
+      haloAssets.geometry.dispose();
+      haloAssets.material.dispose();
     },
-    [auraAssets],
+    [haloAssets],
   );
 
   useFrame(({ clock }) => {
@@ -78,23 +91,56 @@ export function RivalRacket({ session }: { session: MatchSession }) {
     }
 
     const progress = activeSession.rival.smashTelegraphProgress;
-    const pulse = reducedMotion
-      ? 0.5
-      : 0.5 + 0.5 * Math.sin(elapsed * (13 + progress * 12));
-    const intensity = (0.42 + 0.66 * progress) * (0.86 + 0.16 * pulse);
-    const scale =
-      RIVAL_AURA.baseScale +
-      progress * RIVAL_AURA.progressScale +
-      pulse * RIVAL_AURA.pulseScale;
-
     aura.position.set(racket.pos.x, racket.pos.y + bob, racket.pos.z + 0.04);
     aura.quaternion.copy(camera.quaternion);
-    aura.scale.set(RIVAL_AURA.width * scale, RIVAL_AURA.height * scale, 1);
 
-    const material = aura.material as ShaderMaterial;
-    material.uniforms.uTime.value = reducedMotion ? 0 : elapsed;
-    material.uniforms.uIntensity.value = intensity;
-    material.uniforms.uProgress.value = progress;
+    const rage = 0.65 + progress * 0.35;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * (13 + progress * 12));
+    aura.scale.setScalar(
+      RIVAL_AURA.baseScale +
+        progress * RIVAL_AURA.progressScale +
+        pulse * RIVAL_AURA.pulseScale,
+    );
+
+    if (ringRef.current) {
+      ringRef.current.rotation.z = elapsed * (1.4 + progress * 2.2);
+    }
+    if (outerRef.current) {
+      outerRef.current.rotation.z = -elapsed * 1.1;
+    }
+
+    // Original normal-blended hex layers (crisp red silhouette over grass).
+    if (coreMatRef.current) {
+      coreMatRef.current.opacity = (0.2 + 0.16 * pulse) * rage;
+    }
+    if (ringMatRef.current) {
+      ringMatRef.current.opacity = (0.74 + 0.26 * pulse) * rage;
+    }
+    if (outerMatRef.current) {
+      outerMatRef.current.opacity = (0.32 + 0.3 * (1 - pulse)) * rage;
+    }
+
+    // HDR glow layers + radial halo lift the red over the bloom cut while
+    // normal blending keeps the glow saturated red instead of yellow-white.
+    if (coreGlowMatRef.current) {
+      coreGlowMatRef.current.opacity = (0.14 + 0.16 * pulse) * rage;
+    }
+    if (ringGlowMatRef.current) {
+      ringGlowMatRef.current.opacity = (0.26 + 0.22 * pulse) * rage;
+    }
+    if (outerGlowMatRef.current) {
+      outerGlowMatRef.current.opacity = (0.16 + 0.16 * (1 - pulse)) * rage;
+    }
+
+    const halo = haloRef.current;
+    if (halo) {
+      const haloMaterial = halo.material as ShaderMaterial;
+      haloMaterial.uniforms.uTime.value = elapsed;
+      haloMaterial.uniforms.uOpacity.value = (0.36 + 0.22 * pulse) * rage;
+      const haloScale =
+        RIVAL_AURA.haloSize * (0.94 + progress * 0.18 + pulse * 0.06);
+      halo.scale.set(haloScale, haloScale, 1);
+    }
   });
 
   return (
@@ -121,15 +167,119 @@ export function RivalRacket({ session }: { session: MatchSession }) {
         </group>
       </group>
 
-      {/* [B-04] Rival Smash telegraph fire aura (visible only during windup). */}
-      <mesh
-        ref={auraRef}
-        geometry={auraAssets.geometry}
-        material={auraAssets.material}
-        visible={false}
-        frustumCulled={false}
-        renderOrder={21}
-      />
+      {/* [B-04] Rival Smash telegraph aura (visible only during windup). */}
+      <group ref={auraRef} visible={false}>
+        {/* Soft HDR radial bloom halo behind the rings. */}
+        <mesh
+          ref={haloRef}
+          position={[0, 0, -0.04]}
+          renderOrder={20}
+          geometry={haloAssets.geometry}
+          material={haloAssets.material}
+          frustumCulled={false}
+        />
+
+        {/* Ink backing so the red aura stays readable on the bright grass. */}
+        <mesh renderOrder={21} position={[0, 0, -0.03]}>
+          <ringGeometry args={RIVAL_AURA.inkRadii} />
+          <meshBasicMaterial
+            color={INK}
+            transparent
+            opacity={RIVAL_AURA.inkOpacity}
+            depthTest={false}
+            depthWrite={false}
+            side={DoubleSide}
+          />
+        </mesh>
+
+        {/* Core disc: normal-blended saturated red + additive HDR glow copy. */}
+        <mesh renderOrder={22} position={[0, 0, -0.02]}>
+          <circleGeometry args={[RIVAL_AURA.coreRadius, 24]} />
+          <meshBasicMaterial
+            ref={coreMatRef}
+            color={RIVAL_AURA_CORE_COLOR}
+            transparent
+            opacity={0}
+            depthTest={false}
+            depthWrite={false}
+            side={DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh renderOrder={25} position={[0, 0, -0.015]}>
+          <circleGeometry args={[RIVAL_AURA.glowCoreRadius, 24]} />
+          <meshBasicMaterial
+            ref={coreGlowMatRef}
+            color={RIVAL_AURA_GLOW_CORE_COLOR}
+            transparent
+            opacity={0}
+            depthTest={false}
+            depthWrite={false}
+            side={DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
+
+        {/* Rotating inner hex ring: normal + HDR glow copy. */}
+        <group ref={ringRef}>
+          <mesh renderOrder={23} position={[0, 0, 0.01]}>
+            <ringGeometry args={RIVAL_AURA.ringRadii} />
+            <meshBasicMaterial
+              ref={ringMatRef}
+              color={RIVAL_AURA_RING_COLOR}
+              transparent
+              opacity={0}
+              depthTest={false}
+              depthWrite={false}
+              side={DoubleSide}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh renderOrder={26} position={[0, 0, 0.012]}>
+            <ringGeometry args={RIVAL_AURA.glowRingRadii} />
+            <meshBasicMaterial
+              ref={ringGlowMatRef}
+              color={RIVAL_AURA_GLOW_RING_COLOR}
+              transparent
+              opacity={0}
+              depthTest={false}
+              depthWrite={false}
+              side={DoubleSide}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+
+        {/* Rotating outer hex ring: normal + HDR glow copy. */}
+        <group ref={outerRef}>
+          <mesh renderOrder={24} position={[0, 0, 0.02]}>
+            <ringGeometry args={RIVAL_AURA.outerRadii} />
+            <meshBasicMaterial
+              ref={outerMatRef}
+              color={RIVAL_AURA_OUTER_COLOR}
+              transparent
+              opacity={0}
+              depthTest={false}
+              depthWrite={false}
+              side={DoubleSide}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh renderOrder={27} position={[0, 0, 0.022]}>
+            <ringGeometry args={RIVAL_AURA.glowOuterRadii} />
+            <meshBasicMaterial
+              ref={outerGlowMatRef}
+              color={RIVAL_AURA_GLOW_OUTER_COLOR}
+              transparent
+              opacity={0}
+              depthTest={false}
+              depthWrite={false}
+              side={DoubleSide}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+      </group>
     </>
   );
 }

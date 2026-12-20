@@ -1,33 +1,48 @@
 import {
   AdditiveBlending,
+  BufferAttribute,
   BufferGeometry,
   DoubleSide,
-  Float32BufferAttribute,
+  DynamicDrawUsage,
   ShaderMaterial,
 } from 'three';
 
 /**
- * [B-02] Fiery comet trail for Smash / heavy-strike balls (`TASK-020C`,
- * render-only). A billboarded procedural plume (white-hot head → orange →
- * magenta → violet fringe) plus an additive glowing head, fed by the existing
- * selective bloom. No textures, no per-frame allocations, deterministic
- * presentation time, frozen under Reduced Motion.
+ * [B-02] Flowing comet trail for Smash / heavy-strike balls (`TASK-020D`,
+ * render-only).
+ *
+ * Replaces the rigid velocity-aligned quad from TASK-020C with a history-
+ * sampled ribbon: `CometTrail.tsx` keeps recent ball positions and rebuilds a
+ * camera-facing ribbon along that path, so direction changes/bounces bend and
+ * flow instead of flipping instantaneously. Colors are intentionally dimmer —
+ * only a subtle head core crosses the bloom threshold; the orange/magenta/
+ * violet body stays below it for a smoky fire trail rather than a white glare.
+ * No textures; deterministic presentation time; frozen under Reduced Motion.
  */
 export const COMET_TRAIL = {
   minSpeed: 0.6,
   fullSpeed: 9.5,
   lengthMin: 0.85,
   lengthMax: 1.95,
-  width: 0.58,
-  headSize: 0.82,
-  heatMin: 0.75,
-  heatMax: 1.25,
-  /** HDR palette anchors (above the 1.05 bloom threshold for glow layers). */
-  headCoreColor: [4.6, 3.2, 2.0] as const,
-  headHaloColor: [3.4, 0.95, 0.2] as const,
-  bodyOrange: [3.2, 0.85, 0.16] as const,
-  bodyPink: [2.1, 0.3, 1.35] as const,
-  tailViolet: [0.45, 0.55, 2.05] as const,
+  width: 0.5,
+  headSize: 0.68,
+  headIntensity: 0.55,
+  intensityMin: 0.55,
+  intensityMax: 0.72,
+  heatMin: 0.55,
+  heatMax: 0.9,
+  ribbonPoints: 14,
+  sampleCapacity: 48,
+  sampleInterval: 0.012,
+  minTrailDuration: 0.1,
+  maxTrailDuration: 0.32,
+  maxFrameDeltaMs: 80,
+  /** Dim flame palette: only headCore crosses the 1.05 bloom cut. */
+  headCoreColor: [1.7, 1.1, 0.62] as const,
+  headHaloColor: [1.15, 0.36, 0.08] as const,
+  bodyOrange: [1.35, 0.36, 0.07] as const,
+  bodyPink: [0.82, 0.14, 0.52] as const,
+  tailViolet: [0.2, 0.24, 0.82] as const,
 } as const;
 
 export interface CometTrailProfile {
@@ -54,26 +69,60 @@ export function getCometTrailProfile(speed: number, power: number): CometTrailPr
     visible: s >= COMET_TRAIL.minSpeed,
     length:
       COMET_TRAIL.lengthMin + (COMET_TRAIL.lengthMax - COMET_TRAIL.lengthMin) * t,
-    intensity: 0.85 + 0.15 * p,
+    intensity:
+      COMET_TRAIL.intensityMin +
+      (COMET_TRAIL.intensityMax - COMET_TRAIL.intensityMin) * p,
     heat: COMET_TRAIL.heatMin + (COMET_TRAIL.heatMax - COMET_TRAIL.heatMin) * p,
   };
 }
 
-/** Quad anchored at the head (uv.y = 0) and extending to the tail (uv.y = 1). */
-export function createCometTrailGeometry(): BufferGeometry {
+/** Converts the desired world-space trail length to a sampled history span. */
+export function getCometTrailDuration(length: number, speed: number): number {
+  const s = Number.isFinite(speed)
+    ? Math.max(speed, COMET_TRAIL.minSpeed)
+    : COMET_TRAIL.minSpeed;
+  const target = Number.isFinite(length) ? Math.max(length, 0) : 0;
+  return Math.min(
+    Math.max(target / s, COMET_TRAIL.minTrailDuration),
+    COMET_TRAIL.maxTrailDuration,
+  );
+}
+
+/**
+ * Preallocated ribbon geometry: `pointCount` pairs of left/right vertices.
+ * uv.x is 0/1 across the ribbon, uv.y runs 0 (head at the ball) → 1 (tail).
+ * Positions are rewritten in world space each frame.
+ */
+export function createCometTrailGeometry(
+  pointCount: number = COMET_TRAIL.ribbonPoints,
+): BufferGeometry {
+  const points = Math.max(2, Math.floor(pointCount));
+  const positions = new Float32Array(points * 2 * 3);
+  const uvs = new Float32Array(points * 2 * 2);
+  const indices: number[] = [];
+
+  for (let index = 0; index < points; index += 1) {
+    const v = index / (points - 1);
+    const base = index * 2;
+    uvs[base * 2] = 0;
+    uvs[base * 2 + 1] = v;
+    uvs[(base + 1) * 2] = 1;
+    uvs[(base + 1) * 2 + 1] = v;
+    if (index < points - 1) {
+      const a = base;
+      const b = base + 1;
+      const c = base + 2;
+      const d = base + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
   const geometry = new BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new Float32BufferAttribute(
-      [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0],
-      3,
-    ),
-  );
-  geometry.setAttribute(
-    'uv',
-    new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2),
-  );
-  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const positionAttribute = new BufferAttribute(positions, 3);
+  positionAttribute.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('position', positionAttribute);
+  geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
   return geometry;
 }
 
@@ -120,48 +169,36 @@ ${COMET_NOISE_GLSL}
 void main() {
   float y = clamp(vUv.y, 0.0, 1.0);
   float x = (vUv.x - 0.5) * 2.0;
-  if (y > 0.999) {
-    discard;
-  }
+  float radial = abs(x);
+  float body = pow(max(1.0 - radial, 0.0), 1.7);
 
-  float envelope = mix(0.95, 0.1, pow(y, 0.62));
-  float flameWave = 0.86 + 0.14 * sin(y * 13.0 - uTime * 6.2);
-  float width = envelope * flameWave;
-  float sway = (fbm(vec2(y * 2.4 - uTime * 1.5, 4.1)) - 0.5) * 0.42 * y;
-  float cx = x - sway;
-  float radial = abs(cx) / max(width, 0.001);
-  if (radial >= 1.0) {
-    discard;
-  }
+  float n = fbm(vec2(x * 2.8 + 2.0, y * 5.5 - uTime * 4.2));
+  float streaks = fbm(vec2(x * 6.5, y * 2.4 - uTime * 5.6));
+  float filaments = smoothstep(0.16, 0.78, body * 0.75 + n * 0.55 - y * 0.1);
+  float taperFade = 1.0 - smoothstep(0.55, 1.0, y);
+  float rootFade = smoothstep(0.0, 0.03, y);
+  float alpha = body * filaments * taperFade * rootFade * (0.72 + 0.4 * streaks);
 
-  float body = pow(1.0 - radial, 1.5);
-  float n = fbm(vec2(cx * 3.1 + 2.0, y * 5.2 - uTime * 4.4));
-  float streaks = fbm(vec2(cx * 7.5, y * 2.1 - uTime * 5.4));
-  float filaments = smoothstep(0.2, 0.82, body * 0.72 + n * 0.62 - y * 0.12);
-  float taperFade = 1.0 - smoothstep(0.5, 1.0, y);
-  float rootFade = smoothstep(0.0, 0.035, y);
-  float alpha = body * filaments * taperFade * rootFade * (0.82 + 0.34 * streaks);
-
-  float heat = exp(-y * 4.2) * smoothstep(0.15, 0.85, body);
-  vec3 color = mix(vec3(0.45, 0.55, 2.05), vec3(2.1, 0.3, 1.35), smoothstep(0.03, 0.34, y));
+  float heat = exp(-y * 4.4) * smoothstep(0.15, 0.85, body);
+  vec3 color = mix(vec3(0.2, 0.24, 0.82), vec3(0.82, 0.14, 0.52), smoothstep(0.04, 0.38, y));
   color = mix(
     color,
-    vec3(3.2, 0.85, 0.16),
+    vec3(1.35, 0.36, 0.07),
     smoothstep(0.12, 0.68, body) * (1.0 - smoothstep(0.4, 1.0, y))
   );
-  color = mix(color, vec3(4.6, 3.2, 2.0), heat);
-  color += vec3(3.2, 0.85, 0.16) * pow(body, 3.0) * (1.0 - y * 0.55);
+  color = mix(color, vec3(1.7, 1.1, 0.62), heat * 0.85);
+  color += vec3(1.35, 0.36, 0.07) * pow(body, 3.0) * (1.0 - y * 0.55);
 
-  // Bright comet flecks / embers streaming down the tail.
-  float fleckSeed = fbm(vec2(cx * 11.0, y * 8.0 - uTime * 7.0));
-  float fleck = pow(max(fleckSeed - 0.7, 0.0) * 3.2, 2.4);
-  color += vec3(4.6, 2.9, 1.6) * fleck;
-  alpha = clamp(alpha + fleck * body * 0.45, 0.0, 1.0);
+  // Dim ember flecks streaming down the tail.
+  float fleckSeed = fbm(vec2(x * 9.0, y * 8.0 - uTime * 6.5));
+  float fleck = pow(max(fleckSeed - 0.74, 0.0) * 3.2, 2.4);
+  color += vec3(1.6, 0.85, 0.35) * fleck * 0.8;
+  alpha = clamp(alpha + fleck * body * 0.32, 0.0, 1.0);
 
   if (alpha <= 0.002) {
     discard;
   }
-  gl_FragColor = vec4(color * alpha * uOpacity * uHeat, 1.0);
+  gl_FragColor = vec4(color * alpha * uOpacity * mix(0.75, 1.05, uHeat), 1.0);
 }
 `;
 
@@ -183,19 +220,19 @@ void main() {
   float core = exp(-r * r * 22.0);
   float flame = fbm(vec2(vUv.x * 4.0 + 3.0, vUv.y * 4.5 - uTime * 3.2));
   float alpha =
-    (halo * 0.5 + core * 1.15) *
-    (1.0 - smoothstep(0.78, 1.0, r)) *
+    (halo * 0.42 + core * 0.95) *
+    (1.0 - smoothstep(0.72, 1.0, r)) *
     (0.82 + 0.3 * flame) *
     wobble;
   vec3 color = mix(
-    vec3(3.4, 0.95, 0.2),
-    vec3(4.6, 3.2, 2.0),
-    clamp(core * 0.9 + 0.12, 0.0, 1.0)
+    vec3(1.15, 0.36, 0.08),
+    vec3(1.7, 1.1, 0.62),
+    clamp(core * 0.9 + 0.1, 0.0, 1.0)
   );
   if (alpha <= 0.002) {
     discard;
   }
-  gl_FragColor = vec4(color * alpha * uOpacity * uHeat, 1.0);
+  gl_FragColor = vec4(color * alpha * uOpacity * 0.75, 1.0);
 }
 `;
 
