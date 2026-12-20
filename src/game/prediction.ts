@@ -46,6 +46,7 @@ export function predictIntercept(
     isSmash: ball.isSmash,
     strikeZonePassed: false,
     power: ball.power,
+    aimPrecision: ball.aimPrecision,
   };
 
   const planeZ = side === 'player' ? TABLE.strikeZoneZ : -TABLE.strikeZoneZ;

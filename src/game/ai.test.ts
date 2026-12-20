@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { AiController, createAiProfile } from './ai';
+import { AiController, createAiProfile, getEffectiveAiMissChance } from './ai';
 import { MatchEngine } from './engine';
 import { predictIntercept } from './prediction';
-import { RACKET, TABLE } from './tuning';
+import { AI, RACKET, TABLE } from './tuning';
 import type { AiProfile, GameEvent, HitEvent } from './types';
 
 const goodReturnProfile: Partial<AiProfile> = {
@@ -30,6 +30,7 @@ function runAiAgainstPlayerServe(
   aiSeed: number,
   profile: Partial<AiProfile>,
   maxTicks = 500,
+  aimPrecision = 0,
 ): RallyResult {
   const engine = new MatchEngine({
     seed: 42,
@@ -45,6 +46,9 @@ function runAiAgainstPlayerServe(
 
   engine.step();
   events.push(...engine.drainEvents());
+  if (engine.state.ball.lastHitter === 'player') {
+    engine.state.ball.aimPrecision = aimPrecision;
+  }
   ai.update(engine);
 
   let hit: HitEvent | null = null;
@@ -57,6 +61,9 @@ function runAiAgainstPlayerServe(
 
   for (let index = 0; index < maxTicks && hit === null; index += 1) {
     engine.step();
+    if (engine.state.ball.live && engine.state.ball.lastHitter === 'player') {
+      engine.state.ball.aimPrecision = aimPrecision;
+    }
     const result = ai.update(engine);
     events.push(...engine.drainEvents());
 
@@ -112,6 +119,23 @@ describe('createAiProfile', () => {
   it('clamps skill to [0, 1]', () => {
     expect(createAiProfile(-3).skill).toBe(0);
     expect(createAiProfile(4).skill).toBe(1);
+  });
+});
+
+describe('getEffectiveAiMissChance', () => {
+  it('adds a graded 5–10% miss chance when the player hits from the preferred marker', () => {
+    expect(getEffectiveAiMissChance(0.12, 0)).toBeCloseTo(0.12, 8);
+    expect(getEffectiveAiMissChance(0.12, 0.5)).toBeCloseTo(0.12 + 0.075, 8);
+    expect(getEffectiveAiMissChance(0.12, 1)).toBeCloseTo(0.12 + 0.1, 8);
+    expect(getEffectiveAiMissChance(0.12, 0.01)).toBeCloseTo(
+      0.12 + AI.preferredMissBonusMin + 0.0005,
+      8,
+    );
+    expect(AI.preferredMissBonusMin).toBe(0.05);
+    expect(AI.preferredMissBonusMax).toBe(0.1);
+    expect(getEffectiveAiMissChance(0.95, 1)).toBe(1);
+    expect(getEffectiveAiMissChance(0.12, -1)).toBeCloseTo(0.12, 8);
+    expect(getEffectiveAiMissChance(0.12, 5)).toBeCloseTo(0.22, 8);
   });
 });
 
@@ -174,6 +198,33 @@ describe('AiController', () => {
     expect(missed.telegraphFrames).toBe(0);
     expect(missed.telegraphBeforeHit).toBe(false);
     expect(missed.ai.smashTelegraph).toBe(false);
+  });
+
+  it('misses more often when the player hit from the preferred marker', () => {
+    let baseMisses = 0;
+    let boostedMisses = 0;
+    for (let seed = 1; seed <= 80; seed += 1) {
+      const base = runAiAgainstPlayerServe(
+        seed,
+        { missChance: 0.05, weakChance: 0, perfectChance: 0, smashChance: 0 },
+        500,
+        0,
+      );
+      if (base.hit?.grade === 'MISS') {
+        baseMisses += 1;
+      }
+      const boosted = runAiAgainstPlayerServe(
+        seed,
+        { missChance: 0.05, weakChance: 0, perfectChance: 0, smashChance: 0 },
+        500,
+        1,
+      );
+      if (boosted.hit?.grade === 'MISS') {
+        boostedMisses += 1;
+      }
+    }
+    expect(baseMisses).toBeGreaterThan(0);
+    expect(boostedMisses).toBeGreaterThan(baseMisses);
   });
 
   it('returns a weak shot on EARLY/LATE timing', () => {

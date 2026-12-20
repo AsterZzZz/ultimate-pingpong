@@ -179,6 +179,34 @@ describe('PlayerHitController', () => {
     expect(controller.racket.target.x).toBeCloseTo(0.5 * RACKET.aimCounterSteer, 8);
   });
 
+  it('records preferred-marker precision on player hits for the rival miss bonus', () => {
+    const centered = createRig({ aim: { x: 0, z: -0.8 } });
+    centered.controller.queueCommand({
+      type: 'swingDown',
+      atTick: centered.idealSwingTick - 6,
+    });
+    const centeredResult = runUntilResolved(centered.engine, centered.controller);
+    expect(centeredResult.resolution).toMatchObject({ outcome: 'hit' });
+    expect(centeredResult.hit?.aimPrecision).toBeCloseTo(1, 6);
+    expect(centered.engine.state.ball.aimPrecision).toBeCloseTo(1, 6);
+
+    const offMarker = createRig({ aim: { x: 0.2, z: -0.8 } });
+    offMarker.controller.queueCommand({
+      type: 'swingDown',
+      atTick: offMarker.idealSwingTick - 6,
+    });
+    const offResult = runUntilResolved(offMarker.engine, offMarker.controller);
+    expect(offResult.resolution).toMatchObject({ outcome: 'hit' });
+    expect(offResult.hit?.aimPrecision).toBe(0);
+    expect(offMarker.engine.state.ball.aimPrecision).toBe(0);
+
+    const mishit = createRig({ aim: { x: 0, z: -0.8 } });
+    const mishitResult = runUntilResolved(mishit.engine, mishit.controller);
+    expect(mishitResult.resolution).toMatchObject({ outcome: 'mishit' });
+    expect(mishitResult.hit?.aimPrecision).toBe(0);
+    expect(mishit.engine.state.ball.aimPrecision).toBe(0);
+  });
+
   it('shifts the racket opposite the aim reticle as aim changes', () => {
     const { engine, controller, prediction } = createRig({ aim: { x: 0, z: -0.8 } });
     controller.update(engine);

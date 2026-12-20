@@ -1,4 +1,4 @@
-import { clampAimTarget } from './aim';
+import { clampAimTarget, getPreferredAimPrecision } from './aim';
 import type { MatchEngine } from './engine';
 import { predictIntercept } from './prediction';
 import {
@@ -379,6 +379,7 @@ export class PlayerHitController {
       grade,
       tier,
       power,
+      aimPrecision: getPreferredAimPrecision(this.aim),
     });
 
     this.startFollowThrough();

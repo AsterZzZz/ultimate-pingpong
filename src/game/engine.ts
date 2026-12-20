@@ -66,7 +66,15 @@ function createRestingBall(server: Side): BallState {
     isSmash: false,
     strikeZonePassed: false,
     power: 0,
+    aimPrecision: 0,
   };
+}
+
+function normalizeAimPrecision(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(Math.max(value, 0), 1);
 }
 
 /**
@@ -182,6 +190,7 @@ export class MatchEngine {
       errorZ,
     });
 
+    const aimPrecision = normalizeAimPrecision(input.aimPrecision);
     const hit: HitEvent = {
       tick: this.matchState.tick,
       side: input.side,
@@ -192,6 +201,7 @@ export class MatchEngine {
       contact: { ...ball.pos },
       aimTarget: { ...solution.target },
       incomingSmash,
+      aimPrecision,
     };
 
     ball.vel.x = solution.velocity.x;
@@ -206,6 +216,7 @@ export class MatchEngine {
     ball.isSmash = solution.isSmash;
     ball.strikeZonePassed = false;
     ball.power = solution.power;
+    ball.aimPrecision = aimPrecision;
 
     this.matchState.rallyCount += 1;
     this.emit({ type: 'hit', hit });
@@ -250,6 +261,7 @@ export class MatchEngine {
       contact: { ...ball.pos },
       aimTarget: { ...solution.target },
       incomingSmash,
+      aimPrecision: 0,
     };
 
     ball.vel.x = solution.velocity.x;
@@ -264,6 +276,7 @@ export class MatchEngine {
     ball.isSmash = false;
     ball.strikeZonePassed = false;
     ball.power = 0.1;
+    ball.aimPrecision = 0;
 
     this.matchState.rallyCount += 1;
     this.emit({ type: 'hit', hit });
@@ -365,6 +378,7 @@ export class MatchEngine {
       isSmash: false,
       strikeZonePassed: false,
       power: 0,
+      aimPrecision: 0,
     };
     this.matchState.phase = 'rally';
     this.matchState.rallyCount = 1;

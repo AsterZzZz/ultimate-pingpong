@@ -71,6 +71,8 @@ export interface BallState {
   isSmash: boolean;
   strikeZonePassed: boolean;
   power: number;
+  /** 0..1 precision of the last hit's reticle on the preferred aim marker. */
+  aimPrecision: number;
 }
 
 export interface HitEvent {
@@ -83,6 +85,8 @@ export interface HitEvent {
   contact: Vec3;
   aimTarget: Vec3;
   incomingSmash: boolean;
+  /** 0..1 preferred-marker precision captured at contact (0 = not on marker). */
+  aimPrecision: number;
 }
 
 export interface HitInput {
@@ -93,6 +97,8 @@ export interface HitInput {
   grade?: TimingGrade;
   tier?: ImpactTier;
   power?: number;
+  /** 0..1 preferred-marker precision at contact; raises rival miss chance. */
+  aimPrecision?: number;
 }
 
 export interface PointResult {

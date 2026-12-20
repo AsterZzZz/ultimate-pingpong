@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clampAimTarget, isAimAligned, raycastAimTarget } from './aim';
+import {
+  clampAimTarget,
+  getPreferredAimDistance,
+  getPreferredAimPrecision,
+  isAimAligned,
+  raycastAimTarget,
+} from './aim';
 import { AIM, PHYSICS, TABLE } from './tuning';
 import type { Vec3 } from './types';
 
@@ -65,17 +71,27 @@ describe('raycastAimTarget', () => {
   });
 });
 
-describe('isAimAligned', () => {
-  it('reports alignment on the preferred center lane at any depth', () => {
-    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.preferredDepth })).toBe(true);
-    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.laneMinDepth })).toBe(true);
-    expect(isAimAligned({ x: AIM.alignToleranceX, z: -0.8 })).toBe(true);
-    expect(isAimAligned({ x: -AIM.alignToleranceX, z: -0.8 })).toBe(true);
+describe('preferred aim marker', () => {
+  const center = { x: AIM.preferredX, z: -AIM.preferredDepth };
+
+  it('reports alignment only while the reticle is on the small marker', () => {
+    expect(isAimAligned(center)).toBe(true);
+    const inside = AIM.markerOuterRadius * 0.7;
+    expect(isAimAligned({ x: AIM.preferredX + inside, z: -AIM.preferredDepth })).toBe(true);
+    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.preferredDepth + inside })).toBe(true);
+
+    expect(isAimAligned({ x: AIM.markerOuterRadius + 0.005, z: -AIM.preferredDepth })).toBe(false);
+    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.preferredDepth + AIM.markerOuterRadius + 0.005 })).toBe(false);
+    expect(isAimAligned({ x: 0, z: -AIM.preferredDepth - 0.4 })).toBe(false);
   });
 
-  it('reports misalignment once the reticle leaves the center band', () => {
-    expect(isAimAligned({ x: AIM.alignToleranceX + 0.01, z: -0.8 })).toBe(false);
-    expect(isAimAligned({ x: -0.4, z: -0.8 })).toBe(false);
-    expect(isAimAligned({ x: 0.05, z: -0.8 }, 0.04)).toBe(false);
+  it('grades precision from 1 at the marker center down to 0 at its edge', () => {
+    expect(getPreferredAimDistance(center)).toBe(0);
+    expect(getPreferredAimPrecision(center)).toBeCloseTo(1, 8);
+    const halfway = { x: AIM.preferredX + AIM.markerOuterRadius * 0.5, z: -AIM.preferredDepth };
+    expect(getPreferredAimPrecision(halfway)).toBeCloseTo(0.5, 8);
+    const edge = { x: AIM.preferredX + AIM.markerOuterRadius, z: -AIM.preferredDepth };
+    expect(getPreferredAimPrecision(edge)).toBe(0);
+    expect(getPreferredAimPrecision({ x: 0.5, z: -0.8 })).toBe(0);
   });
 });

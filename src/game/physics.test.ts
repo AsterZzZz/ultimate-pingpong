@@ -22,6 +22,7 @@ function makeBall(overrides: Partial<BallState> = {}): BallState {
     isSmash: false,
     strikeZonePassed: false,
     power: 0,
+    aimPrecision: 0,
     ...overrides,
   };
 }

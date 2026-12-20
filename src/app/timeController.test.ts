@@ -14,6 +14,7 @@ function hit(overrides: Partial<HitEvent> = {}): HitEvent {
     contact: { x: 0.1, y: 0.6, z: 1.5 },
     aimTarget: { x: 0.2, y: 0.05, z: -0.8 },
     incomingSmash: false,
+    aimPrecision: 0,
     ...overrides,
   };
 }

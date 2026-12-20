@@ -22,15 +22,31 @@ export function clampAimTarget(side: Side, target: Vec2): Vec2 {
  * result onto the opponent's legal target zone. Returns null for rays that
  * miss or point away from the plane.
  */
+/** Distance on the aim plane from the reticle to the preferred marker center. */
+export function getPreferredAimDistance(aim: Readonly<Vec2>): number {
+  return Math.hypot(aim.x - AIM.preferredX, aim.z + AIM.preferredDepth);
+}
+
 /**
- * True when the reticle is within the preferred center band (`AIM.preferredX`),
- * where the counter-steered racket intercepts the ball's path dead-on.
+ * True when the reticle is on the small preferred-position marker, where the
+ * counter-steered racket intercepts the ball's path and the hit earns the
+ * rival-miss pressure bonus.
  */
-export function isAimAligned(
-  aim: Readonly<Vec2>,
-  toleranceX: number = AIM.alignToleranceX,
-): boolean {
-  return Math.abs(aim.x - AIM.preferredX) <= toleranceX;
+export function isAimAligned(aim: Readonly<Vec2>): boolean {
+  return getPreferredAimDistance(aim) <= AIM.markerOuterRadius;
+}
+
+/**
+ * 0..1 precision inside the preferred marker: 1 dead-center, approaching 0 at
+ * the marker's outer edge, and 0 outside the marker. Drives the graded 5–10%
+ * rival miss bonus and visual alignment feedback.
+ */
+export function getPreferredAimPrecision(aim: Readonly<Vec2>): number {
+  const distance = getPreferredAimDistance(aim);
+  if (distance >= AIM.markerOuterRadius) {
+    return 0;
+  }
+  return clamp(1 - distance / AIM.markerOuterRadius, 0, 1);
 }
 
 export function raycastAimTarget(origin: Vec3, direction: Vec3, side: Side): Vec2 | null {

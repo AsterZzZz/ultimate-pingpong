@@ -26,6 +26,24 @@ import type {
   Vec3,
 } from './types';
 
+/**
+ * Effective miss chance for the next rival return. Landing a player hit with
+ * the reticle on the preferred marker adds an absolute 5–10% miss chance,
+ * graded from the marker edge (5%) to dead-center (10%).
+ */
+export function getEffectiveAiMissChance(
+  baseMissChance: number,
+  aimPrecision: number,
+): number {
+  const base = clamp(baseMissChance, 0, 1);
+  const precision = clamp(aimPrecision, 0, 1);
+  if (precision <= 0) {
+    return base;
+  }
+  const bonus = lerp(AI.preferredMissBonusMin, AI.preferredMissBonusMax, precision);
+  return clamp(base + bonus, 0, 1);
+}
+
 export function createAiProfile(skill: number): AiProfile {
   const s = clamp(skill, 0, 1);
   return {
@@ -148,7 +166,7 @@ export class AiController {
       if (prediction) {
         this.intercept = prediction.position;
         const contactTick = state.tick + prediction.ticksUntil;
-        this.plan = this.createPlan(contactTick);
+        this.plan = this.createPlan(contactTick, state.ball.aimPrecision);
         if (!this.plan.miss) {
           this.racket.swing = 'windup';
         }
@@ -200,16 +218,17 @@ export class AiController {
     return result;
   }
 
-  private createPlan(contactTick: number): AiPlan {
+  private createPlan(contactTick: number, aimPrecision: number): AiPlan {
     const profile = this.profile;
     const missRoll = this.random();
+    const missChance = getEffectiveAiMissChance(profile.missChance, aimPrecision);
 
     const aimTarget: Vec2 = {
       x: this.randomRange(-AI.aimMaxX, AI.aimMaxX),
       z: this.randomRange(AI.aimMinDepth, AI.aimMaxDepth),
     };
 
-    if (missRoll < profile.missChance) {
+    if (missRoll < missChance) {
       return {
         contactTick,
         swingTick: contactTick,
@@ -221,7 +240,7 @@ export class AiController {
       };
     }
 
-    const weak = missRoll < profile.missChance + profile.weakChance;
+    const weak = missRoll < missChance + profile.weakChance;
     let offsetTicks: number;
 
     if (weak) {

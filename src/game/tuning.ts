@@ -122,21 +122,20 @@ export const RACKET = {
 } as const;
 
 /**
- * Preferred mouse aim / racket alignment marker (`B-08`, TASK-008A).
+ * Preferred mouse aim marker (`B-08`, TASK-008A/008B).
  * The player racket targets `intercept.x - aim.x * aimCounterSteer`, so aiming
  * at `preferredX` (the opponent-half center line) puts the racket exactly on
- * the ball's intercept path. Depth is cosmetic for alignment: any point along
- * the center lane works, with `preferredDepth` marking the sweet spot.
+ * the ball's intercept path. The small gold diamond at `preferredDepth` is the
+ * precision sweet spot: landing the reticle inside `markerOuterRadius` at the
+ * moment of a hit raises the rival's miss chance by `AI.preferredMissBonusMin`
+ * to `AI.preferredMissBonusMax` (5–10%), scaled by how centered it is.
  */
 export const AIM = {
   preferredX: 0,
   preferredDepth: 0.8,
-  laneMinDepth: 0.45,
-  laneMaxDepth: 1.2,
-  laneHalfWidth: 0.018,
-  markerInnerRadius: 0.155,
-  markerOuterRadius: 0.2,
-  alignToleranceX: 0.12,
+  markerInnerRadius: 0.075,
+  markerOuterRadius: 0.105,
+  markerCoreSize: 0.045,
 } as const;
 
 /**
@@ -335,6 +334,9 @@ export const AI = {
   smashChanceAtSkill1: 0.55,
   smashChargeMinTicks: 16,
   smashChargeMaxTicks: 60,
+  /** Extra absolute miss chance when the player hits from the preferred marker. */
+  preferredMissBonusMin: 0.05,
+  preferredMissBonusMax: 0.1,
   aimMaxX: 0.6,
   aimMinDepth: 0.5,
   aimMaxDepth: 1.15,
