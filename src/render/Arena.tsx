@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, Object3D } from 'three';
+import { Color, MeshBasicMaterial, MeshToonMaterial, Object3D } from 'three';
 import type { InstancedMesh } from 'three';
 import { useUiStore } from '../app/store';
 import { createRngState, nextRandom } from '../game/rng';
 import { TABLE } from '../game/tuning';
 import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK, PAPER } from './toon';
+import { applyGrassWindShader, applyNetWindShader, getWindUniforms } from './wind';
 
 const tableWidth = TABLE.halfWidth * 2;
 const tableLength = TABLE.halfLength * 2;
@@ -15,6 +16,8 @@ const lineHeight = 0.008;
 const netWidth = tableWidth + 0.22;
 const netPostX = tableWidth / 2 + 0.11;
 const netPostHeight = TABLE.netHeight + 0.08;
+const TUFT_HEIGHT = 0.34;
+const FLOWER_HEIGHT = 0.16;
 
 const LINE_COLOR = '#fbf7ea';
 const GRASS_TONES = ['#3f8f45', '#55a95b', '#6dbe6c'];
@@ -100,6 +103,35 @@ export function Arena() {
   const tufts = useMemo(() => createFieldInstances(170, 20261220, 2.2, 12.5), []);
   const flowers = useMemo(() => createFieldInstances(46, 77123, 2.5, 9.5), []);
 
+  // TASK-019: wind-shader grass/foliage sway and subtle net flutter, driven by
+  // the shared wind uniforms updated once per frame in WindAmbient.
+  const windUniforms = getWindUniforms();
+  const tuftMaterial = useMemo(() => {
+    const material = new MeshToonMaterial({ color: '#ffffff', gradientMap: ramp });
+    applyGrassWindShader(material, windUniforms, TUFT_HEIGHT);
+    return material;
+  }, [ramp, windUniforms]);
+  const flowerMaterial = useMemo(() => {
+    const material = new MeshToonMaterial({ color: '#ffffff', gradientMap: ramp });
+    applyGrassWindShader(material, windUniforms, FLOWER_HEIGHT);
+    return material;
+  }, [ramp, windUniforms]);
+  const netStripMaterial = useMemo(() => {
+    const material = new MeshBasicMaterial({
+      color: PAPER,
+      transparent: true,
+      opacity: 0.84,
+      depthWrite: false,
+    });
+    applyNetWindShader(material, windUniforms, 'strip', TABLE.netHeight);
+    return material;
+  }, [windUniforms]);
+  const netTapeMaterial = useMemo(() => {
+    const material = new MeshToonMaterial({ color: PAPER, gradientMap: ramp });
+    applyNetWindShader(material, windUniforms, 'tape', TABLE.netHeight);
+    return material;
+  }, [ramp, windUniforms]);
+
   useLayoutEffect(() => {
     const dummy = new Object3D();
 
@@ -161,13 +193,19 @@ export function Arena() {
         <meshToonMaterial color="#58ae5e" gradientMap={ramp} map={textures.grassPatch} />
       </mesh>
 
-      <instancedMesh ref={tuftRef} args={[undefined, undefined, tufts.length]}>
-        <coneGeometry args={[0.075, 0.34, 4]} />
-        <meshToonMaterial color="#ffffff" gradientMap={ramp} />
+      <instancedMesh
+        ref={tuftRef}
+        args={[undefined, undefined, tufts.length]}
+        material={tuftMaterial}
+      >
+        <coneGeometry args={[0.075, TUFT_HEIGHT, 4]} />
       </instancedMesh>
-      <instancedMesh ref={flowerRef} args={[undefined, undefined, flowers.length]}>
-        <coneGeometry args={[0.05, 0.16, 5]} />
-        <meshToonMaterial color="#ffffff" gradientMap={ramp} />
+      <instancedMesh
+        ref={flowerRef}
+        args={[undefined, undefined, flowers.length]}
+        material={flowerMaterial}
+      >
+        <coneGeometry args={[0.05, FLOWER_HEIGHT, 5]} />
       </instancedMesh>
 
       {HILLS.map((hill, index) => (
@@ -270,19 +308,16 @@ export function Arena() {
             <meshToonMaterial color={PAPER} gradientMap={ramp} />
           </mesh>
         ))}
-        <mesh position={[0, TABLE.netHeight + 0.014, 0]}>
-          <boxGeometry args={[netWidth + 0.06, 0.032, 0.04]} />
-          <meshToonMaterial color={PAPER} gradientMap={ramp} />
+        <mesh position={[0, TABLE.netHeight + 0.014, 0]} material={netTapeMaterial}>
+          <boxGeometry args={[netWidth + 0.06, 0.032, 0.04, 18, 1, 1]} />
         </mesh>
         {NET_STRIPS.map((x, index) => (
-          <mesh key={`net-v-${index}`} position={[x, TABLE.netHeight / 2, 0]}>
-            <boxGeometry args={[0.007, TABLE.netHeight, 0.006]} />
-            <meshBasicMaterial
-              color={PAPER}
-              transparent
-              opacity={0.84}
-              depthWrite={false}
-            />
+          <mesh
+            key={`net-v-${index}`}
+            position={[x, TABLE.netHeight / 2, 0]}
+            material={netStripMaterial}
+          >
+            <boxGeometry args={[0.007, TABLE.netHeight, 0.006, 1, 4, 1]} />
           </mesh>
         ))}
         {[0.28, 0.62].map((ratio) => (
