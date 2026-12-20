@@ -1,0 +1,58 @@
+# Ultimate Pingpong — Roadmap
+
+Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Done. Dates are `YYYY-MM-DD`.
+
+## Phase 0 — Foundation
+
+| Status | Task | Scope | Date |
+|---|---|---|---|
+| [ ] | TASK-001 | Scaffold and toolchain: Vite + React + TS + R3F + Zustand + Vitest + ESLint; Canvas/HUD shell; verify run/lint/typecheck/test/build and record commands in `AGENTS.md` | — |
+| [ ] | TASK-002 | Pure simulation core: types, tuning, 120 Hz loop, ball/table/net/strike-zone physics, rules/scoring, deterministic seed, typed events, unit tests | — |
+| [ ] | TASK-003 | Racket and hit model: auto-position predictor, tick-stamped input, mouse aim raycast, timing grades, shot solver, assists, impact-tier resolver, tests | — |
+| [ ] | TASK-004 | Baseline rival AI + debug loop: AI intercept/move/return, placeholder scene, minimal HUD, full first-to-7 match playable | — |
+
+## Phase 1 — Core MVP (Vertical Slice)
+
+| Status | Task | Scope | Date |
+|---|---|---|---|
+| [ ] | TASK-005 | Toon scene and hero props (`B-01`–`B-04`): procedural arena/table/net/rackets/ball/trail, toon ramp, outlines, lighting, palette | — |
+| [ ] | TASK-006 | Impact Director and monochrome frame (`B-06`, `B-08`, `B-09`): TimeController, offscreen pass, burst/shatter pools, speed lines, callouts, timing ring | — |
+| [ ] | TASK-007 | Dynamic camera director (`B-05`): behind/high/side-impact/orbit/menu shots, safe-rect constraint, covered cuts, shake caps, Reduced Motion | — |
+| [ ] | TASK-008 | Audio and sync: Web Audio buses, synthesized SFX palette, freeze ducking, burst boom, limiter, volumes/pause, gesture unlock | — |
+| [ ] | TASK-009 | Adaptive AI v1 (`B-10`): performance metrics, bounded difficulty updates, parameter mapping, intensity meter, fairness tests | — |
+| [ ] | TASK-010 | Match UX and flow (`B-07`, `B-11`–`B-14`): menu, how-to-play, pause/settings, result, rematch, quit, local best, focus-loss pause | — |
+
+**Vertical-slice milestone:** menu -> match -> adaptive rival -> impact moments -> result -> rematch, with all Block IDs wired.
+
+## Phase 2 — UX / Visual / Audio Polish
+
+| Status | Task | Scope | Date |
+|---|---|---|---|
+| [ ] | TASK-011 | Readability and onboarding: READY/serve cues, reticle and timing-ring clarity, first-rally hints, contrast and accessibility pass | — |
+| [ ] | TASK-012 | Feel tuning and polish pass: timing windows, assists, hit-stop/freeze/slomo durations, camera shots, SFX layering, FX density, UI motion | — |
+
+## Phase 3 — Secondary Features & Optimization
+
+| Status | Task | Scope | Date |
+|---|---|---|---|
+| [ ] | TASK-013 | Performance and pooling: draw-call reduction, adaptive DPR, impact-pass resolution scaling, zero-GC hot loop, quality presets; verify 60 FPS target | — |
+| [ ] | TASK-014 | Optional variants (confirm with Master first): starting AI intensity selector, alternate arena palette, match-stat variants, best-of-3 hook | — |
+| [ ] | TASK-015 | Robustness and compatibility: resize, WebGL fallback/context loss, storage failures, visibility/input edge cases, Chrome/Firefox smoke checks | — |
+
+## Phase 4 — Hardening & Deployment
+
+| Status | Task | Scope | Date |
+|---|---|---|---|
+| [ ] | TASK-016 | QA hardening: deterministic simulation/AI regression tests, browser smoke script, accessibility and Reduced Motion audit, bug fixes | — |
+| [ ] | TASK-017 | Docs, production build, and static deployment: finalize docs, deploy, verify deployed runtime, tag release | — |
+
+## Backlog / Tech Debt
+
+- AI geometric avatar and animation (deferred; MVP is racket-only both sides).
+- Manual serve timing.
+- Best-of-3 sets and boss/stage ladder.
+- Touch/mobile layout and gamepad support.
+- Online multiplayer, leaderboards, and backend services.
+- Additional arenas, racket skins, and unlockables.
+- Replay/ghost system and full soundtrack.
+- Custom keybinds and PWA/offline support.

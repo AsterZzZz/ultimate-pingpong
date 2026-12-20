@@ -1,0 +1,55 @@
+# Ultimate Pingpong — Agent Operating Rules (DocLock Universal)
+
+## Project Identity
+- **Archetype:** Browser-based 3D arcade sports duel (single-player, real-time, score-chase).
+- **Core Value:** Anime-impact ping pong — auto-positioned racket, player-owned timing and aim, cel-shaded geometry, hit-stop, monochrome impact frames, dynamic cameras, and crisp synthesized audio.
+- **Stack:** React Three Fiber + Three.js + TypeScript + Vite + Zustand; custom fixed-step arcade physics; Web Audio; Vitest.
+- **Source of truth:** `docs/SPEC_AND_LAYOUT.md` (spec, diagrams, Block IDs), `docs/ARCHITECTURE.md` (modules and status), `ROADMAP.md` (tasks).
+
+## Permanent Core Rules
+
+### 1. Communication & Project Standards
+- Always address the user as **"Master"** and communicate clearly and concisely in English.
+- **Single Source of Truth:** Any architecture, UI/layout, or spec change must be reflected in `docs/SPEC_AND_LAYOUT.md` and `docs/ARCHITECTURE.md`.
+- **Block ID Traceability:** Annotate major UI/HUD/scene components in code with their Block ID (e.g. `// [B-07] Score HUD`). Registry lives in `docs/SPEC_AND_LAYOUT.md` and `docs/ARCHITECTURE.md`.
+- **Domain standards:** Pure deterministic simulation at 120 Hz; presentation layers never mutate physics; UI updates are event-driven (no per-frame React state); impact freeze/hit-stop timelines use real milliseconds; procedural/local assets only unless licensed and logged; no runtime network calls; audio unlocks on user gesture; Reduced Motion is supported; `src/game/` must not import Three.js, React, or DOM APIs.
+
+### 2. Continuity & Autonomous Loop
+- **Start-of-Session Handshake:** Before touching code, report to Master:
+  1. Lock status (`locks/ACTIVE.lock` is free, or which task holds it)
+  2. Next target (`TASK-xxx` and branch name)
+  3. Relevant files or Block IDs
+- **Bounded Autonomous Execution:** When Master says "Continue per Roadmap" and the spec is unambiguous: create branch -> implement -> run verification/tests -> commit & push -> merge to `main` -> update docs -> release lock -> report summary.
+- **Circuit Breaker:** If the same bug/test failure persists 3 consecutive times, or business/design ambiguity arises, stop immediately, summarize root cause and options, and ask Master.
+
+### 3. Context & Token Hygiene
+- Never read long logs or all of `docs/CHANGELOG.md`; inspect only the last 30 lines or search for what is needed.
+- Navigate via `docs/ARCHITECTURE.md` and Block IDs before opening source files.
+- After 1–2 major tasks or when context grows large, persist state to docs and recommend Master start a fresh session.
+
+### 4. Task Lock, Git Workflow & Definition of Done
+- `locks/ACTIVE.lock` is local-only and git-ignored. Before editing code, confirm it is free and create it with `task:`, `branch:`, `module:`, `started:`.
+- **Branching:** 1 Task = 1 Branch (`feat/...`, `fix/...`, `refactor/...`, `chore/...`); Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`).
+- **Definition of Done (all required):**
+  1. `lint`, `typecheck`, `test`, and `build` pass.
+  2. Runtime smoke check: app launches and runs without critical runtime or console errors.
+  3. Update `ROADMAP.md`, `docs/ARCHITECTURE.md`, and `docs/CHANGELOG.md`.
+  4. Commit + push, merge into `main`, delete the finished branch. (Skip push only if no remote exists; record that in the report.)
+  5. Remove `locks/ACTIVE.lock`.
+
+## Project Archetype Rules (3D Arcade Web Game)
+- **Simulation:** Fixed 120 Hz accumulator, max 5 steps per frame, render interpolation, tick-stamped input. Timing windows: PERFECT ±50 ms, GOOD ±130 ms, EARLY/LATE ±230 ms.
+- **Match rules:** First to 7 points, auto-serve alternating every 2 points, one bounce on receiver side before return.
+- **Hit-stop:** TimeController pauses simulation; render loop and impact overlay continue; input is buffered.
+- **Impact frames:** Offscreen scene snapshot -> fullscreen monochrome/ink/speed-line shader; `freezeMs` ends in a color burst; simulation resumes at `hitStopMs`; Perfect Counter adds 140 ms slow-motion at 0.25×. Tier durations live in one tuning module.
+- **Camera:** Ball must stay inside a safe screen rectangle; hard cuts only under impact-frame cover or at point/match transitions; Reduced Motion disables shake and cutaways.
+- **Adaptive AI:** Performance + score based; updates only at point end with a deadband; scalar `D` bounded 0.15–0.95, starting at 0.45; delayed/noisy perception; never reads input or alters physics.
+- **Rendering:** Procedural assets, 4-step toon ramp, outlines on hero objects only, DPR cap 2, pooled particles, zero per-frame allocations in the hot loop.
+- **Audio:** Web Audio synthesized SFX with an output limiter; duck during freeze; burst on freeze end; respect volume settings.
+
+## Verified Commands
+- `run`: TBD (TASK-001)
+- `lint`: TBD (TASK-001)
+- `typecheck`: TBD (TASK-001)
+- `test`: TBD (TASK-001)
+- `build`: TBD (TASK-001)
