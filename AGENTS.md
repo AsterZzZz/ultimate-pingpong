@@ -44,7 +44,9 @@
 - **Hit-stop:** TimeController pauses simulation; render loop and impact overlay continue; input is buffered.
 - **Impact frames:** Offscreen scene snapshot -> fullscreen monochrome/ink/speed-line shader; `freezeMs` ends in a color burst; simulation resumes at `hitStopMs`; Perfect Counter adds 140 ms slow-motion at 0.25×. Tier durations live in one tuning module.
 - **Camera:** Ball must stay inside a safe screen rectangle; hard cuts only under impact-frame cover or at point/match transitions; Reduced Motion disables shake and cutaways.
-- **Adaptive AI:** Performance + score based; updates only at point end with a deadband; scalar `D` bounded 0.15–0.95, starting at 0.45; delayed/noisy perception; never reads input or alters physics.
+- **Rival AI:** Baseline `AiController` uses a fixed skill `0.5` with reaction delay, exact intercept, seeded miss/weak/perfect/smash planning, and `engine.applyHit`; deterministic per seed. Adaptive difficulty arrives in TASK-009.
+- **Adaptive AI (target):** Performance + score based; updates only at point end with a deadband; scalar `D` bounded 0.15–0.95, starting at 0.45; delayed/noisy perception; never reads input or alters physics.
+- **Debug bridge:** `window.__ultimatePingpong` is DEV-only (`import.meta.env.DEV`); never expose session state in production builds.
 - **Rendering:** Procedural assets, 4-step toon ramp, outlines on hero objects only, DPR cap 2, pooled particles, zero per-frame allocations in the hot loop.
 - **Audio:** Web Audio synthesized SFX with an output limiter; duck during freeze; burst on freeze end; respect volume settings.
 

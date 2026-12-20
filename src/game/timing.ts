@@ -1,7 +1,11 @@
 import { RULES, SIMULATION } from './tuning';
 import type { TimingGrade } from './types';
 
-/** Highest whole-tick offset that still falls inside the late timing window. */
+/** Highest whole-tick offset that still falls inside each timing window. */
+export const PERFECT_WINDOW_TICKS = Math.floor(
+  (RULES.perfectWindowMs * SIMULATION.hz) / 1000,
+);
+export const GOOD_WINDOW_TICKS = Math.floor((RULES.goodWindowMs * SIMULATION.hz) / 1000);
 export const VALID_WINDOW_TICKS = Math.floor((RULES.validWindowMs * SIMULATION.hz) / 1000);
 
 export interface TimingResult {

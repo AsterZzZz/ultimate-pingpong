@@ -9,7 +9,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-001 | Scaffold and toolchain: Vite + React + TS + R3F + Zustand + Vitest + ESLint; Canvas/HUD shell; verify run/lint/typecheck/test/build and record commands in `AGENTS.md` | 2026-12-20 |
 | [x] | TASK-002 | Pure simulation core: types, tuning, 120 Hz loop, ball/table/net/strike-zone physics, rules/scoring, deterministic seed, typed events, unit tests | 2026-12-20 |
 | [x] | TASK-003 | Racket and hit model: auto-position predictor, tick-stamped input, mouse aim raycast, timing grades, shot solver, assists, impact-tier resolver, tests | 2026-12-20 |
-| [ ] | TASK-004 | Baseline rival AI + debug loop: AI intercept/move/return, placeholder scene, minimal HUD, full first-to-7 match playable | — |
+| [x] | TASK-004 | Baseline rival AI + debug loop: AI intercept/move/return, placeholder scene, minimal HUD, full first-to-7 match playable | 2026-12-20 |
 
 ## Phase 1 — Core MVP (Vertical Slice)
 
@@ -49,7 +49,8 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 ## Backlog / Tech Debt
 
 - Tech debt (TASK-001): production build warns about a >500 kB chunk (Three.js; ~1.14 MB raw / 312 KB gzip). Address with manual chunks or lazy loading in TASK-013.
-- Tech debt (TASK-002): engine integration tests cover serve/bounce/strike-zone/returns/serve-alternation/match-end/determinism; net, out, own-half, and second-bounce engine paths still rely on pure rule/collision tests. Direct engine coverage remains open for TASK-004/TASK-016.
+- Tech debt (TASK-002): engine integration tests cover serve/bounce/strike-zone/returns/serve-alternation/match-end/determinism; net, out, own-half, and second-bounce engine paths still rely on pure rule/collision tests. Direct engine coverage remains open for TASK-016.
+- Tech debt (TASK-004): the playable debug loop uses placeholder geometry with no toon shading, impact presentation, dynamic camera, or audio yet (scheduled TASK-005–TASK-008); pause/result overlays are provisional until TASK-010.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.
 - Best-of-3 sets and boss/stage ladder.

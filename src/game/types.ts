@@ -34,6 +34,15 @@ export type PlayerCommand =
   | { type: 'smashDown'; atTick: number }
   | { type: 'smashUp'; atTick: number };
 
+export interface AiProfile {
+  skill: number;
+  reactionDelayTicks: number;
+  missChance: number;
+  weakChance: number;
+  perfectChance: number;
+  smashChance: number;
+}
+
 export type ImpactTier =
   | 'NORMAL'
   | 'PERFECT_RETURN'

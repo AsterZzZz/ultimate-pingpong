@@ -5,6 +5,10 @@ Format: `YYYY-MM-DD — TASK-xxx — <summary>. Verification: <checks>.`
 
 ## Unreleased
 
+- 2026-12-20 — TASK-004 — Delivered baseline rival AI and the live debug loop.
+  - Changes: `src/game/ai.ts` (`createAiProfile`, `AiController` reaction delay, intercept tracking, seeded miss/weak/perfect/smash plans, auto-positioned rival racket); `src/game/matchSession.ts` (pure engine + player + AI + accumulator orchestration); `src/app/MatchSimulation.tsx`, `MatchInput.tsx`, `MatchScene.tsx`, `debugBridge.ts`; `src/ui/MatchOverlay.tsx` live HUD plus provisional pause/result modals; store event-driven match snapshot, `matchId`, pause and AI intensity; `AI` tuning; live placeholder scene replaces `PlaceholderScene.tsx`.
+  - Verification: `lint`, `typecheck`, `test` (**103 passed across 16 files; 15 new tests**), `build`, browser playtest (Start Match -> live serve/AI -> HUD scoring -> mouse aim reticle -> Esc pause/resume -> Rival Wins result -> Rematch reset -> timed Space return reaching a 4-hit rally; WebGL rendered, no Vite error overlay).
+  - Notes: visuals are placeholder geometry; toon scene, impact frames, dynamic camera, audio, adaptive AI, and full UX follow in TASK-005–TASK-010. DEV-only `window.__ultimatePingpong.session` debug bridge is stripped from production.
 - 2026-12-20 — TASK-003 — Implemented the racket and hit model.
   - Changes: `src/game/` intercept prediction (`prediction.ts`), bounded racket auto-position (`racket.ts`), tick-stamped input and timing orchestration (`playerController.ts`), timing grades (`timing.ts`), aim clamp and ray-plane raycast (`aim.ts`), arcade shot solver with seeded weak-timing error and net-clearance assists (`shot.ts`), `resolveImpactTier` in `rules.ts`, and `MatchEngine.applyHit` integration with `solveShot` and automatic tier resolution. `missLineZ` extended to 3.5; `RACKET` tuning added.
   - Verification: `lint`, `typecheck`, `test` (88 passed across 14 files; 46 new tests), `build`, purity check, browser runtime smoke (WebGL canvas rendered, no Vite error overlay).

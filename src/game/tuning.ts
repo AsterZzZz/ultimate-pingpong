@@ -94,3 +94,22 @@ export const RACKET = {
   damping: 22,
   followThroughTicks: 14,
 } as const;
+
+export const AI = {
+  baseSkill: 0.5,
+  reactionDelayMsAtSkill0: 260,
+  reactionDelayMsAtSkill1: 80,
+  missChanceAtSkill0: 0.22,
+  missChanceAtSkill1: 0.02,
+  weakChanceAtSkill0: 0.28,
+  weakChanceAtSkill1: 0.08,
+  perfectChanceAtSkill0: 0.08,
+  perfectChanceAtSkill1: 0.45,
+  smashChanceAtSkill0: 0.05,
+  smashChanceAtSkill1: 0.55,
+  smashChargeMinTicks: 16,
+  smashChargeMaxTicks: 60,
+  aimMaxX: 0.6,
+  aimMinDepth: 0.5,
+  aimMaxDepth: 1.15,
+} as const;

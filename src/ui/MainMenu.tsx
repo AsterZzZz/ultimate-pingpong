@@ -33,7 +33,7 @@ export function MainMenu() {
           </button>
         </div>
 
-        <p className="menu-note">Shell preview · Full match arrives in TASK-002 onward</p>
+        <p className="menu-note">Debug loop online · Toon visuals & impact frames next</p>
       </section>
 
       {showControls && (
