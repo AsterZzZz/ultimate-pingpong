@@ -30,20 +30,28 @@ export function isWithinRacketReach(racket: RacketState, intercept: Vec3): boole
 }
 
 /**
+ * Sets the racket's idle hover target on the strike plane. `idleX` lets the
+ * player racket stay visually tied to the aim/counter-steer offset while no
+ * ball is incoming (rival rackets omit it and hover centered).
+ */
+export function setRacketIdleTarget(racket: RacketState, idleX = 0): void {
+  racket.target.x = clamp(idleX, -RACKET.reachX, RACKET.reachX);
+  racket.target.y = RACKET.idleY;
+  racket.target.z = strikePlaneZ(racket.side);
+}
+
+/**
  * Sets the racket's auto-position target from a predicted intercept point.
- * Passing null returns the racket to its idle hover on the strike plane.
+ * Passing null returns the racket to its centered idle hover on the strike plane.
  */
 export function setRacketTarget(racket: RacketState, intercept: Vec3 | null): void {
-  const planeZ = strikePlaneZ(racket.side);
   if (intercept) {
     racket.target.x = clamp(intercept.x, -RACKET.reachX, RACKET.reachX);
     racket.target.y = clamp(intercept.y, RACKET.minY, RACKET.maxY);
-    racket.target.z = planeZ;
+    racket.target.z = strikePlaneZ(racket.side);
     return;
   }
-  racket.target.x = 0;
-  racket.target.y = RACKET.idleY;
-  racket.target.z = planeZ;
+  setRacketIdleTarget(racket, 0);
 }
 
 /**

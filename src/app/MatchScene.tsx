@@ -4,6 +4,7 @@ import { Arena } from '../render/Arena';
 import { Ball } from '../render/Ball';
 import { ImpactLayer } from '../render/ImpactLayer';
 import { PlayerRacket } from '../render/PlayerRacket';
+import { PreferredAimMarker } from '../render/PreferredAimMarker';
 import { RivalRacket } from '../render/RivalRacket';
 import type { ImpactDirector } from './timeController';
 
@@ -25,6 +26,7 @@ export function MatchScene({
       <Ball session={session} />
       <PlayerRacket session={session} />
       <RivalRacket session={session} />
+      <PreferredAimMarker session={session} />
       <AimReticle session={session} />
       <ImpactLayer director={director} />
     </>

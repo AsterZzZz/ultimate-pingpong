@@ -79,6 +79,9 @@ export class AiController {
   private intercept: Vec3 | null = null;
   private resolved = false;
   private followThroughTicks = 0;
+  private telegraphActive = false;
+  private telegraphProgress = 0;
+  private planStartTick = 0;
 
   constructor(options: AiControllerOptions = {}) {
     this.profile = {
@@ -87,6 +90,16 @@ export class AiController {
     };
     this.racket = createRacket('rival');
     this.rngState = createRngState(options.seed ?? 1);
+  }
+
+  /** True after a Smash plan is chosen and before contact (telegraph window). */
+  get smashTelegraph(): boolean {
+    return this.telegraphActive;
+  }
+
+  /** Telegraph urgency 0..1 across the windup (0 while inactive). */
+  get smashTelegraphProgress(): number {
+    return this.telegraphProgress;
   }
 
   update(engine: MatchEngine): AiUpdateResult {
@@ -108,6 +121,8 @@ export class AiController {
       this.plan = null;
       this.intercept = null;
       this.resolved = false;
+      this.telegraphActive = false;
+      this.telegraphProgress = 0;
       setRacketTarget(this.racket, null);
       stepRacket(this.racket, SIMULATION.fixedDt);
       return result;
@@ -119,6 +134,8 @@ export class AiController {
       this.plan = null;
       this.intercept = null;
       this.resolved = false;
+      this.telegraphActive = false;
+      this.telegraphProgress = 0;
     }
 
     if (
@@ -135,12 +152,24 @@ export class AiController {
         if (!this.plan.miss) {
           this.racket.swing = 'windup';
         }
+        if (this.plan.shot === 'SMASH' && !this.plan.miss) {
+          this.telegraphActive = true;
+          this.telegraphProgress = 0;
+          this.planStartTick = state.tick;
+        }
       }
+    }
+
+    if (this.telegraphActive && this.plan) {
+      const span = Math.max(this.plan.contactTick - this.planStartTick, 1);
+      this.telegraphProgress = clamp((state.tick - this.planStartTick) / span, 0, 1);
     }
 
     if (this.plan && !this.resolved && state.tick >= this.plan.contactTick) {
       const plan = this.plan;
       this.resolved = true;
+      this.telegraphActive = false;
+      this.telegraphProgress = 0;
       this.racket.swing = 'strike';
 
       const racketContact =

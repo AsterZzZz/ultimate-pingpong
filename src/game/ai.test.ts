@@ -19,6 +19,11 @@ interface RallyResult {
   hit: HitEvent | null;
   events: GameEvent[];
   firstWindupTick: number | null;
+  telegraphStartTick: number | null;
+  telegraphFrames: number;
+  telegraphMaxProgress: number;
+  telegraphBeforeHit: boolean;
+  telegraphAfterHit: boolean;
 }
 
 function runAiAgainstPlayerServe(
@@ -44,6 +49,11 @@ function runAiAgainstPlayerServe(
 
   let hit: HitEvent | null = null;
   let firstWindupTick: number | null = null;
+  let telegraphStartTick: number | null = null;
+  let telegraphFrames = 0;
+  let telegraphMaxProgress = 0;
+  let telegraphBeforeHit = false;
+  let telegraphAfterHit = false;
 
   for (let index = 0; index < maxTicks && hit === null; index += 1) {
     engine.step();
@@ -53,12 +63,36 @@ function runAiAgainstPlayerServe(
     if (ai.racket.swing === 'windup' && firstWindupTick === null) {
       firstWindupTick = engine.state.tick;
     }
+    if (ai.smashTelegraph) {
+      telegraphFrames += 1;
+      if (telegraphStartTick === null) {
+        telegraphStartTick = engine.state.tick;
+      }
+      if (ai.smashTelegraphProgress > telegraphMaxProgress) {
+        telegraphMaxProgress = ai.smashTelegraphProgress;
+      }
+      if (result.hit === null) {
+        telegraphBeforeHit = true;
+      }
+    }
     if (result.hit) {
       hit = result.hit;
+      telegraphAfterHit = ai.smashTelegraph;
     }
   }
 
-  return { engine, ai, hit, events, firstWindupTick };
+  return {
+    engine,
+    ai,
+    hit,
+    events,
+    firstWindupTick,
+    telegraphStartTick,
+    telegraphFrames,
+    telegraphMaxProgress,
+    telegraphBeforeHit,
+    telegraphAfterHit,
+  };
 }
 
 describe('createAiProfile', () => {
@@ -115,6 +149,31 @@ describe('AiController', () => {
     expect(result.hit?.power).toBeLessThanOrEqual(1);
     expect(result.engine.state.ball.isSmash).toBe(true);
     expect(result.engine.state.ball.lastHitter).toBe('rival');
+
+    // Red-aura telegraph window: active from plan selection until contact.
+    expect(result.telegraphBeforeHit).toBe(true);
+    expect(result.telegraphAfterHit).toBe(false);
+    expect(result.telegraphStartTick).toBe(result.firstWindupTick);
+    expect(result.telegraphFrames).toBeGreaterThan(10);
+    expect(result.telegraphMaxProgress).toBeGreaterThan(0.5);
+    expect(result.ai.smashTelegraph).toBe(false);
+  });
+
+  it('does not telegraph a normal return or a planned miss', () => {
+    const normal = runAiAgainstPlayerServe(7, { smashChance: 0 });
+    expect(normal.hit?.shot).toBe('RETURN');
+    expect(normal.telegraphFrames).toBe(0);
+    expect(normal.telegraphBeforeHit).toBe(false);
+    expect(normal.ai.smashTelegraph).toBe(false);
+
+    const missed = runAiAgainstPlayerServe(3, {
+      missChance: 1,
+      smashChance: 1,
+    });
+    expect(missed.hit).not.toBeNull();
+    expect(missed.telegraphFrames).toBe(0);
+    expect(missed.telegraphBeforeHit).toBe(false);
+    expect(missed.ai.smashTelegraph).toBe(false);
   });
 
   it('returns a weak shot on EARLY/LATE timing', () => {

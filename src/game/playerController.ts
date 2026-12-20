@@ -1,7 +1,13 @@
 import { clampAimTarget } from './aim';
 import type { MatchEngine } from './engine';
 import { predictIntercept } from './prediction';
-import { createRacket, isWithinRacketReach, setRacketTarget, stepRacket } from './racket';
+import {
+  createRacket,
+  isWithinRacketReach,
+  setRacketIdleTarget,
+  setRacketTarget,
+  stepRacket,
+} from './racket';
 import { gradeTiming, smashPowerFromCharge } from './timing';
 import { RACKET, RULES, SIMULATION } from './tuning';
 import type {
@@ -191,7 +197,10 @@ export class PlayerHitController {
         };
         setRacketTarget(this.racket, steered);
       } else {
-        setRacketTarget(this.racket, null);
+        // Idle hover keeps the same counter-steer mapping as an incoming ball
+        // (minus the intercept offset), so the racket stays tied to the mouse
+        // between rallies instead of freezing at center.
+        setRacketIdleTarget(this.racket, -this.aim.x * RACKET.aimCounterSteer);
       }
     }
     stepRacket(this.racket, SIMULATION.fixedDt);

@@ -21,6 +21,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-006 | Impact Director and monochrome frame (`B-06`, `B-08`, `B-09`): TimeController, offscreen pass, burst/shatter pools, speed lines, callouts, timing-flash/shank feedback polish | 2026-12-20 |
 | [x] | TASK-007 | Dynamic camera director (`B-05`): soft side-isometric base cam, impact close-ups, point orbit, menu showcase, safe-rect constraint, covered cuts, shake caps, Reduced Motion | 2026-12-20 |
 | [x] | TASK-008 | Audio and sync: Web Audio buses, synthesized SFX palette, freeze ducking, burst boom, limiter, volumes/pause, gesture unlock | 2026-12-20 |
+| [x] | TASK-008A | Playtest feedback (Master-assigned): racket idle counter-steer tracking, gold preferred mouse-position marker + aligned reticle, rival red Smash windup aura telegraph | 2026-12-20 |
 | [ ] | TASK-009 | Adaptive AI v1 (`B-10`): performance metrics, bounded difficulty updates, parameter mapping, intensity meter, fairness tests | — |
 | [ ] | TASK-010 | Match UX and flow (`B-07`, `B-11`–`B-14`): menu, how-to-play, pause/settings, result, rematch, quit, local best, focus-loss pause | — |
 

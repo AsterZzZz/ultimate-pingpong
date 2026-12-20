@@ -1,14 +1,25 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import type { Group } from 'three';
+import { Color } from 'three';
+import type { Group, MeshBasicMaterial } from 'three';
+import { isAimAligned } from '../game/aim';
 import type { MatchSession } from '../game/matchSession';
 import { TABLE } from '../game/tuning';
 import { INK, PAPER } from './toon';
 
-/** [B-08] Aim reticle on the rival half; position follows the player's aim target. */
+const CYAN = new Color('#24d6c8');
+const GOLD = new Color('#ffd447');
+
+/**
+ * [B-08] Aim reticle on the rival half; position follows the player's aim
+ * target. Turns gold while aligned with the preferred center lane where the
+ * counter-steered racket intercepts the ball path dead-on.
+ */
 export function AimReticle({ session }: { session: MatchSession }) {
   const sessionRef = useRef(session);
   const groupRef = useRef<Group>(null);
+  const ringMatRef = useRef<MeshBasicMaterial>(null);
+  const tickMatRefs = useRef<Array<MeshBasicMaterial | null>>([]);
 
   useFrame(({ clock }) => {
     const aim = sessionRef.current.player.aim;
@@ -17,8 +28,17 @@ export function AimReticle({ session }: { session: MatchSession }) {
       return;
     }
     group.position.set(aim.x, TABLE.topY + 0.018, aim.z);
+    const aligned = isAimAligned(aim);
     const pulse = 1 + Math.sin(clock.getElapsedTime() * 5) * 0.045;
-    group.scale.setScalar(pulse);
+    group.scale.setScalar(pulse * (aligned ? 1.06 : 1));
+
+    const color = aligned ? GOLD : CYAN;
+    if (ringMatRef.current) {
+      ringMatRef.current.color.copy(color);
+    }
+    for (const material of tickMatRefs.current) {
+      material?.color.copy(color);
+    }
   });
 
   return (
@@ -29,7 +49,7 @@ export function AimReticle({ session }: { session: MatchSession }) {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.128, 0.16, 40]} />
-        <meshBasicMaterial color="#24d6c8" depthWrite={false} />
+        <meshBasicMaterial ref={ringMatRef} color="#24d6c8" depthWrite={false} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
         <circleGeometry args={[0.034, 20]} />
@@ -44,7 +64,13 @@ export function AimReticle({ session }: { session: MatchSession }) {
             rotation={[0, -angle, 0]}
           >
             <boxGeometry args={[0.065, 0.008, 0.018]} />
-            <meshBasicMaterial color="#24d6c8" depthWrite={false} />
+            <meshBasicMaterial
+              ref={(material) => {
+                tickMatRefs.current[index] = material;
+              }}
+              color="#24d6c8"
+              depthWrite={false}
+            />
           </mesh>
         );
       })}

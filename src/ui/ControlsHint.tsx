@@ -54,7 +54,11 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
       <dl className="controls-list">
         <div>
           <dt>Move mouse</dt>
-          <dd>Aim the reticle on the rival half. Your racket auto-positions.</dd>
+          <dd>Aim the reticle on the rival half. Your racket auto-positions and counter-steers opposite the cursor.</dd>
+        </div>
+        <div>
+          <dt>Preferred spot</dt>
+          <dd>Park the reticle on the gold diamond or center lane. There the counter-steer is neutral and your racket meets the ball's intercept path dead-on.</dd>
         </div>
         <div>
           <dt>Click / Space</dt>
@@ -70,7 +74,7 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
         </div>
         <div>
           <dt>Perfect Counter</dt>
-          <dd>Return a telegraphed RIVAL SMASH with PERFECT timing.</dd>
+          <dd>Watch for the rival's red aura before a Smash, then return that RIVAL SMASH with PERFECT timing.</dd>
         </div>
         <div>
           <dt>Esc / P</dt>

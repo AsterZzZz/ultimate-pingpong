@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clampAimTarget, raycastAimTarget } from './aim';
-import { PHYSICS, TABLE } from './tuning';
+import { clampAimTarget, isAimAligned, raycastAimTarget } from './aim';
+import { AIM, PHYSICS, TABLE } from './tuning';
 import type { Vec3 } from './types';
 
 const reticleY = TABLE.topY + TABLE.ballRadius;
@@ -62,5 +62,20 @@ describe('raycastAimTarget', () => {
     expect(
       raycastAimTarget(origin, { x: Number.NaN, y: -1, z: 0 }, 'player'),
     ).toBeNull();
+  });
+});
+
+describe('isAimAligned', () => {
+  it('reports alignment on the preferred center lane at any depth', () => {
+    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.preferredDepth })).toBe(true);
+    expect(isAimAligned({ x: AIM.preferredX, z: -AIM.laneMinDepth })).toBe(true);
+    expect(isAimAligned({ x: AIM.alignToleranceX, z: -0.8 })).toBe(true);
+    expect(isAimAligned({ x: -AIM.alignToleranceX, z: -0.8 })).toBe(true);
+  });
+
+  it('reports misalignment once the reticle leaves the center band', () => {
+    expect(isAimAligned({ x: AIM.alignToleranceX + 0.01, z: -0.8 })).toBe(false);
+    expect(isAimAligned({ x: -0.4, z: -0.8 })).toBe(false);
+    expect(isAimAligned({ x: 0.05, z: -0.8 }, 0.04)).toBe(false);
   });
 });

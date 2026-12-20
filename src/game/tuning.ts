@@ -122,6 +122,24 @@ export const RACKET = {
 } as const;
 
 /**
+ * Preferred mouse aim / racket alignment marker (`B-08`, TASK-008A).
+ * The player racket targets `intercept.x - aim.x * aimCounterSteer`, so aiming
+ * at `preferredX` (the opponent-half center line) puts the racket exactly on
+ * the ball's intercept path. Depth is cosmetic for alignment: any point along
+ * the center lane works, with `preferredDepth` marking the sweet spot.
+ */
+export const AIM = {
+  preferredX: 0,
+  preferredDepth: 0.8,
+  laneMinDepth: 0.45,
+  laneMaxDepth: 1.2,
+  laneHalfWidth: 0.018,
+  markerInnerRadius: 0.155,
+  markerOuterRadius: 0.2,
+  alignToleranceX: 0.12,
+} as const;
+
+/**
  * Impact Director timeline (real milliseconds) and callouts per impact tier.
  * Freeze + burst together equal the total hit-stop; Perfect Counter adds a
  * slow-motion beat after the hit-stop.

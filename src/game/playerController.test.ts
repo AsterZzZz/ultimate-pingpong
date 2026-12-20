@@ -135,8 +135,48 @@ describe('PlayerHitController', () => {
     }
 
     expect(engine.state.phase).toBe('point');
-    expect(controller.racket.target.x).toBe(0);
+    expect(controller.racket.target.x).toBeCloseTo(
+      Math.min(
+        Math.max(-controller.aim.x * RACKET.aimCounterSteer, -RACKET.reachX),
+        RACKET.reachX,
+      ),
+      8,
+    );
     expect(controller.racket.target.y).toBe(RACKET.idleY);
+  });
+
+  it('moves the idle racket side to side with aim using the counter-steer mapping', () => {
+    const { engine, controller } = createRig({ aim: { x: 0, z: -0.8 } });
+    for (let index = 0; index < 400 && engine.state.phase === 'rally'; index += 1) {
+      engine.step();
+      controller.update(engine);
+      engine.drainEvents();
+    }
+    expect(engine.state.phase).toBe('point');
+
+    controller.setAim({ x: 0.5, z: -0.8 });
+    controller.update(engine);
+    const rightAimTarget = controller.racket.target.x;
+    expect(rightAimTarget).toBeCloseTo(-0.5 * RACKET.aimCounterSteer, 8);
+
+    const startX = controller.racket.pos.x;
+    for (let index = 0; index < 20; index += 1) {
+      controller.update(engine);
+    }
+    expect(controller.racket.pos.x).toBeLessThan(startX - 0.05);
+
+    controller.setAim({ x: -0.5, z: -0.8 });
+    controller.update(engine);
+    expect(controller.racket.target.x).toBeCloseTo(0.5 * RACKET.aimCounterSteer, 8);
+    expect(controller.racket.target.x).toBeGreaterThan(rightAimTarget);
+
+    const beforeLeft = controller.racket.pos.x;
+    for (let index = 0; index < 60; index += 1) {
+      controller.update(engine);
+    }
+    expect(controller.racket.pos.x).toBeGreaterThan(beforeLeft);
+    // Targets remain a pure function of aim (no cumulative offset drift).
+    expect(controller.racket.target.x).toBeCloseTo(0.5 * RACKET.aimCounterSteer, 8);
   });
 
   it('shifts the racket opposite the aim reticle as aim changes', () => {

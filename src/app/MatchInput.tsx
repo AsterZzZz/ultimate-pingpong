@@ -37,10 +37,11 @@ export function MatchInput({ session }: { session: MatchSession }) {
       if (
         !gameplayActive() ||
         ui.impactActive ||
-        session.engine.state.phase !== 'rally'
+        session.engine.state.phase === 'matchEnd'
       ) {
-        // Keep the reticle stable while impact cutaways or point orbits move
-        // the camera (raycasting uses the current camera pose).
+        // Keep the reticle stable while impact cutaways move the camera
+        // (raycasting uses the current camera pose), but allow aiming during
+        // ready/point/idle so the racket keeps following the cursor.
         return;
       }
 

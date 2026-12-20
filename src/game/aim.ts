@@ -1,5 +1,5 @@
 import { clamp } from './math';
-import { PHYSICS, TABLE } from './tuning';
+import { AIM, PHYSICS, TABLE } from './tuning';
 import type { Side, Vec2, Vec3 } from './types';
 
 /**
@@ -22,6 +22,17 @@ export function clampAimTarget(side: Side, target: Vec2): Vec2 {
  * result onto the opponent's legal target zone. Returns null for rays that
  * miss or point away from the plane.
  */
+/**
+ * True when the reticle is within the preferred center band (`AIM.preferredX`),
+ * where the counter-steered racket intercepts the ball's path dead-on.
+ */
+export function isAimAligned(
+  aim: Readonly<Vec2>,
+  toleranceX: number = AIM.alignToleranceX,
+): boolean {
+  return Math.abs(aim.x - AIM.preferredX) <= toleranceX;
+}
+
 export function raycastAimTarget(origin: Vec3, direction: Vec3, side: Side): Vec2 | null {
   const finiteOrigin =
     Number.isFinite(origin.x) && Number.isFinite(origin.y) && Number.isFinite(origin.z);
