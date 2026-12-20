@@ -20,10 +20,10 @@ export function App() {
       <div className="scene-layer" aria-hidden="true">
         <Canvas
           dpr={[1, 2]}
-          camera={{ position: [-5.6, 3.6, 1.4], fov: 40 }}
+          camera={{ position: [-5.0, 3.25, 1.35], fov: 40 }}
           gl={{ antialias: true }}
           onCreated={({ camera }) => {
-            camera.lookAt(0, 0.35, 0);
+            camera.lookAt(0, 0.3, 0);
           }}
         >
           <MatchSimulation session={session} />

@@ -6,7 +6,7 @@ The racket auto-positions; the player owns timing, aim, and smash decisions. Str
 
 ## Status
 
-**TASK-005A — Playtest feel fixes.** The game is playable end-to-end in the browser with a baseline rival AI, first-to-7 matches, auto-serve, tick-stamped player timing, smash charge, mouse-raycast aim, opposite racket steering, physical racket hitbox collision, mistimed shanks, a strike-zone rhythm timing ring, side-isometric default camera, pause, match result, and rematch. Visuals are still placeholder geometry; the green table, white net/lines, grassland background, and handleless toon rackets arrive in TASK-005, with impact frames/camera/audio/adaptive AI/UX in TASK-006–TASK-010. Backed by **112 unit tests across 16 files**.
+**TASK-005 — Toon scene & hero props.** The playable loop now renders a stylized grassland arena with a traditional green ping-pong table (white border/center lines), white net, handleless floating toon rackets, a white toon ball with trail and shadow, and an ink-backed aim reticle and timing ring from a side-isometric camera. Gameplay includes baseline rival AI, first-to-7 matches, opposite aim steering, racket hitbox collision + mistimed shanks, tick-stamped timing, smash charge, pause, match result, and rematch. Impact frames/audio/dynamic camera/adaptive AI/full UX arrive in TASK-006–TASK-010. Backed by **112 unit tests across 16 files**.
 
 ## How to Play (Debug Loop)
 

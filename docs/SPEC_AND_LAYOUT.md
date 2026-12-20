@@ -314,12 +314,12 @@ export type GameEvent =
 **Debug-loop wiring (`TASK-004`–`TASK-005A`):**
 - `src/app/MatchSimulation.tsx` drives `session.advance(delta * 1000)` inside R3F `useFrame`, resets the session per `matchId`, and pushes event-driven HUD snapshots (`serve`, `hit`, `point`, `matchEnd`) into Zustand — never per-frame React state.
 - `src/app/MatchInput.tsx` attaches live listeners: canvas pointermove → Three.js camera ray → `raycastAimTarget`; LMB/Space → tick-stamped `swingDown`; RMB/Shift → `smashDown`/`smashUp`; Esc/P → pause toggle; window blur releases a held smash.
-- `src/app/MatchScene.tsx` renders live placeholder table, net, ball, table shadow, rackets (`B-01`–`B-04`), and a placeholder aim reticle (`B-08`) directly from session state in `useFrame`.
-- `src/app/TimingRing.tsx` implements the `B-08` strike-zone timing ring (outer ring contracts onto inner at `idealSwingTick`; cyan → gold PERFECT flash → vermilion) plus a small gold Smash-charge ring on the racket.
-- `src/app/App.tsx` uses the side-isometric default camera (`[-5.6, 3.6, 1.4]`, fov 40, lookAt `[0, 0.35, 0]`). `MainMenu` has no eyebrow/tagline/debug-note copy.
+- `src/app/MatchScene.tsx` composes the `TASK-005` toon scene: `Arena` (`B-01`), `Ball` (`B-02`), `PlayerRacket` (`B-03`), `RivalRacket` (`B-04`), and `AimReticle` (`B-08`). Actor components read session state directly in `useFrame` (no per-frame React state).
+- `src/app/TimingRing.tsx` implements the `B-08` strike-zone timing ring (outer ring contracts onto inner at `idealSwingTick`; cyan → gold PERFECT flash → vermilion) plus a small gold Smash-charge ring on the racket; ink backing rings keep both legible over the grassland/sky.
+- `src/app/App.tsx` uses the side-isometric default camera (`[-5.0, 3.25, 1.35]`, fov 40, lookAt `[0, 0.3, 0]`). `src/index.css` uses a lighter vignette so the bright grassland reads clearly. `MainMenu` has no eyebrow/tagline/debug-note copy.
 - `src/ui/MatchOverlay.tsx` composes live `B-07`/`B-10`/`B-14` plus provisional minimal `B-11` pause and `B-13` result overlays with Rematch/Menu actions.
 - A DEV-only bridge exposes `window.__ultimatePingpong.session` for the debug loop and browser smoke tests; it is never attached in production builds.
-- Deferred: green table/white net/grassland/handleless toon rackets (TASK-005), impact frames + timing-ring polish (TASK-006), dynamic camera shots (TASK-007), audio (TASK-008), adaptive AI (TASK-009), full menu/settings/pause/result UX (TASK-010).
+- Deferred: impact frames/callouts + timing-ring polish (TASK-006), dynamic camera shots (TASK-007), audio (TASK-008), adaptive AI (TASK-009), full menu/settings/pause/result UX (TASK-010), performance/pooling pass (TASK-013).
 
 ### Physics & Arcade Assist
 - Fixed **120 Hz** simulation with an accumulator; render interpolation for smoothness; max 5 steps per frame.
@@ -372,8 +372,14 @@ D' = clamp(D + 0.06 * clamp((P - 0.5) / 0.5, -1, 1), 0.15, 0.95)
 A ±0.05 deadband around `P = 0.5` prevents oscillation. The HUD shows the current intensity so adaptation is transparent, not hidden cheating.
 
 ### Asset Strategy
+
+**TASK-005 art direction (grassland toon arena):**
+- **Setting:** bright stylized grassland (`#5aa95f` field with lighter patches, low-poly tufts/flowers via instancing, soft green hills and white clouds, sky/fog `#a6d8ee`).
+- **Table:** traditional green ping-pong table (`#1f8a55` top, `#146b43` apron) with crisp white border lines, white center line, dark-blue legs, and a white net (top tape, white posts, white grid strips).
+- **Hero props:** handleless floating geometric racket heads facing the side-isometric camera — player cyan/cream octagon, rival vermilion/indigo hexagon, each with ink outline and gold diamond core. White toon ball (`#fff8e8`) with ink outline, speed trail, and table shadow.
+- **Toon pipeline (`src/render/toon.ts`):** shared 4-step gradient ramp (`DataTexture`, NearestFilter); `MeshToonMaterial` for table/grass/rackets/ball; flat `meshBasicMaterial` ink outlines (inverted hull `BackSide`) on hero props only; white table lines/net strips stay unlit for crispness; DPR capped at 2.
 - **No external 3D models or textures in the MVP.** Arena, table, net, rackets, ball, trails, and effects are procedural geometry and shaders.
-- **Toon pipeline:** 4-step gradient ramp generated as a small `DataTexture`; rim light; inverted-hull outlines only on hero objects (rackets, ball, table frame); simplified shadows; DPR capped at 2.
+- **Toon pipeline (general):** 4-step gradient ramp generated as a small `DataTexture`; rim light; inverted-hull outlines only on hero objects (rackets, ball); simplified blob shadows; DPR capped at 2.
 - **Impact frame:** scene rendered to an offscreen target, then a fullscreen shader applies luminance threshold, posterization, ink edges, and radial speed lines. Low-quality fallback uses a simpler flash/duotone overlay.
 - **Particles/shatter:** pre-allocated pools and instanced meshes; no rigid-body debris simulation.
 - **Audio:** synthesized Web Audio SFX — paddle pop, charge riser, smash crack, sub boom, shatter burst, perfect chime, table bounce, net hit, score chimes, UI clicks. Master limiter on the output bus. Audio unlocks on first pointer/keyboard gesture. Optional ambient music can be added later.
@@ -400,14 +406,14 @@ Every major component gets a stable Block ID. Code files carry the matching head
 
 | Block ID | Layer | Responsibility | Planned file |
 |---|---|---|---|
-| `B-01` | 3D | Arena, table, net, lights, sky, floor pattern | `src/app/MatchScene.tsx` (placeholder; toon `src/render/Arena.tsx` in TASK-005) |
-| `B-02` | 3D | Ball, trail, shadow | `src/app/MatchScene.tsx` (placeholder ball + shadow; toon `src/render/Ball.tsx` in TASK-005) |
-| `B-03` | 3D | Player racket and swing animation | `src/app/MatchScene.tsx` (placeholder; `src/render/PlayerRacket.tsx` in TASK-005) |
-| `B-04` | 3D | Rival racket and swing animation | `src/app/MatchScene.tsx` (placeholder; `src/render/RivalRacket.tsx` in TASK-005) |
-| `B-05` | 3D | Camera rig and shot director | static side-isometric Canvas camera in `src/app/App.tsx` (TASK-005A); dynamic `src/render/CameraRig.tsx` in TASK-007 |
+| `B-01` | 3D | Grassland arena, green table, white lines, white net, lights, sky, hills | `src/render/Arena.tsx` |
+| `B-02` | 3D | White toon ball, speed trail, table shadow, ink outline | `src/render/Ball.tsx` |
+| `B-03` | 3D | Handleless player racket (cyan/cream octagon) + swing/charge pose | `src/render/PlayerRacket.tsx` |
+| `B-04` | 3D | Handleless rival racket (vermilion/indigo hexagon) + swing/charge pose | `src/render/RivalRacket.tsx` |
+| `B-05` | 3D | Camera rig and shot director | static side-isometric Canvas camera in `src/app/App.tsx` (`[-5.0, 3.25, 1.35]`, fov 40, lookAt `[0, 0.3, 0]`); dynamic `src/render/CameraRig.tsx` in TASK-007 |
 | `B-06` | 3D/Post | Impact FX, monochrome frame, shards, speed lines | `src/render/ImpactLayer.tsx` (TASK-006) |
 | `B-07` | DOM HUD | Score, pips, rally count, serve indicator | `src/ui/ScoreHud.tsx` |
-| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring at strike zone | reticle placeholder in `src/app/MatchScene.tsx`; rings in `src/app/TimingRing.tsx`; model in `src/game/aim.ts`, `src/game/playerController.ts`; polish in TASK-006 |
+| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring at strike zone | `src/render/AimReticle.tsx`; rings in `src/app/TimingRing.tsx` (ink backing rings for bright scene); model in `src/game/aim.ts`, `src/game/playerController.ts`; polish in TASK-006 |
 | `B-09` | DOM HUD | Impact callout banner | `src/ui/ImpactCallout.tsx` (TASK-006) |
 | `B-10` | DOM HUD | AI intensity meter | `src/ui/AiIntensityMeter.tsx` (shows fixed baseline skill 50% until TASK-009) |
 | `B-11` | DOM Overlay | Pause and settings panel | provisional pause modal in `src/ui/MatchOverlay.tsx`; full `src/ui/PausePanel.tsx` in TASK-010 |
@@ -467,7 +473,7 @@ Every major component gets a stable Block ID. Code files carry the matching head
 ```
 
 ### Camera Shots & Safety
-- **Default (`TASK-005A`):** `SIDE_ISO` — elevated side view from the −X side looking at the table center (camera ≈ `[-5.6, 3.6, 1.4]`, fov 40, lookAt `[0, 0.35, 0]`). The table length reads roughly horizontally, both rackets and the player's strike-zone timing ring stay unobstructed, and mouse aim rays are cast from this camera.
+- **Default (`TASK-005A`, framed in `TASK-005`):** `SIDE_ISO` — elevated side view from the −X side looking at the table center (camera `[-5.0, 3.25, 1.35]`, fov 40, lookAt `[0, 0.3, 0]`). The table length reads roughly horizontally, both handleless rackets and the player's strike-zone timing ring stay unobstructed, and mouse aim rays are cast from this camera.
 - **`IMPACT_CLOSE` (`TASK-007`):** dramatic close-up under the monochrome frame for Smash/Perfect Counter, then back to `SIDE_ISO`.
 - **`POINT_ORBIT` (`TASK-007`):** short slow arc after a point; continues into the result screen.
 - **`MENU_SHOWCASE`:** slow drift around the grassland table behind the menu.
