@@ -14,7 +14,7 @@ Single registry for any third-party asset pulled into the project.
 
 ## Registered Third-Party Assets
 
-_None yet — all current geometry, textures, fonts, and audio are procedural/local (as of DOCS-001, 2026-12-20)._
+_None yet — all current geometry, textures, fonts, and audio are procedural/local (as of DOCS-001, 2026-12-20; TASK-018 surface textures were implemented procedurally in `src/render/textures.ts`, so no external files were added)._
 
 | Asset | Type | Source URL | License | Author | Used in | Notes |
 |---|---|---|---|---|---|---|

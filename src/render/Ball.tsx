@@ -2,8 +2,10 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { BackSide } from 'three';
 import type { Group, Mesh } from 'three';
+import { useUiStore } from '../app/store';
 import type { MatchSession } from '../game/matchSession';
 import { TABLE } from '../game/tuning';
+import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK } from './toon';
 
 const TRAIL_COUNT = 5;
@@ -15,6 +17,9 @@ export function Ball({ session }: { session: MatchSession }) {
   const shadowRef = useRef<Mesh>(null);
   const trailRefs = useRef<Array<Mesh | null>>([]);
   const ramp = getToonRamp();
+  // TASK-018: high-floor sheen map keeps the ball bright and readable.
+  const quality = useUiStore((state) => state.quality);
+  const textures = getSurfaceTextures(quality);
 
   useFrame(({ clock }) => {
     const activeSession = sessionRef.current;
@@ -97,7 +102,7 @@ export function Ball({ session }: { session: MatchSession }) {
         </mesh>
         <mesh>
           <sphereGeometry args={[0.074, 24, 24]} />
-          <meshToonMaterial color="#fff8e8" gradientMap={ramp} />
+          <meshToonMaterial color="#ffffff" gradientMap={ramp} map={textures.sheenBall} />
         </mesh>
       </group>
     </>

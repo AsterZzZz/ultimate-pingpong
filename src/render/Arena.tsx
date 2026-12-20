@@ -1,8 +1,10 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Object3D } from 'three';
 import type { InstancedMesh } from 'three';
+import { useUiStore } from '../app/store';
 import { createRngState, nextRandom } from '../game/rng';
 import { TABLE } from '../game/tuning';
+import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK, PAPER } from './toon';
 
 const tableWidth = TABLE.halfWidth * 2;
@@ -90,6 +92,9 @@ const NET_STRIPS = Array.from({ length: 21 }, (_, index) => {
 /** [B-01] Grassland arena, green table, white lines, white net, toon lighting. */
 export function Arena() {
   const ramp = getToonRamp();
+  // TASK-018: cached procedural surface textures, tiered by quality setting.
+  const quality = useUiStore((state) => state.quality);
+  const textures = getSurfaceTextures(quality);
   const tuftRef = useRef<InstancedMesh>(null);
   const flowerRef = useRef<InstancedMesh>(null);
   const tufts = useMemo(() => createFieldInstances(170, 20261220, 2.2, 12.5), []);
@@ -142,18 +147,18 @@ export function Arena() {
       <hemisphereLight color="#e6f7ff" groundColor="#3f7a44" intensity={0.78} />
       <directionalLight position={[6, 9, 4]} intensity={1.95} color="#fff4dd" />
 
-      {/* Grassland field */}
+      {/* Grassland field (TASK-018: procedural grass speckle/patches) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY, 0]}>
         <circleGeometry args={[36, 48]} />
-        <meshToonMaterial color="#5aa95f" gradientMap={ramp} />
+        <meshToonMaterial color="#62b967" gradientMap={ramp} map={textures.grassField} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-2.6, groundY + 0.003, 2.8]}>
         <circleGeometry args={[4.4, 32]} />
-        <meshToonMaterial color="#64b368" gradientMap={ramp} />
+        <meshToonMaterial color="#6dc472" gradientMap={ramp} map={textures.grassPatch} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.4, groundY + 0.004, -2.4]}>
         <circleGeometry args={[5.0, 32]} />
-        <meshToonMaterial color="#51a057" gradientMap={ramp} />
+        <meshToonMaterial color="#58ae5e" gradientMap={ramp} map={textures.grassPatch} />
       </mesh>
 
       <instancedMesh ref={tuftRef} args={[undefined, undefined, tufts.length]}>
@@ -215,19 +220,19 @@ export function Arena() {
             ]}
           >
             <boxGeometry args={[0.09, Math.abs(groundY) - TABLE.thickness, 0.09]} />
-            <meshToonMaterial color="#2a4474" gradientMap={ramp} />
+            <meshToonMaterial color="#2e4a7f" gradientMap={ramp} map={textures.grainLeg} />
           </mesh>
         )),
       )}
 
-      {/* Green table body + darker apron */}
+      {/* Green table body + darker apron (TASK-018: felt weave / grain) */}
       <mesh position={[0, -TABLE.thickness / 2, 0]}>
         <boxGeometry args={[tableWidth, TABLE.thickness, tableLength]} />
-        <meshToonMaterial color="#1f8a55" gradientMap={ramp} />
+        <meshToonMaterial color="#22965d" gradientMap={ramp} map={textures.felt} />
       </mesh>
       <mesh position={[0, -TABLE.thickness - 0.035, 0]}>
         <boxGeometry args={[tableWidth - 0.12, 0.07, tableLength - 0.12]} />
-        <meshToonMaterial color="#146b43" gradientMap={ramp} />
+        <meshToonMaterial color="#167347" gradientMap={ramp} map={textures.grainApron} />
       </mesh>
 
       {/* White table lines */}

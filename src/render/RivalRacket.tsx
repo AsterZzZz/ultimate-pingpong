@@ -2,8 +2,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useRef } from 'react';
 import { BackSide, Color, DoubleSide } from 'three';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
+import { useUiStore } from '../app/store';
 import type { MatchSession } from '../game/matchSession';
 import { getRacketScale, getRacketSwing } from './racketPose';
+import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK } from './toon';
 
 /**
@@ -37,6 +39,9 @@ export function RivalRacket({ session }: { session: MatchSession }) {
   const auraOuterMatRef = useRef<MeshBasicMaterial>(null);
   const camera = useThree((state) => state.camera);
   const ramp = getToonRamp();
+  // TASK-018: procedural blade sheen map.
+  const quality = useUiStore((state) => state.quality);
+  const textures = getSurfaceTextures(quality);
 
   useFrame(({ clock }) => {
     const activeSession = sessionRef.current;
@@ -99,7 +104,7 @@ export function RivalRacket({ session }: { session: MatchSession }) {
           </mesh>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.39, 0.39, 0.075, 6]} />
-            <meshToonMaterial color="#ff5a3c" gradientMap={ramp} />
+            <meshToonMaterial color="#ff6142" gradientMap={ramp} map={textures.sheenRacket} />
           </mesh>
           <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.25, 0.25, 0.08, 6]} />
