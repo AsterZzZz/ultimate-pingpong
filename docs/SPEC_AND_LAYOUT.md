@@ -15,7 +15,7 @@
 | AI | Performance + score adaptive, bounded and fair |
 | Stack | React Three Fiber + Three.js + TypeScript + Vite + Zustand; custom fixed-step arcade physics; Web Audio; Vitest |
 | Match | First to 7 points, single game, one arena, automatic serve alternating every 2 points |
-| Assets | Procedural geometry, shaders, and synthesized SFX; no backend or runtime network calls |
+| Assets | Procedural geometry/shaders/SFX preferred; free (never paid), openly licensed third-party assets allowed when minimal, license-logged in `docs/ASSETS.md`, and bundled locally; no backend or runtime network calls |
 
 ## 2. Gameplay Specification
 
@@ -412,7 +412,9 @@ A ±0.05 deadband around `P = 0.5` prevents oscillation. The HUD shows the curre
 - **Table:** traditional green ping-pong table (`#1f8a55` top, `#146b43` apron) with crisp white border lines, white center line, dark-blue legs, and a white net (top tape, white posts, white grid strips).
 - **Hero props:** handleless floating geometric racket heads facing the side-isometric camera — player cyan/cream octagon, rival vermilion/indigo hexagon, each with ink outline and gold diamond core. White toon ball (`#fff8e8`) with ink outline, speed trail, and table shadow.
 - **Toon pipeline (`src/render/toon.ts`):** shared 4-step gradient ramp (`DataTexture`, NearestFilter); `MeshToonMaterial` for table/grass/rackets/ball; flat `meshBasicMaterial` ink outlines (inverted hull `BackSide`) on hero props only; white table lines/net strips stay unlit for crispness; DPR capped at 2.
-- **No external 3D models or textures in the MVP.** Arena, table, net, rackets, ball, trails, and effects are procedural geometry and shaders.
+- **MVP assets (TASK-001–TASK-009):** all current geometry, textures, and synthesized SFX are procedural and local; no external 3D models or textures are bundled.
+- **External asset policy (Master, 2026-12-20; `DOCS-001`):** free, openly licensed third-party models, textures, fonts, shaders, and libraries may be pulled from the internet when they clearly improve the game and stay minimal — **never paid** (no paid assets, subscriptions, trials, or services). Every external asset must be recorded in `docs/ASSETS.md` (name, source URL, license, author, purpose) and bundled locally at build time; no runtime network fetches or CDNs.
+- **Graphics upgrade plan (TASK-018–TASK-020):** (1) `TASK-018` surface texture pass — procedural and/or free CC0 bundled felt weave, grass speckle/patches, wood/rubber, ball/racket sheen, cached once, UV-tiled, with contrast protection around ball/racket/marker; (2) `TASK-019` wind & ambient motion — instanced vertex-shader grass/foliage sway, drifting leaves/dust motes, subtle net/flag flutter, render-only and zero per-frame allocations; (3) `TASK-020` god rays & post polish — additive mesh sun-shaft cards with scrolling noise (optional screen-space god-ray pass), subtle color grading/vignette/chromatic aberration and impact radial blur. All three are presentation-only, quality-tiered, compatible with selective bloom and the impact-frame pass, and disabled or reduced under Reduced Motion.
 - **Toon pipeline (general):** 4-step gradient ramp generated as a small `DataTexture`; rim light; inverted-hull outlines only on hero objects (rackets, ball); simplified blob shadows; DPR capped at 2.
 - **Timing flash & bloom (`TASK-005B`):** procedural billboarded HDR bars (core RGB `2.8, 2.0, 0.45`) with additive low-energy glow layers; selective `EffectComposer` + `Bloom` in `src/app/Effects.tsx`; threshold above normal lit scene colors so only the flash blooms.
 - **Impact frame (`TASK-006`):** fullscreen `ImpactFrameEffect` running on the `EffectComposer` buffer: 4-step posterized ink/paper duotone, luminance ink edges, radial speed lines from the projected contact point, freeze white snap, and accent color-burst flash. Reduced Motion removes speed lines and softens flash; quality/resolution scaling is deferred to `TASK-013`.
@@ -429,6 +431,7 @@ A ±0.05 deadband around `P = 0.5` prevents oscillation. The HUD shows the curre
 | Frame-rate-dependent physics or hit timing | Fixed 120 Hz simulation; real-time ms timeline for presentation; tick-stamped input |
 | Hit-stop corrupting trajectories | Simulation paused by TimeController; input buffered; render loop continues for FX only |
 | Impact-frame GPU cost | Reduced-resolution snapshot, simple fullscreen shader, on-demand only, quality fallback |
+| Graphics FX GPU cost (textures/wind/god rays/post) | Render-only, cached procedural textures, instanced/vertex-shader wind, half-res post buffers, quality tiers, Reduced Motion disables |
 | Camera hiding the ball | Ball-safe screen rectangle check; hard cuts only under impact frame; Reduced Motion mode |
 | GC stutter | Preallocated vectors, pools for particles/shards, no per-frame allocations in the hot loop |
 | AI feeling unfair | Delayed/noisy perception, bounded parameters, no input peeking, point-end-only updates, visible meter |
@@ -563,7 +566,7 @@ Every major component gets a stable Block ID. Code files carry the matching head
 
 ## 6. Roadmap
 
-The full task checklist, statuses, dates, and backlog live in `ROADMAP.md` (TASK-001 through TASK-017, Phases 0–4). Vertical-slice milestone completes at the end of Phase 1.
+The full task checklist, statuses, dates, and backlog live in `ROADMAP.md` (TASK-001 through TASK-020, Phases 0–4; graphics upgrades TASK-018–TASK-020 sit in Phase 2). Vertical-slice milestone completes at the end of Phase 1.
 
 ## 7. Assumptions Confirmed by Approval
 1. Desktop mouse + keyboard only for the MVP; mobile/touch deferred.

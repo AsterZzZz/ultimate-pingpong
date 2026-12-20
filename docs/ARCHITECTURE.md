@@ -6,7 +6,7 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 
 | Module | Status | Added | Last Updated | Last Task |
 |---|---|---|---|---|
-| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
+| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/ASSETS.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | DOCS-001 |
 | App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
 | Simulation Engine (`src/game/engine.ts`, `physics.ts`, `rules.ts`, `tuning.ts`, `types.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
 | Racket & Hit Model (`src/game/racket.ts`, `prediction.ts`, `timing.ts`, `shot.ts`, `aim.ts`, `playerController.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
@@ -16,6 +16,7 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 | Live Input & Debug Loop (`src/app/MatchInput.tsx`, `MatchSimulation.tsx`, `MatchScene.tsx`, `debugBridge.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-008A |
 | Timing Flash, Bloom & Impact Frame (`src/app/TimingFlash.tsx`, `Effects.tsx`, `useReducedMotion.ts`, `src/render/impactFrameEffect.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-007 |
 | Toon Scene & Hero Props (`src/render/Arena.tsx`, `Ball.tsx`, `PlayerRacket.tsx`, `RivalRacket.tsx`, `AimReticle.tsx`, `PreferredAimMarker.tsx`, `toon.ts`, `racketPose.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-008C |
+| Graphics & Atmosphere — planned (`src/render/textures.ts`, `wind.ts`, `GodRays.tsx`, `PostFX.tsx`; render-only) | Planned | 2026-12-20 | 2026-12-20 | TASK-018–TASK-020 |
 | Impact Director & FX (`src/app/timeController.ts`, `src/render/ImpactLayer.tsx`, `src/render/impactStyle.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-006 |
 | Dynamic Camera (`src/render/CameraRig.tsx`, `src/render/cameraDirector.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-007 |
 | Audio Manager (`src/audio/AudioManager.ts`, `src/audio/synth.ts`, `src/app/AudioController.tsx`) | Active | 2026-12-20 | 2026-12-20 | TASK-008 |
@@ -248,6 +249,21 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - Browser smoke passed on a fresh dev server (port 5174, `--bypass-lock`): Start Match showed `AI INTENSITY 45%` with adaptive D = 0.45 and mapped rival profile (reaction 30 ticks, maxSpeed 2.9375, predictionNoise 0.23, cornerAggression 0.4125); after unreturned points D adapted to 0.2895 (meter 29%) then 24% with the rival profile remapped (reaction 36 ticks, noise 0.294 at D = 0.2895); Pause opened the modal; Restart Match reset D and the meter to 0.45 / 45%; no Vite error overlay.
 - Notes: perception noise shifts only racket targeting (true intercept stays the hitbox check), so noisy AI can miss fairly without modifying physics; metric accumulators are cumulative across the match except recent point-win rate (last 6); adaptive curves are linear between spec endpoints and reviewed for feel in TASK-012.
 
+### DOCS-001 — Graphics Roadmap & External Asset Policy (Master-assigned)
+
+- `ROADMAP.md` — Phase 2 adds `TASK-018` (surface textures), `TASK-019` (wind & ambient motion), and `TASK-020` (god rays & post FX); backlog notes the asset policy.
+- `AGENTS.md` — external asset policy added (`External assets (Master policy, 2026-12-20)`) and rendering rule updated: free, openly licensed third-party assets allowed when minimal and logged in `docs/ASSETS.md`, never paid, bundled locally, no runtime network calls; graphics upgrades are render-only with quality tiers and Reduced Motion support.
+- `docs/ASSETS.md` (new) — asset policy + registry table for third-party assets (name, type, source URL, license, author, usage, notes); currently no third-party assets are bundled.
+- `docs/SPEC_AND_LAYOUT.md` — Locked Decisions `Assets` row, Asset Strategy (`MVP assets`, `External asset policy`, `Graphics upgrade plan`), GPU-cost risk mitigation, and roadmap range updated to TASK-020.
+- Notes: documentation/policy only; no runtime code changed; no third-party assets have been pulled yet.
+
+### Planned — Graphics & Atmosphere (`TASK-018`–`TASK-020`)
+
+- `TASK-018` surface textures — cached procedural (or free CC0 bundled, license-logged) textures for table felt weave, grass speckle/patches, wood/rubber, and ball/racket sheen; UV tiling and contrast protection around ball/racket/marker; quality tiers.
+- `TASK-019` wind & ambient motion — `wind.ts`: instanced grass/foliage vertex-shader sway, drifting leaves/dust motes, subtle net/flag flutter; render-only, zero per-frame allocations, disabled/reduced under Reduced Motion.
+- `TASK-020` god rays & post FX — `GodRays.tsx` additive mesh sun-shaft cards with scrolling noise (optional screen-space god-ray pass) and `PostFX.tsx` subtle grading/vignette/chromatic aberration/impact radial blur inside the existing `EffectComposer`, compatible with selective bloom and the impact-frame pass, half-res/tiered cost.
+- All three stay outside `src/game/` and respect `docs/ASSETS.md` (free only, never paid, license-logged, bundled locally, no runtime network calls).
+
 ## System Shape
 
 - **Deterministic core:** Pure TypeScript `MatchEngine` stepped at 120 Hz by `FixedStepAccumulator`. It owns all simulation state, consumes no wall clock, uses a seeded PRNG (`rngState`), and queues typed `GameEvent`s drained via `drainEvents()`. No React, Three.js, or DOM imports in `src/game/`.
@@ -259,6 +275,7 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - **State split:** `MatchSession` owns simulation state and racket states; `AdaptiveDifficultyTracker` owns performance metrics and the difficulty scalar (updated only at point end, remapped into the rival profile); `ImpactDirector` owns presentation timeline state (not simulation); `CameraDirector` owns camera shot/smoothing/shake state (not simulation); `AudioManager` owns Web Audio graph/voices/charge/duck state; Zustand holds only the event-driven UI snapshot (`phase`, scores, rally, server, AI intensity, winner, paused, impactActive/impactTier, pauseRequested, callout, masterVolume/sfxVolume, screen); R3F components read the session/directors/audio manager directly in `useFrame` and never cause per-frame React state updates.
 - **Audio (`TASK-008`):** everything is synthesized locally (`src/audio/synth.ts` recipes rendered into cached AudioBuffers); no fetched audio or network. Graph: master headroom → limiter compressor → destination; SFX/UI/music buses; pooled voices; freeze ducks SFX/music and burst plays the tier boom/shatter layer; pause suspends the context; volumes come from the store.
 - **Timing (`TASK-006`):** `ImpactDirector` timeline in real ms: freeze (monochrome, sim paused) -> burst (color + accent flash + FX, sim paused) -> slomo (PERFECT_COUNTER only, 140 ms at 0.25×) -> idle; total hit-stop = `hitStopMs`; all durations and callouts live in `IMPACT` (`src/game/tuning.ts`). Pause toggles during an active impact are deferred until `endImpact`.
+- **Graphics & atmosphere (`TASK-018`–`TASK-020`, planned):** render-only layer for procedural/free-CC0 surface textures, vertex-shader wind and ambient particles, mesh god rays, and subtle post polish; assets free/never paid and logged in `docs/ASSETS.md`; quality tiers + Reduced Motion toggles; never mutates simulation and preserves selective bloom/impact-frame behavior.
 
 Full diagrams and data types: see `docs/SPEC_AND_LAYOUT.md` §2–§3.
 
@@ -268,11 +285,12 @@ Full diagrams and data types: see `docs/SPEC_AND_LAYOUT.md` §2–§3.
 src/
   game/         pure TS: types, tuning, engine, physics, rules, racket, shot, prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng
   app/          App, Effects, TimingFlash, MatchSimulation, MatchScene, MatchInput, AudioController, debugBridge, store, timeController, useReducedMotion
-  render/       Arena, Ball, PlayerRacket, RivalRacket, AimReticle, PreferredAimMarker, toon, racketPose, ImpactLayer, impactFrameEffect, impactStyle, CameraRig, cameraDirector
+  render/       Arena, Ball, PlayerRacket, RivalRacket, AimReticle, PreferredAimMarker, toon, racketPose, ImpactLayer, impactFrameEffect, impactStyle, CameraRig, cameraDirector, (textures, wind, GodRays, PostFX TASK-018–TASK-020)
   ui/           ScoreHud, AiIntensityMeter, MainMenu, MatchOverlay, ControlsHint, ImpactCallout, (PausePanel/MatchResult TASK-010)
   audio/        AudioManager, synth
+  assets/       (bundled third-party textures/fonts logged in docs/ASSETS.md, TASK-018+)
   persistence/  settings + records
-docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, plans/, modules/
+docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS, plans/, modules/
 locks/          local-only ACTIVE.lock (.gitkeep committed)
 ```
 
@@ -301,4 +319,4 @@ locks/          local-only ACTIVE.lock (.gitkeep committed)
 2. Impact presentation is driven by typed hit events and cannot change rally outcomes.
 3. The simulation is deterministic for a given seed, command stream, and fixed-step count.
 4. The ball must stay inside the camera safe rectangle; cuts are masked by impact frames or point/match transitions.
-5. No secrets, no backend, and no runtime network dependencies in the MVP.
+5. No secrets, no backend, and no runtime network dependencies in the MVP; any third-party assets are free (never paid), license-logged in `docs/ASSETS.md`, and bundled locally.

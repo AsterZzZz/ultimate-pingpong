@@ -35,6 +35,9 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 |---|---|---|---|
 | [ ] | TASK-011 | Readability and onboarding: READY/serve cues, reticle and timing-ring clarity, first-rally hints, contrast and accessibility pass | — |
 | [ ] | TASK-012 | Feel tuning and polish pass: timing windows, assists, hit-stop/freeze/slomo durations, camera shots, SFX layering, FX density, UI motion | — |
+| [ ] | TASK-018 | Graphics polish — surface textures: procedural and/or free CC0 bundled texture pass (table felt weave, grass speckle/patches, wood/rubber, ball/racket sheen); generate/cache once, UV tiling, contrast protection for ball/racket/marker readability, quality tiers; log any external files in `docs/ASSETS.md` (free only, never paid) | — |
+| [ ] | TASK-019 | Graphics polish — wind & ambient motion: instanced grass/foliage vertex-shader wind field, drifting leaves/dust motes, subtle net/flag flutter; render-only, deterministic visual timing, zero per-frame allocations; Reduced Motion disables/reduces motion | — |
+| [ ] | TASK-020 | Graphics polish — god rays & post FX: additive sun-shaft cards with noise (optional screen-space god-ray pass), color grading/vignette/subtle chromatic aberration/impact radial blur; keep selective bloom + impact-frame pass compatible, half-res/tiered cost, browser perf check, Reduced Motion disables | — |
 
 ## Phase 3 — Secondary Features & Optimization
 
@@ -62,6 +65,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 - Tech debt (TASK-007): camera shot poses are smoothed/blended per frame without scenery raycast collision; review camera clipping and shot timings in TASK-012/TASK-013.
 - Tech debt (TASK-008): volume sliders live in the provisional pause modal and are not persisted yet (settings panel + localStorage arrive in TASK-010); music bus is reserved at volume 0 with no ambience bed.
 - Tech debt (TASK-009): adaptive parameter curves use linear interpolation between the spec endpoints; review feel, metric weights, and difficulty pacing in TASK-012; the provisional result modal shows only the final AI level (full match stats arrive in TASK-010).
+- Asset policy (DOCS-001): third-party assets are allowed only if free (never paid), openly licensed, minimal, logged in `docs/ASSETS.md`, and bundled locally; no runtime network fetches/CDNs. Graphics tasks TASK-018–TASK-020 follow this policy.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.
 - Best-of-3 sets and boss/stage ladder.
