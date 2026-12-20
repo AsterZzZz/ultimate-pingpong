@@ -8,6 +8,8 @@ export interface ImpactTierStyle {
   shardCount: number;
   /** Number of pooled 3D radial speed lines fired during the color burst. */
   speedLineCount: number;
+  /** Number of pooled golden sparks fired on perfect hits (`TASK-020B`). */
+  sparkCount: number;
   /** Strength of the radial speed lines inside the monochrome freeze shader. */
   freezeLines: number;
   /** Strength of the color-burst flash in the impact shader. */
@@ -25,6 +27,7 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
     accentHex: '#f5f1e6',
     shardCount: 0,
     speedLineCount: 0,
+    sparkCount: 0,
     freezeLines: 0,
     flash: 0.12,
     shardScale: 0.6,
@@ -33,6 +36,7 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
     accentHex: '#ffd447',
     shardCount: 8,
     speedLineCount: 5,
+    sparkCount: 22,
     freezeLines: 0.55,
     flash: 0.55,
     shardScale: 0.9,
@@ -41,6 +45,7 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
     accentHex: '#2ee6d6',
     shardCount: 16,
     speedLineCount: 8,
+    sparkCount: 0,
     freezeLines: 0.75,
     flash: 0.85,
     shardScale: 1.05,
@@ -49,6 +54,7 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
     accentHex: '#ffd447',
     shardCount: 20,
     speedLineCount: 11,
+    sparkCount: 38,
     freezeLines: 1,
     flash: 1,
     shardScale: 1.18,
@@ -57,6 +63,7 @@ export const IMPACT_STYLES: Record<ImpactTier, ImpactTierStyle> = {
     accentHex: '#ff5a3c',
     shardCount: 9,
     speedLineCount: 4,
+    sparkCount: 0,
     freezeLines: 0.35,
     flash: 0.55,
     shardScale: 0.9,
@@ -68,6 +75,7 @@ export const SHANK_STYLE: ImpactTierStyle = {
   accentHex: '#8b93a8',
   shardCount: 4,
   speedLineCount: 0,
+  sparkCount: 0,
   freezeLines: 0,
   flash: 0.12,
   shardScale: 0.75,
@@ -75,6 +83,11 @@ export const SHANK_STYLE: ImpactTierStyle = {
 
 export const MAX_SHARDS = 24;
 export const MAX_SPEED_LINES = 12;
+export const MAX_SPARKS = 40;
+
+/** HDR golden spark colors (above the 1.05 bloom threshold). */
+export const GOLD_SPARK_HOT_RGB = [4.4, 3.2, 1.15] as const;
+export const GOLD_SPARK_WARM_RGB = [3.1, 1.65, 0.28] as const;
 
 const accentColors = new Map<string, Color>(
   [...Object.values(IMPACT_STYLES), SHANK_STYLE].map((style) => [

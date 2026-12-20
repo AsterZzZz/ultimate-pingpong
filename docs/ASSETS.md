@@ -14,7 +14,7 @@ Single registry for any third-party asset pulled into the project.
 
 ## Registered Third-Party Assets
 
-_None yet — all current geometry, textures, shaders, fonts, and audio are procedural/local (as of DOCS-001, 2026-12-20; TASK-018 surface textures, TASK-019 wind/ambient motion, and TASK-020 god rays/post FX were implemented procedurally in `src/render/textures.ts`, `src/render/wind.ts`, `src/render/WindAmbient.tsx`, `src/render/godRayField.ts`, `src/render/GodRays.tsx`, `src/render/postFxEffect.ts`, and `src/render/PostFX.tsx`, so no external files were added)._
+_None yet — all current geometry, textures, shaders, fonts, and audio are procedural/local (as of DOCS-001, 2026-12-20; TASK-018 surface textures, TASK-019 wind/ambient motion, TASK-020 god rays/post FX, and TASK-020B timing flare/golden sparks/metallic clash SFX were implemented procedurally in `src/render/textures.ts`, `src/render/wind.ts`, `src/render/WindAmbient.tsx`, `src/render/godRayField.ts`, `src/render/GodRays.tsx`, `src/render/postFxEffect.ts`, `src/render/PostFX.tsx`, `src/render/timingFlashStyle.ts`, `src/app/TimingFlash.tsx`, `src/render/ImpactLayer.tsx`, and `src/audio/synth.ts`, so no external files were added; the reference parry audio was analyzed for spectral inspiration only and is not bundled)._
 
 | Asset | Type | Source URL | License | Author | Used in | Notes |
 |---|---|---|---|---|---|---|

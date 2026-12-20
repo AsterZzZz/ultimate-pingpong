@@ -8,41 +8,43 @@ import {
 } from './timing';
 
 describe('gradeTiming', () => {
-  it('grades perfect offsets up to 6 ticks (50 ms)', () => {
+  it('grades perfect offsets up to 4 ticks (33.3 ms)', () => {
     expect(gradeTiming(100, 100)).toMatchObject({ grade: 'PERFECT', deltaMs: 0 });
-    expect(gradeTiming(106, 100).grade).toBe('PERFECT');
-    expect(gradeTiming(106, 100).absDeltaMs).toBeCloseTo(50, 8);
-    expect(gradeTiming(94, 100)).toMatchObject({ grade: 'PERFECT', deltaMs: -50 });
+    expect(gradeTiming(104, 100).grade).toBe('PERFECT');
+    expect(gradeTiming(104, 100).absDeltaMs).toBeCloseTo(33.333333, 5);
+    expect(gradeTiming(96, 100)).toMatchObject({ grade: 'PERFECT', deltaMs: -33.333333333333336 });
   });
 
-  it('grades good offsets up to 15 ticks (125 ms)', () => {
-    expect(gradeTiming(107, 100).grade).toBe('GOOD');
-    expect(gradeTiming(115, 100).grade).toBe('GOOD');
-    expect(gradeTiming(93, 100).grade).toBe('GOOD');
-    expect(gradeTiming(85, 100).grade).toBe('GOOD');
-    expect(gradeTiming(115, 100).deltaMs).toBeGreaterThan(0);
-    expect(gradeTiming(85, 100).deltaMs).toBeLessThan(0);
+  it('grades good offsets from 5 to 11 ticks (41.7–91.7 ms)', () => {
+    expect(gradeTiming(105, 100).grade).toBe('GOOD');
+    expect(gradeTiming(111, 100).grade).toBe('GOOD');
+    expect(gradeTiming(95, 100).grade).toBe('GOOD');
+    expect(gradeTiming(89, 100).grade).toBe('GOOD');
+    expect(gradeTiming(111, 100).deltaMs).toBeGreaterThan(0);
+    expect(gradeTiming(89, 100).deltaMs).toBeLessThan(0);
+    expect(gradeTiming(111, 100).absDeltaMs).toBeCloseTo(91.666667, 5);
   });
 
-  it('grades early and late offsets from 16 to 27 ticks', () => {
-    expect(gradeTiming(116, 100)).toMatchObject({ grade: 'LATE' });
-    expect(gradeTiming(127, 100)).toMatchObject({ grade: 'LATE' });
-    expect(gradeTiming(84, 100)).toMatchObject({ grade: 'EARLY' });
-    expect(gradeTiming(73, 100)).toMatchObject({ grade: 'EARLY' });
-    expect(gradeTiming(127, 100).absDeltaMs).toBeCloseTo(225, 8);
+  it('grades early and late offsets from 12 to 24 ticks (100–200 ms)', () => {
+    expect(gradeTiming(112, 100)).toMatchObject({ grade: 'LATE' });
+    expect(gradeTiming(124, 100)).toMatchObject({ grade: 'LATE' });
+    expect(gradeTiming(88, 100)).toMatchObject({ grade: 'EARLY' });
+    expect(gradeTiming(76, 100)).toMatchObject({ grade: 'EARLY' });
+    expect(gradeTiming(124, 100).absDeltaMs).toBeCloseTo(200, 8);
+    expect(gradeTiming(76, 100).absDeltaMs).toBeCloseTo(200, 8);
   });
 
-  it('grades offsets beyond 27 ticks as miss', () => {
-    expect(gradeTiming(128, 100)).toMatchObject({ grade: 'MISS' });
-    expect(gradeTiming(72, 100)).toMatchObject({ grade: 'MISS' });
+  it('grades offsets beyond 24 ticks as miss', () => {
+    expect(gradeTiming(125, 100)).toMatchObject({ grade: 'MISS' });
+    expect(gradeTiming(75, 100)).toMatchObject({ grade: 'MISS' });
     expect(gradeTiming(200, 100).grade).toBe('MISS');
   });
 
   it('reports tick/ms conversions and the late-window tick count', () => {
-    expect(msToTicks(50)).toBe(6);
-    expect(msToTicks(125)).toBe(15);
-    expect(ticksToMs(6)).toBeCloseTo(50, 8);
-    expect(VALID_WINDOW_TICKS).toBe(27);
+    expect(msToTicks(35)).toBe(4);
+    expect(msToTicks(95)).toBe(11);
+    expect(ticksToMs(4)).toBeCloseTo(33.333333, 5);
+    expect(VALID_WINDOW_TICKS).toBe(24);
   });
 });
 

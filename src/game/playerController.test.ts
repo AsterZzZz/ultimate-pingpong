@@ -244,12 +244,12 @@ describe('PlayerHitController', () => {
   });
 
   const returnCases: { offset: number; grade: TimingGrade; tier: ImpactTier }[] = [
-    { offset: -6, grade: 'PERFECT', tier: 'PERFECT_RETURN' },
-    { offset: -12, grade: 'GOOD', tier: 'NORMAL' },
+    { offset: -4, grade: 'PERFECT', tier: 'PERFECT_RETURN' },
+    { offset: -11, grade: 'GOOD', tier: 'NORMAL' },
     { offset: -20, grade: 'EARLY', tier: 'NORMAL' },
-    { offset: 12, grade: 'GOOD', tier: 'NORMAL' },
+    { offset: 11, grade: 'GOOD', tier: 'NORMAL' },
     { offset: 20, grade: 'LATE', tier: 'NORMAL' },
-    { offset: 27, grade: 'LATE', tier: 'NORMAL' },
+    { offset: 24, grade: 'LATE', tier: 'NORMAL' },
   ];
 
   it.each(returnCases)(
@@ -327,7 +327,7 @@ describe('PlayerHitController', () => {
     const { engine, controller, contactTick, idealSwingTick, prediction } = createRig({
       aim: { x: 0.72, z: -0.8 },
     });
-    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 6 });
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 4 });
 
     const result = runUntilResolved(engine, controller);
 
@@ -351,8 +351,8 @@ describe('PlayerHitController', () => {
 
   it('allows only one swing attempt per incoming ball', () => {
     const { engine, controller, contactTick, idealSwingTick } = createRig();
-    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 6 });
-    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick + 6 });
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 4 });
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick + 4 });
 
     const result = runUntilResolved(engine, controller);
     expect(result.resolution).toMatchObject({
@@ -526,7 +526,7 @@ describe('PlayerHitController', () => {
 
     const contactTick = engine.state.tick + prediction.ticksUntil;
     const idealSwingTick = contactTick - RULES.swingLeadTicks;
-    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 6 });
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 4 });
 
     const result = runUntilResolved(engine, controller);
     expect(result.resolution).toMatchObject({

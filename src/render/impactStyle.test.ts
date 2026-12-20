@@ -3,8 +3,11 @@ import type { ImpactTier } from '../game/types';
 import {
   getAccentColor,
   getImpactStyle,
+  GOLD_SPARK_HOT_RGB,
+  GOLD_SPARK_WARM_RGB,
   IMPACT_STYLES,
   MAX_SHARDS,
+  MAX_SPARKS,
   MAX_SPEED_LINES,
   SHANK_STYLE,
 } from './impactStyle';
@@ -16,6 +19,8 @@ describe('impact presentation styles', () => {
       expect(style.shardCount).toBeLessThanOrEqual(MAX_SHARDS);
       expect(style.speedLineCount).toBeGreaterThanOrEqual(0);
       expect(style.speedLineCount).toBeLessThanOrEqual(MAX_SPEED_LINES);
+      expect(style.sparkCount).toBeGreaterThanOrEqual(0);
+      expect(style.sparkCount).toBeLessThanOrEqual(MAX_SPARKS);
       expect(style.freezeLines).toBeGreaterThanOrEqual(0);
       expect(style.freezeLines).toBeLessThanOrEqual(1);
       expect(style.flash).toBeGreaterThanOrEqual(0);
@@ -56,5 +61,20 @@ describe('impact presentation styles', () => {
     expect(getImpactStyle('NORMAL', true)).toBe(SHANK_STYLE);
     expect(getImpactStyle('SMASH', false)).toBe(IMPACT_STYLES.SMASH);
     expect(getAccentColor(SHANK_STYLE).getHexString()).toBe('8b93a8');
+  });
+
+  it('adds HDR golden sparks only on perfect hits (TASK-020B)', () => {
+    expect(IMPACT_STYLES.PERFECT_RETURN.sparkCount).toBeGreaterThan(0);
+    expect(IMPACT_STYLES.PERFECT_COUNTER.sparkCount).toBeGreaterThan(
+      IMPACT_STYLES.PERFECT_RETURN.sparkCount,
+    );
+    expect(IMPACT_STYLES.NORMAL.sparkCount).toBe(0);
+    expect(IMPACT_STYLES.SMASH.sparkCount).toBe(0);
+    expect(IMPACT_STYLES.RIVAL_SMASH.sparkCount).toBe(0);
+    expect(SHANK_STYLE.sparkCount).toBe(0);
+
+    for (const rgb of [GOLD_SPARK_HOT_RGB, GOLD_SPARK_WARM_RGB]) {
+      expect(Math.max(...rgb)).toBeGreaterThan(1.05);
+    }
   });
 });

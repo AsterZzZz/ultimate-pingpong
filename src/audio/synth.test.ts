@@ -29,8 +29,8 @@ describe('synthesized SFX recipes', () => {
   });
 
   it('scales durations with the context sample rate', () => {
-    const samples = renderSfx('perfectChime', 22050);
-    expect(samples.length).toBe(Math.floor(SFX_DURATION_SECONDS.perfectChime * 22050));
+    const samples = renderSfx('perfectClash', 22050);
+    expect(samples.length).toBe(Math.floor(SFX_DURATION_SECONDS.perfectClash * 22050));
     expect(peak(samples)).toBeLessThanOrEqual(1);
   });
 
@@ -46,8 +46,42 @@ describe('synthesized SFX recipes', () => {
   it('gives UI clicks a shorter tail than match fanfares', () => {
     expect(SFX_DURATION_SECONDS.uiClick).toBeLessThan(0.1);
     expect(SFX_DURATION_SECONDS.matchWin).toBeGreaterThan(0.8);
-    expect(SFX_DURATION_SECONDS.counterChime).toBeGreaterThan(
-      SFX_DURATION_SECONDS.perfectChime,
+    expect(SFX_DURATION_SECONDS.counterClash).toBeGreaterThan(
+      SFX_DURATION_SECONDS.perfectClash,
     );
+  });
+
+  it('renders crisp metallic perfect-hit clashes with bright high-frequency energy', () => {
+    const sampleRate = 48000;
+    for (const id of ['perfectClash', 'counterClash'] as const) {
+      const samples = renderSfx(id, sampleRate);
+      // Zero-crossing rate is a cheap brightness/crispness proxy: dense
+      // inharmonic high partials cross far more often than the low paddle pop.
+      let crossings = 0;
+      for (let index = 1; index < samples.length; index += 1) {
+        if ((samples[index - 1] < 0) !== (samples[index] < 0)) {
+          crossings += 1;
+        }
+      }
+      const crossingsPerSecond = crossings / (samples.length / sampleRate);
+      expect(crossingsPerSecond).toBeGreaterThan(2000);
+    }
+
+    const pop = renderSfx('paddlePop', sampleRate);
+    let popCrossings = 0;
+    for (let index = 1; index < pop.length; index += 1) {
+      if ((pop[index - 1] < 0) !== (pop[index] < 0)) {
+        popCrossings += 1;
+      }
+    }
+    const popRate = popCrossings / (pop.length / sampleRate);
+    const clash = renderSfx('perfectClash', sampleRate);
+    let clashCrossings = 0;
+    for (let index = 1; index < clash.length; index += 1) {
+      if ((clash[index - 1] < 0) !== (clash[index] < 0)) {
+        clashCrossings += 1;
+      }
+    }
+    expect(clashCrossings / (clash.length / sampleRate)).toBeGreaterThan(popRate * 2);
   });
 });

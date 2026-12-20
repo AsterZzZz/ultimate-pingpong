@@ -39,6 +39,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-018 | Graphics polish — surface textures: procedural and/or free CC0 bundled texture pass (table felt weave, grass speckle/patches, wood/rubber, ball/racket sheen); generate/cache once, UV tiling, contrast protection for ball/racket/marker readability, quality tiers; log any external files in `docs/ASSETS.md` (free only, never paid) | 2026-12-20 |
 | [x] | TASK-019 | Graphics polish — wind & ambient motion: instanced grass/foliage vertex-shader wind field, drifting leaves/dust motes, subtle net/flag flutter; render-only, deterministic visual timing, zero per-frame allocations; Reduced Motion disables/reduces motion | 2026-12-20 |
 | [x] | TASK-020 | Graphics polish — god rays & post FX: additive sun-shaft cards with noise (optional screen-space god-ray pass), color grading/vignette/subtle chromatic aberration/impact radial blur; keep selective bloom + impact-frame pass compatible, half-res/tiered cost, browser perf check, Reduced Motion disables | 2026-12-20 |
+| [x] | TASK-020B | Playtest feedback (Master-assigned): dramatic soft-additive golden timing flare (ink bars removed, tapered HDR beams + central halo, stronger bloom), pooled golden sparks on perfect hits, metallic crisp perfect-hit SFX (`perfectClash`/`counterClash`) with lowered volumes, tighter timing windows (`PERFECT ±35 ms`, `GOOD ±95 ms`, `EARLY/LATE ±200 ms`) | 2026-12-20 |
 
 ## Phase 3 — Secondary Features & Optimization
 
