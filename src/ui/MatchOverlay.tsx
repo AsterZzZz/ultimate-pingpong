@@ -1,6 +1,7 @@
 import { useUiStore } from '../app/store';
 import { AiIntensityMeter } from './AiIntensityMeter';
 import { ControlsHint } from './ControlsHint';
+import { ImpactCallout } from './ImpactCallout';
 import { ScoreHud } from './ScoreHud';
 
 /**
@@ -18,6 +19,7 @@ export function MatchOverlay() {
   const aiIntensity = useUiStore((state) => state.aiIntensity);
   const longestRally = useUiStore((state) => state.longestRally);
   const winner = useUiStore((state) => state.winner);
+  const impactActive = useUiStore((state) => state.impactActive);
   const startMatch = useUiStore((state) => state.startMatch);
   const returnToMenu = useUiStore((state) => state.returnToMenu);
   const togglePause = useUiStore((state) => state.togglePause);
@@ -25,7 +27,7 @@ export function MatchOverlay() {
   const matchOver = phase === 'matchEnd' && winner !== null;
 
   return (
-    <main className="match-shell">
+    <main className={impactActive ? 'match-shell match-shell--impact' : 'match-shell'}>
       <ScoreHud
         playerScore={playerScore}
         rivalScore={rivalScore}
@@ -37,6 +39,8 @@ export function MatchOverlay() {
       <div className="match-shell__meter">
         <AiIntensityMeter intensity={aiIntensity} />
       </div>
+
+      <ImpactCallout />
 
       <div className="match-shell__spacer" />
 

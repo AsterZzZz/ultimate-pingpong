@@ -5,6 +5,7 @@ import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import type { MatchSession } from '../game/matchSession';
 import { TABLE } from '../game/tuning';
 import { useUiStore } from './store';
+import type { ImpactDirector } from './timeController';
 
 const PRE_TICKS = 14;
 const FADE_END_TICKS = -18;
@@ -32,8 +33,15 @@ const DIRECTIONS = [
  * - Fades out by tick -18, before physical contact at -30.
  * - Four bars with a clear centre gap leave the ball visible.
  * - Billboarded to the camera; bloom is driven by Effects.tsx.
+ * - Hidden while paused or during an active impact sequence (hit-stop / slomo).
  */
-export function TimingFlash({ session }: { session: MatchSession }) {
+export function TimingFlash({
+  session,
+  director,
+}: {
+  session: MatchSession;
+  director: ImpactDirector;
+}) {
   const sessionRef = useRef(session);
   const groupRef = useRef<Group>(null);
   const coreRefs = useRef<Array<Mesh | null>>([]);
@@ -48,7 +56,7 @@ export function TimingFlash({ session }: { session: MatchSession }) {
       return;
     }
 
-    if (useUiStore.getState().paused) {
+    if (useUiStore.getState().paused || director.active) {
       group.visible = false;
       return;
     }

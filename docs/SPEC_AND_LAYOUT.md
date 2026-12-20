@@ -161,13 +161,15 @@ CONTACT
 
 Freeze holds the simulation, racket pose, and ball at contact while the monochrome frame animates. Burst restores color, fires shatter pieces/shockwave/speed lines, and keeps simulation paused briefly. Resume releases the hit-stop; Perfect Counter additionally runs a short slow-motion beat. All durations live in one tuning module.
 
+**Implemented (`TASK-006`):** `ImpactDirector` (`src/app/timeController.ts`) runs the real-ms timeline from `IMPACT.tiers` in `src/game/tuning.ts`. `MatchSimulation` holds the session delta at 0 during freeze/burst and applies `slomoScale = 0.25` during the Perfect Counter beat; tick-stamped input queued during hit-stop resolves on resume. `Pause` toggles during an active sequence are deferred and applied when it ends. Freeze/burst visuals come from a fullscreen `ImpactFrameEffect` inside the existing `EffectComposer` buffer (posterized ink/paper duotone, ink edges, radial speed lines from the projected contact, white snap, accent burst flash) plus pooled 3D shards, a shockwave ring, and 3D speed lines fired on burst (`IMPACT.burstFxMs = 420`). Callouts come from the `IMPACT` tuning table via `B-09` (visible `IMPACT.calloutMs = 900`, auto-cleared; `NORMAL` has none). Restricted Motion removes speed lines and softens the burst flash; callouts stay visible without animation. Mistimed shanks use a muted ink accent with no callout.
+
 ## 4. Data, State & Asset Strategy
 
 ### State Ownership
 - **Pure simulation engine:** owns score, phase, ball, rackets, AI, metrics, and all deterministic physics.
-- **Zustand store:** only UI-facing snapshots — screen, score, rally count, difficulty meter, callout, settings, match result. No per-frame React state.
+- **Zustand store:** only UI-facing snapshots — screen, score, rally, server, difficulty meter, impact active/tier, deferred pause request, callout, settings, match result. No per-frame React state.
 - **R3F scene:** reads a read-only simulation snapshot and interpolates between fixed ticks for rendering.
-- **Impact Director:** owns presentation timing (`idle | freeze | burst | slomo`), camera shot selection, FX cues, and audio cues.
+- **Impact Director (`TASK-006`):** `src/app/timeController.ts` owns the real-ms presentation timeline (`idle | freeze | burst | slomo`), freeze/burst/slomo progress, contact, tier/callout cues, shank flag, and a `requestsCutaway` hint (camera shot selection ships in `TASK-007`; audio cues in `TASK-008`).
 - **Persistence:** versioned `localStorage` for settings and records, wrapped in safe parsing.
 
 ### Core Types (implemented in `src/game/types.ts`)
@@ -317,17 +319,20 @@ export type GameEvent =
 - `raycastAimTarget(origin, direction, side)` intersects a world-space mouse ray with the reticle plane and clamps to the opponent's legal target zone.
 - The same seed plus the same input stream produces identical state and events; all randomness comes from `rngState` via Mulberry32.
 
-**Debug-loop wiring (`TASK-004`–`TASK-005A`):**
-- `src/app/MatchSimulation.tsx` drives `session.advance(delta * 1000)` inside R3F `useFrame`, resets the session per `matchId`, and pushes event-driven HUD snapshots (`serve`, `hit`, `point`, `matchEnd`) into Zustand — never per-frame React state.
-- `src/app/MatchInput.tsx` attaches live listeners: canvas pointermove → Three.js camera ray → `raycastAimTarget`; LMB/Space → tick-stamped `swingDown`; RMB/Shift → `smashDown`/`smashUp`; Esc/P → pause toggle; window blur releases a held smash.
-- `src/app/MatchScene.tsx` composes the `TASK-005` toon scene: `Arena` (`B-01`), `Ball` (`B-02`), `PlayerRacket` (`B-03`), `RivalRacket` (`B-04`), and `AimReticle` (`B-08`). Actor components read session state directly in `useFrame` (no per-frame React state).
-- `src/app/TimingFlash.tsx` implements the `B-08` golden timing flash: camera-facing vertical + horizontal HDR gold bars radiate from the ball with a clear centre gap, subtle 14-tick pre-ramp, full flash at `idealSwingTick` (±2 ticks), and fade by tick −18; hidden when the player swings, contact resolves, or the game is paused.
-- `src/app/Effects.tsx` adds `EffectComposer` (multisampling 4) + selective `Bloom` (`luminanceThreshold 1.05`, `luminanceSmoothing 0.12`, `mipmapBlur`, `intensity 1.15`, `radius 0.72`); only HDR flash cores (colors > 1) bloom. `@react-three/postprocessing` + `postprocessing` are dependencies.
+**Debug-loop wiring (`TASK-004`–`TASK-006`):**
+- `src/app/MatchSimulation.tsx` drives `director.update(delta * 1000)` then `session.advance` with the director-gated delta inside R3F `useFrame`, resets the session + director per `matchId`, triggers the Impact Director and callouts on `hit` events, calls `endImpact` when a sequence finishes, and pushes event-driven HUD snapshots (`serve`, `hit`, `point`, `matchEnd`) into Zustand — never per-frame React state.
+- `src/app/MatchInput.tsx` attaches live listeners: canvas pointermove → Three.js camera ray → `raycastAimTarget`; LMB/Space → tick-stamped `swingDown`; RMB/Shift → `smashDown`/`smashUp`; Esc/P → pause toggle; window blur releases a held smash. Commands queued during hit-stop carry tick stamps and resolve when simulation resumes.
+- `src/app/timeController.ts` — pure `ImpactDirector` real-ms timeline (`idle | freeze | burst | slomo`) with `trigger`, `update`, `getSimulationDelta`, progress getters, `shank`, `requestsCutaway`, and `reset`; ignores triggers while active.
+- `src/app/store.ts` — snapshot adds `impactActive`, `impactTier`, `pauseRequested`, and `callout` (`{ id, text, tier, side }`); `togglePause` defers while impact is active and `endImpact` applies the pending pause.
+- `src/app/MatchScene.tsx` composes the `TASK-005` toon scene: `Arena` (`B-01`), `Ball` (`B-02`), `PlayerRacket` (`B-03`), `RivalRacket` (`B-04`), `AimReticle` (`B-08`), plus `ImpactLayer` (`B-06`). Actor components read session/director state directly in `useFrame` (no per-frame React state).
+- `src/render/ImpactLayer.tsx` (`B-06`) — pooled `InstancedMesh` shatter shards (max 24), camera-facing shockwave ring, and 3D radial speed lines (max 12), seeded per impact sequence from `director.contact` and tier style (`impactStyle.ts`, muted shank palette); stays alive for `IMPACT.burstFxMs` after burst. No per-frame allocations.
+- `src/app/TimingFlash.tsx` implements the `B-08` golden timing flash: camera-facing vertical + horizontal HDR gold bars radiate from the ball with a clear centre gap, subtle 14-tick pre-ramp, full flash at `idealSwingTick` (±2 ticks), and fade by tick −18; hidden when the player swings, contact resolves, the game is paused, or an impact sequence is active.
+- `src/app/Effects.tsx` mounts `EffectComposer` (multisampling 4) + selective `Bloom` (`luminanceThreshold 1.05`, `luminanceSmoothing 0.12`, `mipmapBlur`, `intensity 1.15`, `radius 0.72`) + `ImpactFrameEffect` (`src/render/impactFrameEffect.ts`): monochrome posterized ink/paper duotone, 4-tap ink edges, radial speed lines from projected contact, freeze white snap, and accent color-burst flash; inert outside freeze/burst; Reduced Motion cuts speed lines and softens flash.
 - `src/render/PlayerRacket.tsx` / `RivalRacket.tsx` face the ball/opponent (player −Z, rival +Z with 0.25 rad camera yaw); Smash charge pulls the player racket back up to 0.48 along +Z and lunges 0.12 toward the table on strike; no charge ring is rendered. `src/render/racketPose.ts` owns pull-back/lunge/scale helpers.
-- `src/app/App.tsx` uses the side-isometric default camera (`[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`) and mounts `TimingFlash` + `Effects` (`TimingRing.tsx` removed). `src/index.css` uses a lighter vignette so the bright grassland reads clearly. `MainMenu` has no eyebrow/tagline/debug-note copy.
-- `src/ui/MatchOverlay.tsx` composes live `B-07`/`B-10`/`B-14` plus provisional minimal `B-11` pause and `B-13` result overlays with Rematch/Menu actions.
-- A DEV-only bridge exposes `window.__ultimatePingpong.session` for the debug loop and browser smoke tests; it is never attached in production builds.
-- Deferred: impact frames/callouts + timing-flash polish (TASK-006), dynamic camera shots (TASK-007), audio (TASK-008), adaptive AI (TASK-009), full menu/settings/pause/result UX (TASK-010), postprocess/perf tuning (TASK-013).
+- `src/app/App.tsx` creates the `ImpactDirector` alongside the `MatchSession`, uses the side-isometric default camera (`[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`), and mounts `TimingFlash`, `ImpactLayer`, and `Effects`. `src/index.css` uses a lighter vignette plus HUD impact-dimming and `B-09` callout styles (pop/fade; Reduced Motion keeps callouts visible without animation). `MainMenu` has no eyebrow/tagline/debug-note copy.
+- `src/ui/MatchOverlay.tsx` composes live `B-07`/`B-10`/`B-14`, `ImpactCallout` (`B-09`), dims score/AI/footer while `impactActive`, plus provisional minimal `B-11` pause and `B-13` result overlays with Rematch/Menu actions. `src/ui/ImpactCallout.tsx` auto-clears after `IMPACT.calloutMs`.
+- A DEV-only bridge exposes `window.__ultimatePingpong` (`{ session, director }`) for the debug loop and browser smoke tests; it is never attached in production builds.
+- Deferred: dynamic camera shots (`TASK-007`), audio (`TASK-008`), adaptive AI (`TASK-009`), full menu/settings/pause/result UX (`TASK-010`), postprocess/perf tuning (`TASK-013`).
 
 ### Physics & Arcade Assist
 - Fixed **120 Hz** simulation with an accumulator; render interpolation for smoothness; max 5 steps per frame.
@@ -389,7 +394,7 @@ A ±0.05 deadband around `P = 0.5` prevents oscillation. The HUD shows the curre
 - **No external 3D models or textures in the MVP.** Arena, table, net, rackets, ball, trails, and effects are procedural geometry and shaders.
 - **Toon pipeline (general):** 4-step gradient ramp generated as a small `DataTexture`; rim light; inverted-hull outlines only on hero objects (rackets, ball); simplified blob shadows; DPR capped at 2.
 - **Timing flash & bloom (`TASK-005B`):** procedural billboarded HDR bars (core RGB `2.8, 2.0, 0.45`) with additive low-energy glow layers; selective `EffectComposer` + `Bloom` in `src/app/Effects.tsx`; threshold above normal lit scene colors so only the flash blooms.
-- **Impact frame:** scene rendered to an offscreen target, then a fullscreen shader applies luminance threshold, posterization, ink edges, and radial speed lines. Low-quality fallback uses a simpler flash/duotone overlay.
+- **Impact frame (`TASK-006`):** fullscreen `ImpactFrameEffect` running on the `EffectComposer` buffer: 4-step posterized ink/paper duotone, luminance ink edges, radial speed lines from the projected contact point, freeze white snap, and accent color-burst flash. Reduced Motion removes speed lines and softens flash; quality/resolution scaling is deferred to `TASK-013`.
 - **Particles/shatter:** pre-allocated pools and instanced meshes; no rigid-body debris simulation.
 - **Audio:** synthesized Web Audio SFX — paddle pop, charge riser, smash crack, sub boom, shatter burst, perfect chime, table bounce, net hit, score chimes, UI clicks. Master limiter on the output bus. Audio unlocks on first pointer/keyboard gesture. Optional ambient music can be added later.
 - **Fonts/UI:** bundle an open-licensed display font locally; no runtime CDN or remote requests.
@@ -420,10 +425,10 @@ Every major component gets a stable Block ID. Code files carry the matching head
 | `B-03` | 3D | Handleless player racket (cyan/cream octagon), blade facing rival (−Z) with camera yaw, Smash pull-back + lunge | `src/render/PlayerRacket.tsx`, `racketPose.ts` |
 | `B-04` | 3D | Handleless rival racket (vermilion/indigo hexagon), blade facing player (+Z) with camera yaw | `src/render/RivalRacket.tsx`, `racketPose.ts` |
 | `B-05` | 3D | Camera rig and shot director | static side-isometric Canvas camera in `src/app/App.tsx` (`[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`); dynamic `src/render/CameraRig.tsx` in TASK-007 |
-| `B-06` | 3D/Post | Impact FX, monochrome frame, shards, speed lines | `src/render/ImpactLayer.tsx` (TASK-006) |
-| `B-07` | DOM HUD | Score, pips, rally count, serve indicator | `src/ui/ScoreHud.tsx` |
-| `B-08` | 3D/DOM | Aim reticle on rival half + golden timing flash from ball | `src/render/AimReticle.tsx`; `src/app/TimingFlash.tsx` + bloom via `src/app/Effects.tsx`; model in `src/game/aim.ts`, `src/game/playerController.ts`; polish in TASK-006 |
-| `B-09` | DOM HUD | Impact callout banner | `src/ui/ImpactCallout.tsx` (TASK-006) |
+| `B-06` | 3D/Post | Impact FX, monochrome frame, shards, shockwave, speed lines, color burst | `src/render/ImpactLayer.tsx`, `impactFrameEffect.ts`, `impactStyle.ts`; timeline in `src/app/timeController.ts`; composer in `src/app/Effects.tsx` |
+| `B-07` | DOM HUD | Score, pips, rally count, serve indicator; dims while impact is active | `src/ui/ScoreHud.tsx`, `MatchOverlay.tsx` |
+| `B-08` | 3D/DOM | Aim reticle on rival half + golden timing flash from ball (hidden during impact/pause); shank uses muted ink burst | `src/render/AimReticle.tsx`; `src/app/TimingFlash.tsx` + bloom/impact pass via `src/app/Effects.tsx`; model in `src/game/aim.ts`, `playerController.ts` |
+| `B-09` | DOM HUD | Impact callout banner ("PERFECT!", "SMASH!", "PERFECT COUNTER!", "RIVAL SMASH!") | `src/ui/ImpactCallout.tsx` |
 | `B-10` | DOM HUD | AI intensity meter | `src/ui/AiIntensityMeter.tsx` (shows fixed baseline skill 50% until TASK-009) |
 | `B-11` | DOM Overlay | Pause and settings panel | provisional pause modal in `src/ui/MatchOverlay.tsx`; full `src/ui/PausePanel.tsx` in TASK-010 |
 | `B-12` | DOM Screen | Main menu (title + Start Match + How to Play; no eyebrow/tagline/debug note) | `src/ui/MainMenu.tsx` |

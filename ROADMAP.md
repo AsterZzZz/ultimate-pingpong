@@ -18,7 +18,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-005A | Playtest feel fixes: opposite aim counter-steer, racket hitbox collision + mistimed shanks, swing lead, strike-zone timing ring, side-isometric default camera, menu text cleanup | 2026-12-20 |
 | [x] | TASK-005 | Toon scene and hero props (`B-01`–`B-04`): green table with white border/center lines, white net with posts, grassland background, handleless floating toon rackets/ball, toon ramp, outlines, lighting, palette | 2026-12-20 |
 | [x] | TASK-005B | Playtest polish (Master-assigned): rackets face the ball/opponents (+ camera yaw), replace Smash charge ring with a visible racket pull-back, replace timing rings with a vertical+horizontal golden HDR flash from the ball + selective bloom | 2026-12-20 |
-| [ ] | TASK-006 | Impact Director and monochrome frame (`B-06`, `B-08`, `B-09`): TimeController, offscreen pass, burst/shatter pools, speed lines, callouts, timing-flash/shank feedback polish | — |
+| [x] | TASK-006 | Impact Director and monochrome frame (`B-06`, `B-08`, `B-09`): TimeController, offscreen pass, burst/shatter pools, speed lines, callouts, timing-flash/shank feedback polish | 2026-12-20 |
 | [ ] | TASK-007 | Dynamic camera director (`B-05`): soft side-isometric base cam, impact close-ups, point orbit, menu showcase, safe-rect constraint, covered cuts, shake caps, Reduced Motion | — |
 | [ ] | TASK-008 | Audio and sync: Web Audio buses, synthesized SFX palette, freeze ducking, burst boom, limiter, volumes/pause, gesture unlock | — |
 | [ ] | TASK-009 | Adaptive AI v1 (`B-10`): performance metrics, bounded difficulty updates, parameter mapping, intensity meter, fairness tests | — |
@@ -55,6 +55,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 - Tech debt (TASK-004): the playable debug loop uses placeholder geometry with no toon shading, impact presentation, dynamic camera, or audio yet (scheduled TASK-005–TASK-008); pause/result overlays are provisional until TASK-010.
 - Tech debt (TASK-005): net strips and some scenery are individual meshes rather than instanced; review draw calls, shadow strategy, and adaptive DPR in TASK-013.
 - Tech debt (TASK-005B): `EffectComposer` + `Bloom` adds a full-screen postprocess pass; review GPU cost and quality/reduced-motion presets in TASK-013, and verify bundle impact (`postprocessing` added to the vendor chunk).
+- Tech debt (TASK-006): the impact-frame pass runs inside the existing `EffectComposer` buffer (not a separate scaled snapshot yet); quality/resolution scaling stays in TASK-013. Camera cutaway intent (`ImpactDirector.requestsCutaway`) is recorded but `B-05` shot selection/cuts arrive in TASK-007.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.
 - Best-of-3 sets and boss/stage ladder.

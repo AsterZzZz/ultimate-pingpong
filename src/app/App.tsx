@@ -10,11 +10,13 @@ import { MatchSimulation } from './MatchSimulation';
 import { TimingFlash } from './TimingFlash';
 import { useDevDebugBridge } from './debugBridge';
 import { useUiStore } from './store';
+import { ImpactDirector } from './timeController';
 
 export function App() {
   const [session] = useState(() => new MatchSession());
+  const [director] = useState(() => new ImpactDirector());
   const screen = useUiStore((state) => state.screen);
-  useDevDebugBridge(session);
+  useDevDebugBridge(session, director);
 
   return (
     <div className="app-shell">
@@ -27,11 +29,11 @@ export function App() {
             camera.lookAt(0, 0.3, 0);
           }}
         >
-          <MatchSimulation session={session} />
-          <MatchScene session={session} />
-          <TimingFlash session={session} />
+          <MatchSimulation session={session} director={director} />
+          <MatchScene session={session} director={director} />
+          <TimingFlash session={session} director={director} />
           <MatchInput session={session} />
-          <Effects />
+          <Effects director={director} />
         </Canvas>
       </div>
 

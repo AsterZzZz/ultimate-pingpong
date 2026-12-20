@@ -1,7 +1,22 @@
+import type { ImpactTier } from './types';
+
 const READY_DURATION_MS = 800;
 const POINT_PAUSE_MS = 600;
 const VALID_WINDOW_MS = 230;
 const SWING_LEAD_MS = 250;
+
+export interface ImpactTierTiming {
+  /** Monochrome freeze (simulation paused) in real milliseconds. */
+  freezeMs: number;
+  /** Total hit-stop (freeze + color burst) in real milliseconds. */
+  hitStopMs: number;
+  /** Optional slow-motion follow-up after hit-stop (simulation slowed). */
+  slomoMs: number;
+  /** Simulation time scale during the slow-motion follow-up. */
+  slomoScale: number;
+  /** DOM callout banner text, or null for no callout. */
+  callout: string | null;
+}
 
 export const SIMULATION = {
   hz: 120,
@@ -99,6 +114,57 @@ export const RACKET = {
   damping: 24,
   followThroughTicks: 14,
 } as const;
+
+/**
+ * Impact Director timeline (real milliseconds) and callouts per impact tier.
+ * Freeze + burst together equal the total hit-stop; Perfect Counter adds a
+ * slow-motion beat after the hit-stop.
+ */
+export const IMPACT: {
+  tiers: Record<ImpactTier, ImpactTierTiming>;
+  calloutMs: number;
+  burstFxMs: number;
+} = {
+  tiers: {
+    NORMAL: {
+      freezeMs: 0,
+      hitStopMs: 20,
+      slomoMs: 0,
+      slomoScale: 1,
+      callout: null,
+    },
+    PERFECT_RETURN: {
+      freezeMs: 40,
+      hitStopMs: 70,
+      slomoMs: 0,
+      slomoScale: 1,
+      callout: 'PERFECT!',
+    },
+    SMASH: {
+      freezeMs: 75,
+      hitStopMs: 120,
+      slomoMs: 0,
+      slomoScale: 1,
+      callout: 'SMASH!',
+    },
+    PERFECT_COUNTER: {
+      freezeMs: 130,
+      hitStopMs: 180,
+      slomoMs: 140,
+      slomoScale: 0.25,
+      callout: 'PERFECT COUNTER!',
+    },
+    RIVAL_SMASH: {
+      freezeMs: 35,
+      hitStopMs: 55,
+      slomoMs: 0,
+      slomoScale: 1,
+      callout: 'RIVAL SMASH!',
+    },
+  },
+  calloutMs: 900,
+  burstFxMs: 420,
+};
 
 export const AI = {
   baseSkill: 0.5,
