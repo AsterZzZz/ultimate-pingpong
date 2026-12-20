@@ -47,6 +47,13 @@ Ideal contact time is `tHit`.
 
 One swing attempt per incoming ball prevents mashing. A Smash released outside GOOD/PERFECT becomes a weak return; outside the valid window it is a whiff.
 
+**Resolved hit model (`TASK-003`):**
+- Ideal contact tick is when the ball crosses the receiver's strike plane after one valid bounce; `predictIntercept` matches the simulation tick and intercept exactly.
+- Taps and Smash releases are tick-stamped and queued. Early/Good/Perfect pre-swings wait for the ideal contact tick; late swings resolve at their input tick while the ball is still live. The miss line is at `z = ±3.5` so the full late window can complete before the point resolves (floor contact may still end it first).
+- Smash requires ≥120 ms charge and a GOOD/PERFECT release; charge maps to power 0.6–1.0. Under-charged or EARLY/LATE Smash releases become a weak RETURN with `NORMAL` tier.
+- Aim is clamped to `x ±0.72`, depth `0.4–1.25` on the opponent half. GOOD/PERFECT shots are clamped and arc-assisted to clear the net. EARLY/LATE shots take seeded placement error (wider bounds allowing out) and lose power.
+- Impact-tier mapping: player PERFECT Return vs non-Smash → `PERFECT_RETURN`; player PERFECT Return vs incoming Smash → `PERFECT_COUNTER`; player Smash → `SMASH`; rival Smash → `RIVAL_SMASH`; otherwise `NORMAL`.
+
 ### Special Hits
 - **Perfect Return:** PERFECT-timed Return against a non-Smash ball. Slight speed and accuracy boost; short impact frame.
 - **Smash:** valid charged Smash. Faster, flatter trajectory, strong downward arc, reduced aim assist.
@@ -155,7 +162,7 @@ Freeze holds the simulation, racket pose, and ball at contact while the monochro
 
 ### Core Types (implemented in `src/game/types.ts`)
 
-`TASK-002` implements the pure simulation shape below. Rackets (`RacketState`), adaptive AI (`AiProfile`, `PerformanceMetrics`), and input commands (`PlayerCommand`) are added to this blueprint in `TASK-003`, `TASK-004`, and `TASK-009`.
+`TASK-002` implemented the simulation shape; `TASK-003` added racket state and tick-stamped player commands. Adaptive AI (`AiProfile`, `PerformanceMetrics`) and session orchestration (joining rackets, AI, and engine) arrive in `TASK-004` and `TASK-009`.
 
 ```ts
 export interface Vec2 { x: number; z: number; }
@@ -165,6 +172,24 @@ export type Side = 'player' | 'rival';
 export type MatchPhase = 'ready' | 'rally' | 'point' | 'matchEnd';
 export type TimingGrade = 'PERFECT' | 'GOOD' | 'EARLY' | 'LATE' | 'MISS';
 export type ShotType = 'RETURN' | 'SMASH';
+
+export type RacketSwing = 'idle' | 'windup' | 'strike' | 'followThrough';
+
+export interface RacketState {
+  side: Side;
+  pos: Vec3;
+  vel: Vec3;
+  target: Vec3;
+  swing: RacketSwing;
+  smashChargeMs: number;
+}
+
+export type PlayerCommand =
+  | { type: 'aim'; target: Vec2 }
+  | { type: 'swingDown'; atTick: number }
+  | { type: 'smashDown'; atTick: number }
+  | { type: 'smashUp'; atTick: number };
+
 export type ImpactTier =
   | 'NORMAL'
   | 'PERFECT_RETURN'
@@ -261,10 +286,13 @@ export type GameEvent =
   | { type: 'matchEnd'; winner: Side; score: Record<Side, number>; tick: number };
 ```
 
-**Engine contract (`TASK-002`):**
+**Engine & hit-model contract (`TASK-002`–`TASK-003`):**
 - `FixedStepAccumulator.advance(frameDeltaMs, step)` runs fixed 120 Hz steps (max 5 per frame, 250 ms frame-delta clamp) and returns `{ steps, alpha }` for render interpolation.
 - `MatchEngine.step()` advances exactly one fixed tick. `MatchEngine.drainEvents()` returns and clears queued `GameEvent`s.
-- `MatchEngine.applyHit(input)` is the legal-return hook for `TASK-003`; it validates ownership and bounce state, solves a ballistic arc, and emits `hit`. Timing windows, aim error, and impact-tier resolution arrive in `TASK-003`.
+- `MatchEngine.applyHit(input)` validates ownership/bounce state, rejects `MISS`, converts weak Smash releases to weak RETURN, calls `solveShot` for aim clamping, seeded EARLY/LATE error, net-clearance arcs, speed/power/spin, and resolves `tier` via `resolveImpactTier` when not supplied.
+- `PlayerHitController.update(engine)` runs once per fixed tick after `engine.step()`. It owns the model side of `B-08`: tick-stamped command queue, aim clamping, predicted intercept and contact tick, bounded racket auto-position, smash charge, one swing attempt per incoming ball, and timing resolution. The DOM/camera input adapter that turns mouse and keyboard events into `PlayerCommand`s lands in `TASK-004`.
+- `predictIntercept(ball, side)` forward-simulates the exact ball physics and matches the engine's `strikeZone` tick/intercept.
+- `raycastAimTarget(origin, direction, side)` intersects a world-space mouse ray with the reticle plane and clamps to the opponent's legal target zone.
 - The same seed plus the same input stream produces identical state and events; all randomness comes from `rngState` via Mulberry32.
 
 ### Physics & Arcade Assist
@@ -279,11 +307,11 @@ export type GameEvent =
 
 **Implemented world model (`TASK-002`):**
 - Table: top surface `y = 0`, half-width `0.9`, half-length `1.5`, net height `0.18`, floor `y = -0.75`, ball radius `0.05`.
-- Strike plane: `z = ±1.95`; miss line: `z = ±2.65`. A valid return requires exactly one bounce on the receiver's half; a `strikeZone` event fires when the ball crosses the receiver's strike plane after a valid bounce.
+- Strike plane: `z = ±1.95`; miss line: `z = ±3.5` (extended in TASK-003 so the full 230 ms late window can complete before the ball leaves play; floor contact may still resolve a missed return first). A valid return requires exactly one bounce on the receiver's half; a `strikeZone` event fires when the ball crosses the receiver's strike plane after a valid bounce.
 - Point reasons: `out`, `net`, `floor`, `second_bounce`, `own_half`, `whiff`. Floor contact after a valid bounce is a missed return (`floor`); crossing the miss line without a return is `whiff`; failing to land on the table is `out`.
 - Serves auto-launch after an 800 ms ready countdown (96 ticks), alternate every 2 points, and count as rally hit 1. Point pauses last 600 ms (72 ticks).
 - Deterministic serve variation comes from the seeded RNG; the fixed-step engine has no wall-clock dependency.
-- All numbers live in `src/game/tuning.ts` (`SIMULATION`, `TABLE`, `PHYSICS`, `RULES`).
+- All numbers live in `src/game/tuning.ts` (`SIMULATION`, `TABLE`, `PHYSICS`, `RULES`, `RACKET`).
 
 ### Adaptive AI
 
@@ -349,7 +377,7 @@ Every major component gets a stable Block ID. Code files carry the matching head
 | `B-05` | 3D | Camera rig and shot director | `src/render/CameraRig.tsx` |
 | `B-06` | 3D/Post | Impact FX, monochrome frame, shards, speed lines | `src/render/ImpactLayer.tsx` |
 | `B-07` | DOM HUD | Score, pips, rally count, serve indicator | `src/ui/ScoreHud.tsx` |
-| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring at strike zone | `src/render/AimReticle.tsx`, `src/ui/TimingRing.tsx` |
+| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring at strike zone | `src/render/AimReticle.tsx`, `src/ui/TimingRing.tsx` (model: `src/game/aim.ts`, `src/game/playerController.ts`) |
 | `B-09` | DOM HUD | Impact callout banner | `src/ui/ImpactCallout.tsx` |
 | `B-10` | DOM HUD | AI intensity meter | `src/ui/AiIntensityMeter.tsx` |
 | `B-11` | DOM Overlay | Pause and settings panel | `src/ui/PausePanel.tsx` |

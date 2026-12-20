@@ -1,5 +1,11 @@
 import { RULES } from './tuning';
-import type { PointReason, Side } from './types';
+import type {
+  ImpactTier,
+  PointReason,
+  ShotType,
+  Side,
+  TimingGrade,
+} from './types';
 
 export interface PointOutcome {
   winner: Side;
@@ -39,6 +45,34 @@ export function getMatchWinner(
     return 'rival';
   }
   return null;
+}
+
+/**
+ * Maps a resolved hit to its presentation/impact tier.
+ * Weak timings never qualify; rival smashes get the telegraph tier.
+ */
+export function resolveImpactTier(
+  side: Side,
+  shot: ShotType,
+  grade: TimingGrade,
+  incomingSmash: boolean,
+): ImpactTier {
+  if (grade === 'EARLY' || grade === 'LATE' || grade === 'MISS') {
+    return 'NORMAL';
+  }
+  if (side === 'rival') {
+    return shot === 'SMASH' ? 'RIVAL_SMASH' : 'NORMAL';
+  }
+  if (shot === 'SMASH') {
+    return 'SMASH';
+  }
+  if (grade === 'PERFECT' && incomingSmash) {
+    return 'PERFECT_COUNTER';
+  }
+  if (grade === 'PERFECT') {
+    return 'PERFECT_RETURN';
+  }
+  return 'NORMAL';
 }
 
 /**

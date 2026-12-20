@@ -1,5 +1,6 @@
 const READY_DURATION_MS = 800;
 const POINT_PAUSE_MS = 600;
+const VALID_WINDOW_MS = 230;
 
 export const SIMULATION = {
   hz: 120,
@@ -19,7 +20,7 @@ export const TABLE = {
   strikeZoneZ: 1.95,
   strikeZoneMinY: 0,
   strikeZoneMaxY: 2.2,
-  missLineZ: 2.65,
+  missLineZ: 3.5,
   worldBoundsX: 8,
   worldBoundsY: 8,
   worldBoundsZ: 8,
@@ -44,12 +45,27 @@ export const PHYSICS = {
   },
   hit: {
     returnFlightTime: 0.72,
-    smashFlightTime: 0.5,
+    perfectReturnFlightTime: 0.68,
+    weakReturnFlightTime: 0.84,
+    smashFlightTimeMin: 0.46,
+    smashFlightTimeMax: 0.58,
+    counterFlightTime: 0.44,
     targetMaxX: 0.72,
     targetMinDepth: 0.4,
     targetMaxDepth: 1.25,
+    errorMaxX: 0.22,
+    errorMaxDepth: 0.3,
+    errorTargetMaxX: 1.0,
+    errorTargetMinDepth: 0.2,
+    errorTargetMaxDepth: 1.62,
+    netClearanceMargin: 0.08,
+    weakNetClearanceMargin: 0.03,
     spinReturn: 1.4,
-    spinSmash: 3.2,
+    spinPerfectReturn: 1.8,
+    spinSmashBase: 2.2,
+    spinSmashBonus: 1.2,
+    spinCounter: 3.8,
+    spinWeak: 0.8,
   },
 } as const;
 
@@ -62,7 +78,19 @@ export const RULES = {
   pointPauseTicks: Math.round((POINT_PAUSE_MS * SIMULATION.hz) / 1000),
   perfectWindowMs: 50,
   goodWindowMs: 130,
-  validWindowMs: 230,
+  validWindowMs: VALID_WINDOW_MS,
   smashMinChargeMs: 120,
   smashMaxChargeMs: 500,
+} as const;
+
+export const RACKET = {
+  idleY: 0.75,
+  minY: 0.15,
+  maxY: 1.85,
+  reachX: 1.7,
+  maxSpeed: 9.5,
+  acceleration: 60,
+  spring: 120,
+  damping: 22,
+  followThroughTicks: 14,
 } as const;

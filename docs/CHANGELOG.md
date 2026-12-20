@@ -5,6 +5,10 @@ Format: `YYYY-MM-DD — TASK-xxx — <summary>. Verification: <checks>.`
 
 ## Unreleased
 
+- 2026-12-20 — TASK-003 — Implemented the racket and hit model.
+  - Changes: `src/game/` intercept prediction (`prediction.ts`), bounded racket auto-position (`racket.ts`), tick-stamped input and timing orchestration (`playerController.ts`), timing grades (`timing.ts`), aim clamp and ray-plane raycast (`aim.ts`), arcade shot solver with seeded weak-timing error and net-clearance assists (`shot.ts`), `resolveImpactTier` in `rules.ts`, and `MatchEngine.applyHit` integration with `solveShot` and automatic tier resolution. `missLineZ` extended to 3.5; `RACKET` tuning added.
+  - Verification: `lint`, `typecheck`, `test` (88 passed across 14 files; 46 new tests), `build`, purity check, browser runtime smoke (WebGL canvas rendered, no Vite error overlay).
+  - Notes: DOM mouse/keyboard listeners and Three.js camera-ray wiring for the live loop arrive in TASK-004. Direct engine integration coverage for net/out/own-half/second-bounce paths remains in Backlog.
 - 2026-12-20 — TASK-002 — Implemented the pure deterministic simulation core.
   - Changes: `src/game/` types, tuning, fixed 120 Hz accumulator, seeded Mulberry32 RNG, ballistic solver, swept ball/table/net/plane physics, rules/scoring, and `MatchEngine` with timed auto-serve, strike-zone events, queued typed events, deterministic seeds, and legal-return hook.
   - Verification: `lint`, `typecheck`, `test` (42 passed across 8 files; 39 new simulation tests), `build`, purity check, browser runtime smoke (WebGL canvas rendered, no Vite error overlay).

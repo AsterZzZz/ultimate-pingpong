@@ -39,6 +39,7 @@
 
 ## Project Archetype Rules (3D Arcade Web Game)
 - **Simulation:** Fixed 120 Hz accumulator, max 5 steps per frame, render interpolation, tick-stamped input. Timing windows: PERFECT ±50 ms, GOOD ±130 ms, EARLY/LATE ±230 ms.
+- **Hit model:** `PlayerHitController` owns tick-stamped input, one swing attempt per incoming ball, bounded racket auto-position, timing grades, and smash charge; all shots resolve through `MatchEngine.applyHit` (`solveShot` + `resolveImpactTier`). Keep DOM/camera wiring outside `src/game/`.
 - **Match rules:** First to 7 points, auto-serve alternating every 2 points, one bounce on receiver side before return.
 - **Hit-stop:** TimeController pauses simulation; render loop and impact overlay continue; input is buffered.
 - **Impact frames:** Offscreen scene snapshot -> fullscreen monochrome/ink/speed-line shader; `freezeMs` ends in a color burst; simulation resumes at `hitStopMs`; Perfect Counter adds 140 ms slow-motion at 0.25×. Tier durations live in one tuning module.

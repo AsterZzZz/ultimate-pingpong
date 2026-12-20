@@ -1,5 +1,4 @@
 import { solveBallisticVelocity } from './ballistics';
-import { clamp } from './math';
 import {
   findNetHit,
   findPlaneCrossing,
@@ -16,8 +15,10 @@ import {
   judgeTableBounce,
   judgeTerminalFault,
   otherSide,
+  resolveImpactTier,
   serverForPoint,
 } from './rules';
+import { solveShot } from './shot';
 import { PHYSICS, RULES, SIMULATION, TABLE } from './tuning';
 import type {
   BallState,
@@ -28,7 +29,6 @@ import type {
   PointReason,
   PointResult,
   Side,
-  Vec2,
   Vec3,
 } from './types';
 
@@ -129,9 +129,10 @@ export class MatchEngine {
   }
 
   /**
-   * Applies a valid return/smash for the receiving side.
-   * Returns null when the hit is illegal (wrong phase, wrong side, or no valid bounce yet).
-   * Timing, aim error, and impact-tier resolution arrive in TASK-003.
+   * Applies a return/smash for the receiving side.
+   * Returns null when the hit is illegal (wrong phase, wrong side, no valid bounce,
+   * or a MISS grade). Handles timing-grade shot resolution, seeded EARLY/LATE error,
+   * arcade arcs, and impact-tier mapping.
    */
   applyHit(input: HitInput): HitEvent | null {
     const ball = this.matchState.ball;
@@ -147,39 +148,64 @@ export class MatchEngine {
       return null;
     }
 
+    const grade = input.grade ?? 'GOOD';
+    if (grade === 'MISS') {
+      return null;
+    }
+
     const incomingSmash = ball.isSmash;
-    const target = this.getClampedHitTarget(input.side, input.aimTarget);
-    const flightTime =
-      input.shot === 'SMASH' ? PHYSICS.hit.smashFlightTime : PHYSICS.hit.returnFlightTime;
-    const velocity = solveBallisticVelocity(ball.pos, target, flightTime, PHYSICS.gravity);
-    const spinMagnitude = input.shot === 'SMASH' ? PHYSICS.hit.spinSmash : PHYSICS.hit.spinReturn;
-    const power = clamp(input.power ?? (input.shot === 'SMASH' ? 1 : 0.45), 0, 1);
-    const tier = input.tier ?? 'NORMAL';
+    let shot = input.shot;
+    let tier = input.tier;
+
+    // A Smash released outside GOOD/PERFECT becomes a weak return.
+    if (shot === 'SMASH' && (grade === 'EARLY' || grade === 'LATE')) {
+      shot = 'RETURN';
+      if (tier === 'SMASH' || tier === 'RIVAL_SMASH' || tier === 'PERFECT_COUNTER') {
+        tier = 'NORMAL';
+      }
+    }
+
+    const resolvedTier = tier ?? resolveImpactTier(input.side, shot, grade, incomingSmash);
+    const power = input.power ?? (shot === 'SMASH' ? 1 : 0.45);
+    const needsTimingError = grade === 'EARLY' || grade === 'LATE';
+    const errorX = needsTimingError ? this.randomValue() * 2 - 1 : 0;
+    const errorZ = needsTimingError ? this.randomValue() * 2 - 1 : 0;
+    const solution = solveShot({
+      from: ball.pos,
+      side: input.side,
+      aimTarget: input.aimTarget,
+      shot,
+      grade,
+      tier: resolvedTier,
+      power,
+      errorX,
+      errorZ,
+    });
 
     const hit: HitEvent = {
       tick: this.matchState.tick,
       side: input.side,
-      shot: input.shot,
-      grade: input.grade ?? 'GOOD',
-      tier,
-      power,
+      shot,
+      grade,
+      tier: resolvedTier,
+      power: solution.power,
       contact: { ...ball.pos },
-      aimTarget: { ...target },
+      aimTarget: { ...solution.target },
       incomingSmash,
     };
 
-    ball.vel.x = velocity.x;
-    ball.vel.y = velocity.y;
-    ball.vel.z = velocity.z;
-    ball.spin.x = Math.sign(velocity.z) * spinMagnitude;
-    ball.spin.y = 0;
-    ball.spin.z = 0;
+    ball.vel.x = solution.velocity.x;
+    ball.vel.y = solution.velocity.y;
+    ball.vel.z = solution.velocity.z;
+    ball.spin.x = solution.spin.x;
+    ball.spin.y = solution.spin.y;
+    ball.spin.z = solution.spin.z;
     ball.lastHitter = input.side;
     ball.bouncesSinceHit = 0;
     ball.lastBounceSide = null;
-    ball.isSmash = input.shot === 'SMASH' || tier === 'PERFECT_COUNTER';
+    ball.isSmash = solution.isSmash;
     ball.strikeZonePassed = false;
-    ball.power = power;
+    ball.power = solution.power;
 
     this.matchState.rallyCount += 1;
     this.emit({ type: 'hit', hit });
@@ -516,22 +542,6 @@ export class MatchEngine {
       score: { ...score },
       tick: this.matchState.tick,
     });
-  }
-
-  private getClampedHitTarget(side: Side, aimTarget: Vec2): Vec3 {
-    const direction = side === 'player' ? -1 : 1;
-    const x = clamp(aimTarget.x, -PHYSICS.hit.targetMaxX, PHYSICS.hit.targetMaxX);
-    const depth = clamp(
-      Math.abs(aimTarget.z),
-      PHYSICS.hit.targetMinDepth,
-      PHYSICS.hit.targetMaxDepth,
-    );
-
-    return {
-      x,
-      y: TABLE.topY + TABLE.ballRadius,
-      z: direction * depth,
-    };
   }
 
   private randomValue(): number {

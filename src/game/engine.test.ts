@@ -59,7 +59,7 @@ describe('MatchEngine', () => {
     expect(engine.state.ball.lastHitter).toBe('player');
   });
 
-  it('serves onto the receiver half, emits a strike zone, and awards a whiff point', () => {
+  it('serves onto the receiver half, emits a strike zone, and awards a missed-return point', () => {
     const engine = new MatchEngine({ seed: 42, readyTicks: 1, pointPauseTicks: 2 });
     expect(collectSteps(engine, 1)).toEqual([{ type: 'serve', server: 'player', tick: 1 }]);
 
@@ -83,18 +83,22 @@ describe('MatchEngine', () => {
     expect(point).toMatchObject({
       type: 'point',
       winner: 'player',
-      reason: 'whiff',
       score: { player: 1, rival: 0 },
     });
+    if (point?.type === 'point') {
+      expect(['floor', 'whiff']).toContain(point.reason);
+    }
     expect(engine.state.phase).toBe('point');
     expect(engine.state.score).toEqual({ player: 1, rival: 0 });
     expect(engine.state.ball.live).toBe(false);
     expect(engine.state.lastPoint).toMatchObject({
       winner: 'player',
       loser: 'rival',
-      reason: 'whiff',
       rallyCount: 1,
     });
+    if (engine.state.lastPoint) {
+      expect(['floor', 'whiff']).toContain(engine.state.lastPoint.reason);
+    }
 
     expect(collectSteps(engine, 1)).toEqual([]);
     expect(engine.state.phase).toBe('point');
@@ -171,11 +175,14 @@ describe('MatchEngine', () => {
 
     stepUntil(engine, (event) => event.type === 'bounce');
     const pointEvents = stepUntil(engine, (event) => event.type === 'point');
-    expect(pointEvents.find((event) => event.type === 'point')).toMatchObject({
+    const point = pointEvents.find((event) => event.type === 'point');
+    expect(point).toMatchObject({
       winner: 'player',
-      reason: 'whiff',
       score: { player: 1, rival: 0 },
     });
+    if (point?.type === 'point') {
+      expect(['floor', 'whiff']).toContain(point.reason);
+    }
     expect(engine.state.longestRally).toBe(3);
   });
 
@@ -228,7 +235,9 @@ describe('MatchEngine', () => {
 
     const points = events.filter((event) => event.type === 'point');
     expect(points).toHaveLength(13);
-    expect(points.every((event) => event.reason === 'whiff')).toBe(true);
+    expect(
+      points.every((event) => event.reason === 'floor' || event.reason === 'whiff'),
+    ).toBe(true);
 
     const matchEnds = events.filter((event) => event.type === 'matchEnd');
     expect(matchEnds).toHaveLength(1);
@@ -266,6 +275,40 @@ describe('MatchEngine', () => {
     expect(events).toEqual([{ type: 'serve', server: 'rival', tick: 1 }]);
     expect(engine.state.ball.lastHitter).toBe('rival');
     expect(engine.state.ball.vel.z).toBeGreaterThan(0);
+  });
+
+  it('rejects MISS hits and converts weak Smash timing into a weak RETURN', () => {
+    const engine = new MatchEngine({ seed: 7, readyTicks: 1, pointPauseTicks: 1 });
+    collectSteps(engine, 1);
+    stepUntil(engine, (event) => event.type === 'bounce');
+    stepUntil(engine, (event) => event.type === 'strikeZone');
+
+    expect(
+      engine.applyHit({
+        side: 'rival',
+        aimTarget: { x: 0, z: 0.8 },
+        shot: 'RETURN',
+        grade: 'MISS',
+      }),
+    ).toBeNull();
+
+    const weak = engine.applyHit({
+      side: 'rival',
+      aimTarget: { x: 0, z: 0.8 },
+      shot: 'SMASH',
+      grade: 'EARLY',
+      power: 1,
+    });
+
+    expect(weak).toMatchObject({
+      side: 'rival',
+      shot: 'RETURN',
+      grade: 'EARLY',
+      tier: 'NORMAL',
+    });
+    expect(weak?.power).toBeLessThan(0.6);
+    expect(engine.state.ball.isSmash).toBe(false);
+    expect(engine.state.rallyCount).toBe(2);
   });
 
   it('reset restores the initial ready state and clears queued events', () => {

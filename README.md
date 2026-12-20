@@ -6,7 +6,7 @@ The racket auto-positions; the player owns timing, aim, and smash decisions. Str
 
 ## Status
 
-**TASK-002 — Pure simulation core.** The app shell, placeholder 3D scene, HUD shell, and toolchain are in place. The deterministic 120 Hz simulation core lives in `src/game/` (physics, rules, scoring, seeded RNG, typed events, legal-return hook) with 39 simulation unit tests. Input/racket control, AI, toon scene, impact director, and camera systems arrive in later roadmap tasks.
+**TASK-003 — Racket and hit model.** The deterministic 120 Hz simulation core and the pure racket/hit model live in `src/game/`: ball physics, scoring, seeded RNG, intercept prediction, bounded racket auto-position, tick-stamped input, aim raycast math, timing grades, arcade shot solver, impact-tier resolver, and the `PlayerHitController` orchestration model, backed by **88 unit tests across 14 files**. The live DOM/input adapter, baseline AI, toon scene, impact director, and camera systems arrive in later roadmap tasks.
 
 See `ROADMAP.md` for the full plan and `docs/SPEC_AND_LAYOUT.md` for the approved specification.
 

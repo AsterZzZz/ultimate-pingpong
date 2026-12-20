@@ -17,6 +17,23 @@ export type TimingGrade = 'PERFECT' | 'GOOD' | 'EARLY' | 'LATE' | 'MISS';
 
 export type ShotType = 'RETURN' | 'SMASH';
 
+export type RacketSwing = 'idle' | 'windup' | 'strike' | 'followThrough';
+
+export interface RacketState {
+  side: Side;
+  pos: Vec3;
+  vel: Vec3;
+  target: Vec3;
+  swing: RacketSwing;
+  smashChargeMs: number;
+}
+
+export type PlayerCommand =
+  | { type: 'aim'; target: Vec2 }
+  | { type: 'swingDown'; atTick: number }
+  | { type: 'smashDown'; atTick: number }
+  | { type: 'smashUp'; atTick: number };
+
 export type ImpactTier =
   | 'NORMAL'
   | 'PERFECT_RETURN'

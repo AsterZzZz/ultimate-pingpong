@@ -6,6 +6,7 @@ import {
   judgeTableBounce,
   judgeTerminalFault,
   otherSide,
+  resolveImpactTier,
   serverForPoint,
 } from './rules';
 
@@ -72,6 +73,30 @@ describe('judgeTableBounce', () => {
       winner: 'rival',
       reason: 'second_bounce',
     });
+  });
+});
+
+describe('resolveImpactTier', () => {
+  it('maps player perfect timings and smashes to their tiers', () => {
+    expect(resolveImpactTier('player', 'RETURN', 'PERFECT', false)).toBe('PERFECT_RETURN');
+    expect(resolveImpactTier('player', 'RETURN', 'PERFECT', true)).toBe('PERFECT_COUNTER');
+    expect(resolveImpactTier('player', 'RETURN', 'GOOD', true)).toBe('NORMAL');
+    expect(resolveImpactTier('player', 'SMASH', 'GOOD', false)).toBe('SMASH');
+    expect(resolveImpactTier('player', 'SMASH', 'PERFECT', true)).toBe('SMASH');
+  });
+
+  it('maps rival smashes to the telegraph tier', () => {
+    expect(resolveImpactTier('rival', 'SMASH', 'GOOD', false)).toBe('RIVAL_SMASH');
+    expect(resolveImpactTier('rival', 'SMASH', 'PERFECT', true)).toBe('RIVAL_SMASH');
+    expect(resolveImpactTier('rival', 'RETURN', 'PERFECT', true)).toBe('NORMAL');
+  });
+
+  it('never qualifies weak or missed timings', () => {
+    expect(resolveImpactTier('player', 'SMASH', 'EARLY', true)).toBe('NORMAL');
+    expect(resolveImpactTier('player', 'SMASH', 'LATE', true)).toBe('NORMAL');
+    expect(resolveImpactTier('player', 'RETURN', 'PERFECT', true)).not.toBe('NORMAL');
+    expect(resolveImpactTier('player', 'RETURN', 'MISS', true)).toBe('NORMAL');
+    expect(resolveImpactTier('rival', 'SMASH', 'MISS', false)).toBe('NORMAL');
   });
 });
 

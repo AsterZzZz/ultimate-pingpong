@@ -1,0 +1,91 @@
+import { clamp } from './math';
+import { RACKET, TABLE } from './tuning';
+import type { RacketState, Side, Vec3 } from './types';
+
+function strikePlaneZ(side: Side): number {
+  return side === 'player' ? TABLE.strikeZoneZ : -TABLE.strikeZoneZ;
+}
+
+export function createRacket(side: Side): RacketState {
+  const planeZ = strikePlaneZ(side);
+  const pos: Vec3 = { x: 0, y: RACKET.idleY, z: planeZ };
+  return {
+    side,
+    pos,
+    vel: { x: 0, y: 0, z: 0 },
+    target: { ...pos },
+    swing: 'idle',
+    smashChargeMs: 0,
+  };
+}
+
+/**
+ * Sets the racket's auto-position target from a predicted intercept point.
+ * Passing null returns the racket to its idle hover on the strike plane.
+ */
+export function setRacketTarget(racket: RacketState, intercept: Vec3 | null): void {
+  const planeZ = strikePlaneZ(racket.side);
+  if (intercept) {
+    racket.target.x = clamp(intercept.x, -RACKET.reachX, RACKET.reachX);
+    racket.target.y = clamp(intercept.y, RACKET.minY, RACKET.maxY);
+    racket.target.z = planeZ;
+    return;
+  }
+  racket.target.x = 0;
+  racket.target.y = RACKET.idleY;
+  racket.target.z = planeZ;
+}
+
+/**
+ * Steps bounded auto-position movement: spring-damper steering clamped by
+ * acceleration and speed, with position clamped to the reachable zone.
+ */
+export function stepRacket(racket: RacketState, dtSeconds: number): void {
+  if (dtSeconds <= 0) {
+    return;
+  }
+
+  let ax =
+    (racket.target.x - racket.pos.x) * RACKET.spring - racket.vel.x * RACKET.damping;
+  let ay =
+    (racket.target.y - racket.pos.y) * RACKET.spring - racket.vel.y * RACKET.damping;
+
+  const accelMagnitude = Math.hypot(ax, ay);
+  if (accelMagnitude > RACKET.acceleration) {
+    const scale = RACKET.acceleration / accelMagnitude;
+    ax *= scale;
+    ay *= scale;
+  }
+
+  racket.vel.x += ax * dtSeconds;
+  racket.vel.y += ay * dtSeconds;
+
+  const speed = Math.hypot(racket.vel.x, racket.vel.y);
+  if (speed > RACKET.maxSpeed) {
+    const scale = RACKET.maxSpeed / speed;
+    racket.vel.x *= scale;
+    racket.vel.y *= scale;
+  }
+
+  racket.pos.x += racket.vel.x * dtSeconds;
+  racket.pos.y += racket.vel.y * dtSeconds;
+
+  if (racket.pos.x < -RACKET.reachX) {
+    racket.pos.x = -RACKET.reachX;
+    if (racket.vel.x < 0) racket.vel.x = 0;
+  } else if (racket.pos.x > RACKET.reachX) {
+    racket.pos.x = RACKET.reachX;
+    if (racket.vel.x > 0) racket.vel.x = 0;
+  }
+
+  if (racket.pos.y < RACKET.minY) {
+    racket.pos.y = RACKET.minY;
+    if (racket.vel.y < 0) racket.vel.y = 0;
+  } else if (racket.pos.y > RACKET.maxY) {
+    racket.pos.y = RACKET.maxY;
+    if (racket.vel.y > 0) racket.vel.y = 0;
+  }
+
+  racket.pos.z = strikePlaneZ(racket.side);
+  racket.vel.z = 0;
+}

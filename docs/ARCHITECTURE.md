@@ -6,10 +6,11 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 
 | Module | Status | Added | Last Updated | Last Task |
 |---|---|---|---|---|
-| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-002 |
+| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-003 |
 | App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-20 | TASK-001 |
-| Simulation Engine (`src/game/`) | Active | 2026-12-20 | 2026-12-20 | TASK-002 |
-| Racket & Input (`src/game/racket.ts`, `src/app/input/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
+| Simulation Engine (`src/game/`) | Active | 2026-12-20 | 2026-12-20 | TASK-003 |
+| Racket & Hit Model (`src/game/racket.ts`, `prediction.ts`, `timing.ts`, `shot.ts`, `aim.ts`, `playerController.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-003 |
+| Input Adapter & Debug Loop (`src/app/input/`, playable loop) | Planned | 2026-12-20 | 2026-12-20 | TASK-004 |
 | Adaptive AI (`src/game/ai.ts`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Toon Scene (`src/render/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Impact Director & FX (`src/render/ImpactLayer.tsx`, `src/app/timeController.ts`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
@@ -17,7 +18,7 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 | Audio Manager (`src/audio/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
 | HUD & Screens (`src/ui/`) | Scaffold | 2026-12-20 | 2026-12-20 | TASK-001 |
 | Persistence & Records (`src/persistence/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-001 |
-| Tests & QA (`src/**/*.test.ts`, smoke checks) | Active | 2026-12-20 | 2026-12-20 | TASK-002 |
+| Tests & QA (`src/**/*.test.ts`, smoke checks) | Active | 2026-12-20 | 2026-12-20 | TASK-003 |
 
 Status values: `Planned`, `Scaffold`, `In Progress`, `Active`, `Deferred`.
 
@@ -57,14 +58,31 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - `src/game/rules.ts` — serve alternation, match winner, table-bounce and terminal-fault rulings.
 - `src/game/engine.ts` — `MatchEngine`: `ready -> rally -> point -> matchEnd` loop, timed auto-serve, strike-zone and miss-line detection, legal-return hook (`applyHit`), scoring, queued events (`drainEvents`).
 - `src/game/index.ts` — barrel exports.
-- Tests: `rng.test.ts` (3), `loop.test.ts` (4), `ballistics.test.ts` (2), `physics.test.ts` (12), `rules.test.ts` (10), `engine.test.ts` (8). Project total: 42 tests across 8 files.
+- Tests added: `rng.test.ts` (3), `loop.test.ts` (4), `ballistics.test.ts` (2), `physics.test.ts` (12), `rules.test.ts` (10), `engine.test.ts` (8).
 - Purity check: `src/game/` has no React, Three.js, Zustand, DOM, or wall-clock imports.
+
+### TASK-003 — Racket & Hit Model
+
+- `src/game/aim.ts` — `clampAimTarget` and pure `raycastAimTarget` (world ray → reticle plane → legal opponent zone).
+- `src/game/timing.ts` — `gradeTiming`, `smashPowerFromCharge`, tick/ms conversions, `VALID_WINDOW_TICKS`.
+- `src/game/racket.ts` — `RacketState` creation, reach-clamped intercept targets, bounded spring-damper auto-position (speed/acceleration caps, idle return).
+- `src/game/prediction.ts` — `predictIntercept`: exact forward-simulation of ball physics to the receiver's strike plane after one valid bounce.
+- `src/game/shot.ts` — `solveShot`: arcade target clamping, seeded EARLY/LATE error, weak-return penalty, net-clearance arc raising, smash/perfect-return/counter speed, power, and spin.
+- `src/game/playerController.ts` — `PlayerHitController`: tick-stamped command queue, aim clamping, auto-position target, ideal contact tick/intercept accessors, smash charge tracking, one swing attempt per incoming ball, timing resolution, and `engine.applyHit` submission; manages racket swing state (`idle/windup/strike/followThrough`).
+- `src/game/engine.ts` — `applyHit` now uses `solveShot`, auto-resolves impact tiers via `resolveImpactTier`, rejects `MISS`, and converts weak Smash releases to weak RETURN.
+- `src/game/rules.ts` — `resolveImpactTier` mapping for player/rival, perfect, smash, and counter tiers.
+- `src/game/tuning.ts` — added `RACKET`, shot/error/net-clearance constants, and extended `missLineZ` to `3.5`.
+- `src/game/types.ts` — added `RacketSwing`, `RacketState`, `PlayerCommand`.
+- `src/game/index.ts` — barrel exports updated.
+- Tests: `timing.test.ts` (6), `aim.test.ts` (5), `racket.test.ts` (4), `prediction.test.ts` (3), `shot.test.ts` (9), `playerController.test.ts` (15), plus 3 `resolveImpactTier` cases in `rules.test.ts` and 1 weak-smash/MISS case in `engine.test.ts`. Project total: **88 tests across 14 files**.
+- Deferred to `TASK-004`: DOM mouse/keyboard listeners, Three.js camera ray construction, and wiring `PlayerHitController` into the playable debug loop.
 
 ## System Shape
 
 - **Deterministic core:** Pure TypeScript `MatchEngine` stepped at 120 Hz by `FixedStepAccumulator`. It owns all simulation state, consumes no wall clock, uses a seeded PRNG (`rngState`), and queues typed `GameEvent`s drained via `drainEvents()`. No React, Three.js, or DOM imports in `src/game/`.
-- **Match loop (`TASK-002`):** `ready` counts down, auto-serves, then `rally` runs swept ball/table/net/strike-zone physics and rulings. Points enter `point` for a short pause, then either the next `ready` or `matchEnd`. `applyHit(input)` is the legal-return hook consumed by the TASK-003 racket/input model.
-- **Input adapter:** Converts mouse/keyboard into tick-stamped commands and a raycast aim target (TASK-003).
+- **Match loop (`TASK-002`):** `ready` counts down, auto-serves, then `rally` runs swept ball/table/net/strike-zone physics and rulings. Points enter `point` for a short pause, then either the next `ready` or `matchEnd`.
+- **Racket & hit model (`TASK-003`):** `PlayerHitController` runs once per fixed tick after `engine.step()`. It owns the player `RacketState`, queues `PlayerCommand`s by tick, predicts the intercept/contact tick from the current ball, moves the racket with bounded auto-position, tracks smash charge, enforces one attempt per incoming ball, grades timing, and submits shots to `MatchEngine.applyHit`. `solveShot` and `resolveImpactTier` own shot arcs, seeded timing error, and tier mapping. The controller owns its racket state outside `MatchState` until session orchestration in `TASK-004`.
+- **Input adapter (`TASK-004`):** Converts DOM mouse/keyboard so a Three.js camera ray can feed `raycastAimTarget`, and stamps swing/smash commands with simulation ticks.
 - **Presentation:** Impact Director/TimeController, Camera Director, Audio Manager, HUD Bridge, and R3F scene subscribe to engine events and read an interpolated snapshot.
 - **State split:** Engine owns simulation state; Zustand owns UI-facing snapshots and settings; R3F reads mutable refs/snapshots in `useFrame`.
 - **Timing:** `freezeMs` (monochrome freeze) -> color burst -> `hitStopMs` resume; Perfect Counter adds 140 ms at 0.25×. Durations live in one tuning module.
