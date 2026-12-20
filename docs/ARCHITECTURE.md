@@ -6,21 +6,22 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 
 | Module | Status | Added | Last Updated | Last Task |
 |---|---|---|---|---|
-| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
-| App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
-| Simulation Engine (`src/game/engine.ts`, `physics.ts`, `rules.ts`, `tuning.ts`, `types.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
-| Racket & Hit Model (`src/game/racket.ts`, `prediction.ts`, `timing.ts`, `shot.ts`, `aim.ts`, `playerController.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-003 |
+| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/`) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
+| App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
+| Simulation Engine (`src/game/engine.ts`, `physics.ts`, `rules.ts`, `tuning.ts`, `types.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
+| Racket & Hit Model (`src/game/racket.ts`, `prediction.ts`, `timing.ts`, `shot.ts`, `aim.ts`, `playerController.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
 | Session Orchestration (`src/game/matchSession.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
-| Rival AI — baseline (`src/game/ai.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
+| Rival AI — baseline (`src/game/ai.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
 | Adaptive AI — metrics + difficulty scalar | Planned | 2026-12-20 | 2026-12-20 | TASK-009 |
-| Live Input & Debug Loop (`src/app/MatchInput.tsx`, `MatchSimulation.tsx`, `MatchScene.tsx`) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
+| Live Input & Debug Loop (`src/app/MatchInput.tsx`, `MatchSimulation.tsx`, `MatchScene.tsx`) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
+| Timing Ring & Side-Isometric Camera (`src/app/TimingRing.tsx`, camera in `App.tsx`) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
 | Toon Scene (`src/render/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-005 |
 | Impact Director & FX (`src/render/ImpactLayer.tsx`, `src/app/timeController.ts`) | Planned | 2026-12-20 | 2026-12-20 | TASK-006 |
 | Dynamic Camera (`src/render/CameraRig.tsx`) | Planned | 2026-12-20 | 2026-12-20 | TASK-007 |
 | Audio Manager (`src/audio/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-008 |
-| HUD & Screens (`src/ui/`) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
+| HUD & Screens (`src/ui/`) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
 | Persistence & Records (`src/persistence/`) | Planned | 2026-12-20 | 2026-12-20 | TASK-010 |
-| Tests & QA (`src/**/*.test.ts`, smoke checks) | Active | 2026-12-20 | 2026-12-20 | TASK-004 |
+| Tests & QA (`src/**/*.test.ts`, smoke checks) | Active | 2026-12-20 | 2026-12-20 | TASK-005A |
 
 Status values: `Planned`, `Scaffold`, `In Progress`, `Active`, `Deferred`.
 
@@ -96,14 +97,30 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - Browser playtest passed: Start Match -> live serve/AI -> HUD score progression -> mouse aim reticle move -> Esc pause/resume -> match end result overlay -> Rematch reset -> timed Space return (rally reached 4 hits).
 - Deferred: toon scene (`TASK-005`), timing ring + impact frames (`TASK-006`), dynamic camera (`TASK-007`), audio (`TASK-008`), adaptive AI (`TASK-009`), full menu/settings/pause/result UX (`TASK-010`).
 
+### TASK-005A — Playtest Feel Fixes
+
+- `src/game/tuning.ts` — added `RULES.swingLeadMs = 250` / `swingLeadTicks = 30`; `RACKET.contactRadius = 0.40`, `RACKET.aimCounterSteer = 0.62`; snappier racket movement (`maxSpeed 10.5`, `acceleration 75`, `spring 140`, `damping 24`).
+- `src/game/racket.ts` — `isWithinRacketReach(racket, intercept)` hitbox check in the strike plane.
+- `src/game/shot.ts` — `solveMishit`: deterministic weak deflections into the net (`kind: 'net'`) or back onto the hitter's own half (`kind: 'own_half'`).
+- `src/game/engine.ts` — `applyMishit(side)` emits a `hit` event with `grade: 'MISS'`, `tier: 'NORMAL'`, `power: 0.1`, resets hit ownership/bounce state, and lets existing rules award the point to the opponent.
+- `src/game/playerController.ts` — racket target = intercept shifted opposite the aim reticle (`intercept.x − aim.x × aimCounterSteer`); timing graded against `idealSwingTick = contactTick − swingLeadTicks`; contact resolved at `contactTick` only. Outcomes: `hit` (valid timing + hitbox reach), `mishit` (hitbox reach, bad/no timing → `applyMishit`), `missed_ball` (hitbox out of reach → ball passes untouched). New getters `idealSwingTick`, `awaitingContact`, `timingRingVisible`.
+- `src/game/ai.ts` — timing plans now reference `idealSwingTick`; at contact, checks hitbox reach; miss plans shank via `applyMishit` if the racket is in reach, otherwise pass.
+- `src/app/TimingRing.tsx` — `B-08` billboarded ring at the strike-plane intercept: outer ring contracts onto the inner ring at `idealSwingTick`; cyan → gold PERFECT flash → vermilion after; hidden on swing/contact resolution. Small gold Smash-charge ring follows the racket while charging.
+- `src/app/App.tsx` — side-isometric default camera (`[-5.6, 3.6, 1.4]`, fov 40, lookAt `[0, 0.35, 0]`); mounts `TimingRing`.
+- `src/ui/MainMenu.tsx` — removed eyebrow, tagline, and debug-note copy; title + Start Match + How to Play only.
+- `src/ui/ControlsHint.tsx` — Smash/timing-ring copy updated to "release as the timing ring closes" and the gold-flash rule.
+- Tests: `playerController.test.ts` expanded to 19 (hitbox shank, early-miss shank, extreme-aim true miss, aim counter-steer, timing-ring visibility), `engine.test.ts` 11 (mishit + validation), `shot.test.ts` 11 (`solveMishit` net/own-half), `racket.test.ts` 5 (hitbox reach), `ai.test.ts` updated (miss plan shanks). Project total: **112 tests across 16 files**.
+- Browser playtest passed: clean menu, side-isometric live view, strike-zone timing ring visible with contracting outer ring, timed Space return via `idealSwingTick` (rally reached 3 hits), mouse raycast aim at far corner moved the racket target opposite by `-0.446` (`aim.x = 0.72`), clear no-error render.
+- Deferred: green table/white lines/white net/grassland/handleless toon rackets (`TASK-005`), impact frames + timing-ring polish (`TASK-006`), dynamic camera (`TASK-007`), audio (`TASK-008`), adaptive AI (`TASK-009`), full UX (`TASK-010`).
+
 ## System Shape
 
 - **Deterministic core:** Pure TypeScript `MatchEngine` stepped at 120 Hz by `FixedStepAccumulator`. It owns all simulation state, consumes no wall clock, uses a seeded PRNG (`rngState`), and queues typed `GameEvent`s drained via `drainEvents()`. No React, Three.js, or DOM imports in `src/game/`.
 - **Match loop (`TASK-002`):** `ready` counts down, auto-serves, then `rally` runs swept ball/table/net/strike-zone physics and rulings. Points enter `point` for a short pause, then either the next `ready` or `matchEnd`.
-- **Racket & hit model (`TASK-003`):** `PlayerHitController` runs once per fixed tick after `engine.step()`. It owns the player `RacketState`, queues `PlayerCommand`s by tick, predicts the intercept/contact tick from the current ball, moves the racket with bounded auto-position, tracks smash charge, enforces one attempt per incoming ball, grades timing, and submits shots to `MatchEngine.applyHit`. `solveShot` and `resolveImpactTier` own shot arcs, seeded timing error, and tier mapping.
-- **Session orchestration & rival AI (`TASK-004`):** `MatchSession` owns engine + player controller + `AiController` + accumulator. `advance(frameDeltaMs)` steps all actors deterministically and returns ordered events. `AiController` uses a fixed baseline skill profile (`0.5`) with reaction delay, exact intercept prediction, bounded racket movement, and seeded miss/weak/perfect/smash planning; adaptive difficulty is `TASK-009`.
-- **Input adapter & debug loop (`TASK-004`):** `MatchInput` converts canvas mouse rays through the Three.js camera into `raycastAimTarget` and stamps swing/smash commands with `session.nextTick`. `MatchSimulation` drives `session.advance` in R3F `useFrame` and syncs HUD snapshots only on serve/hit/point/matchEnd events. `MatchScene` renders live placeholder actors from session state. `window.__ultimatePingpong.session` exists only in DEV builds.
-- **Presentation (current / planned):** current HUD + placeholder scene + provisional pause/result modals; Impact Director/TimeController (`TASK-006`), Camera Director (`TASK-007`), Audio Manager (`TASK-008`), and toon scene (`TASK-005`) subscribe to session/engine state and events.
+- **Racket & hit model (`TASK-003`, revised `TASK-005A`):** `PlayerHitController` runs once per fixed tick after `engine.step()`. It owns the player `RacketState`, queues `PlayerCommand`s by tick, predicts intercept/contact/`idealSwingTick`, steers the racket to intercept shifted opposite aim, enforces one attempt per ball, and resolves contact at `contactTick`: valid timing + hitbox reach → `applyHit`; bad/no timing + hitbox reach → `applyMishit`; hitbox miss → ball passes untouched. `solveShot`/`solveMishit`/`resolveImpactTier` own shot arcs, seeded timing error, mistimed deflections, and tier mapping.
+- **Session orchestration & rival AI (`TASK-004`, updated `TASK-005A`):** `MatchSession` owns engine + player controller + `AiController` + accumulator. `advance(frameDeltaMs)` steps all actors deterministically and returns ordered events. `AiController` uses fixed skill `0.5`, reaction delay, exact intercept prediction, bounded racket movement, seeded miss/weak/perfect/smash plans timed against `idealSwingTick`, and hitbox-checked contact (valid hits via `applyHit`, miss plans shank via `applyMishit` when in reach). Adaptive difficulty is `TASK-009`.
+- **Input adapter & debug loop (`TASK-004`–`TASK-005A`):** `MatchInput` converts canvas mouse rays through the side-isometric Three.js camera into `raycastAimTarget` and stamps swing/smash commands with `session.nextTick`. `MatchSimulation` drives `session.advance` in R3F `useFrame` and syncs HUD snapshots only on serve/hit/point/matchEnd events. `MatchScene` renders live placeholder actors; `TimingRing` renders strike-zone and Smash-charge rings. `window.__ultimatePingpong.session` exists only in DEV builds.
+- **Presentation (current / planned):** side-isometric default camera, HUD, placeholder scene, timing rings, provisional pause/result modals; Impact Director/TimeController (`TASK-006`), Camera Director (`TASK-007`), Audio Manager (`TASK-008`), and toon scene (`TASK-005`) subscribe to session/engine state and events.
 - **State split:** `MatchSession` owns simulation state and racket states; Zustand holds only the event-driven UI snapshot (`phase`, scores, rally, server, AI intensity, winner, paused, screen); R3F components read the session directly in `useFrame` and never cause per-frame React state updates.
 - **Timing:** `freezeMs` (monochrome freeze) -> color burst -> `hitStopMs` resume; Perfect Counter adds 140 ms at 0.25×. Durations live in one tuning module.
 
@@ -131,14 +148,14 @@ locks/          local-only ACTIVE.lock (.gitkeep committed)
 | `B-02` | 3D | Ball, trail, shadow | `src/app/MatchScene.tsx` placeholder ball + shadow; `src/render/Ball.tsx` in TASK-005 |
 | `B-03` | 3D | Player racket and swing animation | `src/app/MatchScene.tsx` placeholder; `src/render/PlayerRacket.tsx` in TASK-005 |
 | `B-04` | 3D | Rival racket and swing animation | `src/app/MatchScene.tsx` placeholder; `src/render/RivalRacket.tsx` in TASK-005 |
-| `B-05` | 3D | Camera rig and shot director | static Canvas camera in TASK-004; `src/render/CameraRig.tsx` in TASK-007 |
+| `B-05` | 3D | Camera rig and shot director | static side-isometric camera in `src/app/App.tsx` (TASK-005A); `src/render/CameraRig.tsx` in TASK-007 |
 | `B-06` | 3D/Post | Impact FX, monochrome frame, shards, speed lines | `src/render/ImpactLayer.tsx` (TASK-006) |
 | `B-07` | DOM HUD | Score, pips, rally count, serve indicator | `src/ui/ScoreHud.tsx` |
-| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring | placeholder reticle in `src/app/MatchScene.tsx` + model in `src/game/aim.ts`, `playerController.ts`; full files in TASK-006 |
+| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring | reticle placeholder in `src/app/MatchScene.tsx`; rings in `src/app/TimingRing.tsx`; model in `src/game/aim.ts`, `playerController.ts` |
 | `B-09` | DOM HUD | Impact callout banner | `src/ui/ImpactCallout.tsx` (TASK-006) |
 | `B-10` | DOM HUD | AI intensity meter | `src/ui/AiIntensityMeter.tsx` (fixed baseline 50% until TASK-009) |
 | `B-11` | DOM Overlay | Pause and settings panel | provisional modal in `src/ui/MatchOverlay.tsx`; `src/ui/PausePanel.tsx` in TASK-010 |
-| `B-12` | DOM Screen | Main menu | `src/ui/MainMenu.tsx` |
+| `B-12` | DOM Screen | Main menu (title + Start Match + How to Play only) | `src/ui/MainMenu.tsx` |
 | `B-13` | DOM Screen | Match result | provisional modal in `src/ui/MatchOverlay.tsx`; `src/ui/MatchResult.tsx` in TASK-010 |
 | `B-14` | DOM Overlay | Controls hint, serve hint, how-to-play | `src/ui/ControlsHint.tsx` |
 

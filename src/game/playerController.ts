@@ -1,8 +1,8 @@
 import { clampAimTarget } from './aim';
 import type { MatchEngine } from './engine';
 import { predictIntercept } from './prediction';
-import { createRacket, setRacketTarget, stepRacket } from './racket';
-import { gradeTiming, smashPowerFromCharge, VALID_WINDOW_TICKS } from './timing';
+import { createRacket, isWithinRacketReach, setRacketTarget, stepRacket } from './racket';
+import { gradeTiming, smashPowerFromCharge } from './timing';
 import { RACKET, RULES, SIMULATION } from './tuning';
 import type {
   HitEvent,
@@ -24,11 +24,13 @@ interface SwingAttempt {
   chargeMs: number;
 }
 
+export type AttemptOutcome = 'hit' | 'mishit' | 'missed_ball';
+
 export interface AttemptResolution {
   grade: TimingGrade;
   shot: ShotType;
-  wasWhiff: boolean;
-  atTick: number;
+  outcome: AttemptOutcome;
+  atTick: number | null;
   contactTick: number | null;
 }
 
@@ -47,10 +49,16 @@ const DEFAULT_AIM: Vec2 = { x: 0, z: -0.8 };
 /**
  * Player-side racket, aim, and timing model.
  *
+ * - Racket auto-tracks the predicted intercept, shifted opposite the aim
+ *   reticle (`aimCounterSteer`). Pulling aim too far can take the racket off
+ *   the ball and cause a true miss.
+ * - Timing is graded against `idealSwingTick = contactTick - swingLeadTicks`,
+ *   so valid LATE presses still arrive before the physical contact tick.
+ * - At contact, if the ball is inside the racket hitbox:
+ *     valid timing -> engine.applyHit; bad/no timing -> engine.applyMishit.
+ *   If the ball is outside the hitbox, it passes the racket untouched.
+ *
  * Call `update(engine)` once per fixed tick, immediately after `engine.step()`.
- * Inputs are queued with `queueCommand`; swing commands are tick-stamped and
- * resolved against the predicted ideal contact tick. One swing attempt is
- * allowed per incoming ball.
  */
 export class PlayerHitController {
   readonly racket: RacketState;
@@ -61,10 +69,10 @@ export class PlayerHitController {
   private smashDownTick: number | null = null;
   private incomingKey: number | null = null;
   private contactTick: number | null = null;
+  private swingTick: number | null = null;
   private intercept: Vec3 | null = null;
   private attemptTaken = false;
   private attemptResolved = false;
-  private incomingExpired = false;
   private pendingAttempt: SwingAttempt | null = null;
   private followThroughTicks = 0;
 
@@ -74,12 +82,17 @@ export class PlayerHitController {
     this.aim = clampAimTarget('player', options.aim ?? DEFAULT_AIM);
   }
 
-  /** Predicted ideal contact tick for the current incoming ball, if known. */
+  /** Predicted physical contact tick for the current incoming ball. */
   get idealContactTick(): number | null {
     return this.contactTick;
   }
 
-  /** Predicted strike-plane intercept for the current incoming ball, if known. */
+  /** Tick the timing ring closes / the player should press (contactTick - swingLead). */
+  get idealSwingTick(): number | null {
+    return this.swingTick;
+  }
+
+  /** Predicted strike-plane intercept for the current incoming ball. */
   get interceptPoint(): Vec3 | null {
     return this.intercept ? { ...this.intercept } : null;
   }
@@ -87,6 +100,16 @@ export class PlayerHitController {
   /** True once the single swing attempt for the current incoming ball is used. */
   get swingTaken(): boolean {
     return this.attemptTaken;
+  }
+
+  /** True while an incoming ball is still awaiting its contact tick. */
+  get awaitingContact(): boolean {
+    return this.incomingKey !== null && this.contactTick !== null && !this.attemptResolved;
+  }
+
+  /** Whether the strike-zone timing ring should be visible this tick. */
+  get timingRingVisible(): boolean {
+    return this.awaitingContact && !this.attemptTaken && this.intercept !== null;
   }
 
   setAim(target: Vec2): void {
@@ -106,42 +129,43 @@ export class PlayerHitController {
     const state = engine.state;
     const isIncoming = this.isIncoming(state);
 
-    // 1. Track the incoming ball and predict its strike-plane intercept.
+    // 1. Track the incoming ball and predict its intercept and contact tick.
     if (isIncoming) {
       if (this.incomingKey !== state.rallyCount) {
         this.incomingKey = state.rallyCount;
         this.contactTick = null;
+        this.swingTick = null;
         this.intercept = null;
         this.attemptTaken = false;
         this.attemptResolved = false;
-        this.incomingExpired = false;
         this.pendingAttempt = null;
       }
 
-      if (this.contactTick === null && !this.incomingExpired) {
+      if (this.contactTick === null) {
         const prediction = predictIntercept(state.ball, 'player');
         if (prediction) {
           this.contactTick = state.tick + prediction.ticksUntil;
+          this.swingTick = this.contactTick - RULES.swingLeadTicks;
           this.intercept = prediction.position;
         }
       }
     } else {
       this.incomingKey = null;
       this.contactTick = null;
+      this.swingTick = null;
       this.intercept = null;
       this.attemptTaken = false;
       this.attemptResolved = false;
-      this.incomingExpired = false;
       this.pendingAttempt = null;
     }
 
     // 2. Process tick-stamped commands that are due.
     this.processDueCommands(engine);
 
-    // 3. Swing timer and smash charge indicator.
+    // 3. Follow-through timer and smash charge indicator.
     if (this.followThroughTicks > 0) {
       this.followThroughTicks -= 1;
-      if (this.followThroughTicks === 0 && this.pendingAttempt === null) {
+      if (this.followThroughTicks === 0 && this.racket.swing === 'followThrough') {
         this.racket.swing = 'idle';
       }
     }
@@ -153,31 +177,25 @@ export class PlayerHitController {
       this.racket.smashChargeMs = 0;
     }
 
-    // 4. Resolve a pending attempt once its timing can be judged.
-    this.evaluatePendingAttempt(engine, result);
-
-    // 5. Expire the incoming ball if no attempt lands inside the late window.
-    if (
-      isIncoming &&
-      !this.attemptTaken &&
-      !this.incomingExpired &&
-      this.contactTick !== null &&
-      state.tick - this.contactTick > VALID_WINDOW_TICKS
-    ) {
-      this.incomingExpired = true;
-      this.attemptResolved = true;
-    }
-
-    // 6. Auto-position the racket toward the intercept (or back to idle).
+    // 4. Auto-position the racket: intercept shifted opposite the aim reticle.
     if (this.autoPosition) {
       const tracking =
-        isIncoming &&
-        !this.attemptResolved &&
-        !this.incomingExpired &&
-        this.intercept !== null;
-      setRacketTarget(this.racket, tracking ? this.intercept : null);
+        isIncoming && !this.attemptResolved && this.intercept !== null;
+      if (tracking && this.intercept) {
+        const steered: Vec3 = {
+          x: this.intercept.x - this.aim.x * RACKET.aimCounterSteer,
+          y: this.intercept.y,
+          z: this.intercept.z,
+        };
+        setRacketTarget(this.racket, steered);
+      } else {
+        setRacketTarget(this.racket, null);
+      }
     }
     stepRacket(this.racket, SIMULATION.fixedDt);
+
+    // 5. Resolve racket/ball contact at the physical contact tick.
+    this.resolveContactIfDue(engine, result);
 
     return result;
   }
@@ -191,12 +209,7 @@ export class PlayerHitController {
   }
 
   private canAttempt(state: Readonly<MatchState>): boolean {
-    return (
-      this.isIncoming(state) &&
-      !this.attemptTaken &&
-      !this.incomingExpired &&
-      !this.attemptResolved
-    );
+    return this.isIncoming(state) && !this.attemptTaken && !this.attemptResolved;
   }
 
   private processDueCommands(engine: MatchEngine): void {
@@ -271,47 +284,65 @@ export class PlayerHitController {
   private registerAttempt(attempt: SwingAttempt): void {
     this.attemptTaken = true;
     this.pendingAttempt = attempt;
-    this.racket.swing =
-      this.contactTick !== null && attempt.atTick >= this.contactTick
-        ? 'strike'
-        : 'windup';
+    this.racket.swing = 'windup';
   }
 
-  private evaluatePendingAttempt(
+  private resolveContactIfDue(
     engine: MatchEngine,
     result: PlayerUpdateResult,
   ): void {
-    const attempt = this.pendingAttempt;
-    if (!attempt) {
+    if (this.attemptResolved || this.contactTick === null) {
       return;
     }
 
     const state = engine.state;
+    if (state.tick < this.contactTick) {
+      return;
+    }
+
+    const attempt = this.pendingAttempt;
     const contactTick = this.contactTick;
+    const idealSwingTick = this.swingTick ?? contactTick;
+    const grade: TimingGrade = attempt
+      ? gradeTiming(attempt.atTick, idealSwingTick).grade
+      : 'MISS';
+    const racketContact =
+      this.intercept !== null && isWithinRacketReach(this.racket, this.intercept);
 
-    if (contactTick === null) {
-      // No legal intercept exists for this ball (e.g., it is going out or into the net).
-      this.resolveWhiff(attempt, 'MISS', null, result);
-      return;
-    }
+    this.pendingAttempt = null;
+    this.attemptResolved = true;
 
-    const timing = gradeTiming(attempt.atTick, contactTick);
-    if (timing.grade === 'MISS') {
-      this.resolveWhiff(attempt, 'MISS', contactTick, result);
-      return;
-    }
-
-    if (attempt.atTick < contactTick && state.tick < contactTick) {
-      // Early/Good/Perfect pre-swing: hold until the ideal contact tick.
-      return;
-    }
-
-    if (!this.isIncoming(state)) {
-      this.resolveWhiff(attempt, timing.grade, contactTick, result);
+    if (!racketContact) {
+      // Racket was pulled away or could not reach: ball passes untouched.
+      if (attempt) {
+        this.racket.swing = 'strike';
+        this.startFollowThrough();
+      }
+      result.resolution = {
+        grade: attempt ? grade : 'MISS',
+        shot: attempt?.kind === 'smash' ? 'SMASH' : 'RETURN',
+        outcome: 'missed_ball',
+        atTick: attempt?.atTick ?? null,
+        contactTick,
+      };
       return;
     }
 
     this.racket.swing = 'strike';
+
+    if (!attempt || grade === 'MISS') {
+      const mishit = engine.applyMishit('player');
+      this.startFollowThrough();
+      result.hit = mishit;
+      result.resolution = {
+        grade: 'MISS',
+        shot: 'RETURN',
+        outcome: 'mishit',
+        atTick: attempt?.atTick ?? null,
+        contactTick,
+      };
+      return;
+    }
 
     let shot: ShotType = attempt.kind === 'smash' ? 'SMASH' : 'RETURN';
     let tier: ImpactTier | undefined;
@@ -320,8 +351,8 @@ export class PlayerHitController {
     if (attempt.kind === 'smash') {
       const weakSmash =
         attempt.chargeMs < RULES.smashMinChargeMs ||
-        timing.grade === 'EARLY' ||
-        timing.grade === 'LATE';
+        grade === 'EARLY' ||
+        grade === 'LATE';
       if (weakSmash) {
         shot = 'RETURN';
         tier = 'NORMAL';
@@ -334,41 +365,20 @@ export class PlayerHitController {
       side: 'player',
       aimTarget: this.aim,
       shot,
-      grade: timing.grade,
+      grade,
       tier,
       power,
     });
 
-    this.pendingAttempt = null;
-    this.attemptResolved = true;
+    this.startFollowThrough();
     result.hit = hit;
     result.resolution = {
-      grade: timing.grade,
-      shot,
-      wasWhiff: hit === null,
-      atTick: attempt.atTick,
-      contactTick,
-    };
-    this.startFollowThrough();
-  }
-
-  private resolveWhiff(
-    attempt: SwingAttempt,
-    grade: TimingGrade,
-    contactTick: number | null,
-    result: PlayerUpdateResult,
-  ): void {
-    this.pendingAttempt = null;
-    this.attemptResolved = true;
-    result.resolution = {
       grade,
-      shot: attempt.kind === 'smash' ? 'SMASH' : 'RETURN',
-      wasWhiff: true,
+      shot,
+      outcome: hit ? 'hit' : 'missed_ball',
       atTick: attempt.atTick,
       contactTick,
     };
-    this.racket.swing = 'strike';
-    this.startFollowThrough();
   }
 
   private startFollowThrough(): void {

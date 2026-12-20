@@ -62,11 +62,11 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
         </div>
         <div>
           <dt>Hold RMB / Shift</dt>
-          <dd>Charge a Smash, then release at contact. Charge scales power.</dd>
+          <dd>Charge a Smash, then release as the timing ring closes. Charge scales power.</dd>
         </div>
         <div>
           <dt>Timing ring</dt>
-          <dd>Press or release inside the white band for a PERFECT hit.</dd>
+          <dd>The outer circle contracts onto the inner circle as the swing window opens. Press or release in the gold flash for a PERFECT hit.</dd>
         </div>
         <div>
           <dt>Perfect Counter</dt>

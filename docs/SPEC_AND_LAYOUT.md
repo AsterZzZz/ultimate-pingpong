@@ -29,30 +29,32 @@
 
 | Input | Action |
 |---|---|
-| Mouse movement | Moves the aim reticle on the rival half, clamped to a legal target zone |
-| Left click / Space | Swing — timing judged on press |
-| Hold + release right click / Shift | Smash — charge >= 120 ms, release at contact; charge scales power |
+| Mouse movement | Moves the aim reticle on the rival half; the racket counter-steers opposite the reticle |
+| Left click / Space | Swing — timing judged on press against the timing-ring close |
+| Hold + release right click / Shift | Smash — charge >= 120 ms, release when the timing ring closes; charge scales power |
 | Esc / P | Pause |
 
 ### Timing & Hit Grades
 
-Ideal contact time is `tHit`.
+Ideal swing time is `tSwing = contactTick − 250 ms` (the moment the timing ring closes; physical racket contact happens 250 ms later at `contactTick`).
 
-| Grade | Window around `tHit` | Result |
+| Grade | Window around `tSwing` | Result |
 |---|---|---|
 | PERFECT | ±50 ms | Maximum accuracy/power; qualifies for Perfect Return or Perfect Counter |
 | GOOD | ±130 ms | Clean return; valid Smash window |
 | EARLY / LATE | ±230 ms | Weak return with seeded aim error |
-| MISS / WHIFF | Beyond ±230 ms, or no swing | Ball passes; point to rival |
+| MISS | Beyond ±230 ms, or no swing | Racket hitbox contact → weak shank (net or own half); racket out of reach → ball passes |
 
-One swing attempt per incoming ball prevents mashing. A Smash released outside GOOD/PERFECT becomes a weak return; outside the valid window it is a whiff.
+One swing attempt per incoming ball prevents mashing. A Smash released outside GOOD/PERFECT becomes a weak return. A mistimed contact is still a physical hit — it shanks into the net or the hitter's own half. The ball only passes untouched when the racket hitbox is out of position.
 
-**Resolved hit model (`TASK-003`):**
-- Ideal contact tick is when the ball crosses the receiver's strike plane after one valid bounce; `predictIntercept` matches the simulation tick and intercept exactly.
-- Taps and Smash releases are tick-stamped and queued. Early/Good/Perfect pre-swings wait for the ideal contact tick; late swings resolve at their input tick while the ball is still live. The miss line is at `z = ±3.5` so the full late window can complete before the point resolves (floor contact may still end it first).
+**Resolved hit model (`TASK-003`, revised in `TASK-005A`):**
+- Ideal contact tick is when the ball crosses the receiver's strike plane after one valid bounce; `predictIntercept` matches the simulation tick and intercept exactly. Timing is graded against `idealSwingTick = contactTick − RULES.swingLeadTicks` (30 ticks = 250 ms), so valid LATE presses still arrive before physical contact.
+- Racket auto-position target = intercept with `x` shifted opposite the aim reticle: `intercept.x − aim.x × RACKET.aimCounterSteer` (0.62). With `RACKET.contactRadius` = 0.40, extreme aim can pull the racket off the ball and cause a true miss.
+- At `contactTick`: racket hitbox overlaps the intercept → physical contact; valid timing returns via `applyHit`, bad/no timing shanks via `applyMishit`. Hitbox does not overlap → ball passes untouched. One swing attempt per ball.
 - Smash requires ≥120 ms charge and a GOOD/PERFECT release; charge maps to power 0.6–1.0. Under-charged or EARLY/LATE Smash releases become a weak RETURN with `NORMAL` tier.
 - Aim is clamped to `x ±0.72`, depth `0.4–1.25` on the opponent half. GOOD/PERFECT shots are clamped and arc-assisted to clear the net. EARLY/LATE shots take seeded placement error (wider bounds allowing out) and lose power.
 - Impact-tier mapping: player PERFECT Return vs non-Smash → `PERFECT_RETURN`; player PERFECT Return vs incoming Smash → `PERFECT_COUNTER`; player Smash → `SMASH`; rival Smash → `RIVAL_SMASH`; otherwise `NORMAL`.
+- **Mishit (`applyMishit`):** emits a `hit` event with `grade: 'MISS'`, `tier: 'NORMAL'`, `power: 0.1`; the ball is struck softly into the net (`kind: 'net'`) or back onto the hitter's own half (`kind: 'own_half'`), so the opponent wins the point. Deterministic via the engine RNG.
 
 ### Special Hits
 - **Perfect Return:** PERFECT-timed Return against a non-Smash ball. Slight speed and accuracy boost; short impact frame.
@@ -61,10 +63,12 @@ One swing attempt per incoming ball prevents mashing. A Smash released outside G
 - **Rival Smash:** AI Smash gets a short monochrome telegraph frame and "RIVAL SMASH!" callout to warn the player. No extended side cutaway, so the incoming ball stays readable.
 
 ### Racket Auto-Positioning
-- The racket predicts the ball's intercept point in the player's strike zone after the first bounce.
+- The racket predicts the ball's intercept point in the player's strike zone after the first bounce, then counter-steers opposite the aim reticle.
 - It moves toward that point with capped speed and acceleration — no teleporting — and returns to an idle hover when no ball is incoming.
-- The player never steers the racket directly; the player owns timing and aim.
-- Racket animation: anticipation lean, wind-up, snap at contact, squash/stretch, overshoot, recoil, and afterimage smear frames.
+- The player never steers the racket directly; the player owns timing and aim. Aiming far to one side pulls the racket to the other, trading placement for contact safety.
+- Collision: a ball inside the racket hitbox at `contactTick` always makes physical contact (valid return or shank); outside the hitbox it passes, creating a true missed-ball fail.
+- Racket visual: floating head only, no handle (TASK-005); handles may return later as extra detail. Animation: anticipation lean, wind-up, snap at contact, squash/stretch, overshoot, recoil, and afterimage smear frames.
+- **Timing ring (`B-08`):** a billboarded ring at the strike-plane intercept; outer circle contracts onto the inner circle at `idealSwingTick`; cyan = approaching, gold flash = PERFECT window, vermilion = past PERFECT. A small gold ring on the racket grows while charging a Smash. Hidden once the player swings or contact resolves.
 
 ## 3. Architecture & Core Flow
 
@@ -295,24 +299,27 @@ export type GameEvent =
   | { type: 'matchEnd'; winner: Side; score: Record<Side, number>; tick: number };
 ```
 
-**Engine, hit-model & session contract (`TASK-002`–`TASK-004`):**
+**Engine, hit-model & session contract (`TASK-002`–`TASK-005A`):**
 - `FixedStepAccumulator.advance(frameDeltaMs, step)` runs fixed 120 Hz steps (max 5 per frame, 250 ms frame-delta clamp) and returns `{ steps, alpha }` for render interpolation.
 - `MatchEngine.step()` advances exactly one fixed tick. `MatchEngine.drainEvents()` returns and clears queued `GameEvent`s.
 - `MatchEngine.applyHit(input)` validates ownership/bounce state, rejects `MISS`, converts weak Smash releases to weak RETURN, calls `solveShot` for aim clamping, seeded EARLY/LATE error, net-clearance arcs, speed/power/spin, and resolves `tier` via `resolveImpactTier` when not supplied.
-- `PlayerHitController.update(engine)` runs once per fixed tick after `engine.step()`. It owns the model side of `B-08`: tick-stamped command queue, aim clamping, predicted intercept and contact tick, bounded racket auto-position, smash charge, one swing attempt per incoming ball, and timing resolution.
+- `MatchEngine.applyMishit(side)` handles physical contact with bad/no timing: validates ownership/bounce state, calls `solveMishit` (net or own-half weak deflection), emits a `hit` event with `grade: 'MISS'`, `tier: 'NORMAL'`, `power: 0.1`.
+- `PlayerHitController.update(engine)` runs once per fixed tick after `engine.step()`. It owns the model side of `B-08`: tick-stamped command queue, aim clamping, predicted intercept/contact tick and `idealSwingTick` (`contactTick − 250 ms`), opposite aim counter-steer on the racket target, hitbox check at contact, smash charge, one swing attempt per incoming ball, timing resolution, and `applyHit` / `applyMishit` submission. Exposes `idealSwingTick`, `interceptPoint`, `awaitingContact`, and `timingRingVisible` for the timing ring.
 - `MatchSession` (pure TS) owns `MatchEngine`, `PlayerHitController`, `AiController`, and `FixedStepAccumulator`. `advance(frameDeltaMs)` steps engine → player → rival → drains events; `queuePlayerCommand`, `nextTick`, and `reset(seed)` serve the app layer.
-- `AiController.update(engine)` waits for its reaction delay, predicts the intercept, auto-positions the rival racket, and executes a seeded plan (miss / weak early-late / good / perfect / smash) through `engine.applyHit`.
+- `AiController.update(engine)` waits for its reaction delay, predicts the intercept, auto-positions the rival racket, and executes a seeded plan (`miss` / weak early-late / good / perfect / smash) at `idealSwingTick = contactTick − swingLeadTicks`; at contact it requires hitbox reach, calls `applyHit` for valid timing, and `applyMishit` for a missed plan.
 - `predictIntercept(ball, side)` forward-simulates the exact ball physics and matches the engine's `strikeZone` tick/intercept.
 - `raycastAimTarget(origin, direction, side)` intersects a world-space mouse ray with the reticle plane and clamps to the opponent's legal target zone.
 - The same seed plus the same input stream produces identical state and events; all randomness comes from `rngState` via Mulberry32.
 
-**Debug-loop wiring (`TASK-004`):**
+**Debug-loop wiring (`TASK-004`–`TASK-005A`):**
 - `src/app/MatchSimulation.tsx` drives `session.advance(delta * 1000)` inside R3F `useFrame`, resets the session per `matchId`, and pushes event-driven HUD snapshots (`serve`, `hit`, `point`, `matchEnd`) into Zustand — never per-frame React state.
 - `src/app/MatchInput.tsx` attaches live listeners: canvas pointermove → Three.js camera ray → `raycastAimTarget`; LMB/Space → tick-stamped `swingDown`; RMB/Shift → `smashDown`/`smashUp`; Esc/P → pause toggle; window blur releases a held smash.
 - `src/app/MatchScene.tsx` renders live placeholder table, net, ball, table shadow, rackets (`B-01`–`B-04`), and a placeholder aim reticle (`B-08`) directly from session state in `useFrame`.
+- `src/app/TimingRing.tsx` implements the `B-08` strike-zone timing ring (outer ring contracts onto inner at `idealSwingTick`; cyan → gold PERFECT flash → vermilion) plus a small gold Smash-charge ring on the racket.
+- `src/app/App.tsx` uses the side-isometric default camera (`[-5.6, 3.6, 1.4]`, fov 40, lookAt `[0, 0.35, 0]`). `MainMenu` has no eyebrow/tagline/debug-note copy.
 - `src/ui/MatchOverlay.tsx` composes live `B-07`/`B-10`/`B-14` plus provisional minimal `B-11` pause and `B-13` result overlays with Rematch/Menu actions.
 - A DEV-only bridge exposes `window.__ultimatePingpong.session` for the debug loop and browser smoke tests; it is never attached in production builds.
-- Deferred: toon arena/rackets (TASK-005), timing ring + impact frames (TASK-006), dynamic camera shots (TASK-007), audio (TASK-008), adaptive AI (TASK-009), full menu/settings/pause/result UX (TASK-010).
+- Deferred: green table/white net/grassland/handleless toon rackets (TASK-005), impact frames + timing-ring polish (TASK-006), dynamic camera shots (TASK-007), audio (TASK-008), adaptive AI (TASK-009), full menu/settings/pause/result UX (TASK-010).
 
 ### Physics & Arcade Assist
 - Fixed **120 Hz** simulation with an accumulator; render interpolation for smoothness; max 5 steps per frame.
@@ -326,15 +333,17 @@ export type GameEvent =
 
 **Implemented world model (`TASK-002`):**
 - Table: top surface `y = 0`, half-width `0.9`, half-length `1.5`, net height `0.18`, floor `y = -0.75`, ball radius `0.05`.
-- Strike plane: `z = ±1.95`; miss line: `z = ±3.5` (extended in TASK-003 so the full 230 ms late window can complete before the ball leaves play; floor contact may still resolve a missed return first). A valid return requires exactly one bounce on the receiver's half; a `strikeZone` event fires when the ball crosses the receiver's strike plane after a valid bounce.
-- Point reasons: `out`, `net`, `floor`, `second_bounce`, `own_half`, `whiff`. Floor contact after a valid bounce is a missed return (`floor`); crossing the miss line without a return is `whiff`; failing to land on the table is `out`.
+- Strike plane: `z = ±1.95`; miss line: `z = ±3.5` (resolves balls that pass untouched; floor contact may resolve a missed return first). A valid return requires exactly one bounce on the receiver's half; a `strikeZone` event fires when the ball crosses the receiver's strike plane after a valid bounce.
+- Swing timing (`TASK-005A`): `RULES.swingLeadMs = 250` (`swingLeadTicks = 30`); timing grades use `idealSwingTick = contactTick − 30`; swing/contact resolution happens at `contactTick`.
+- Racket hitbox (`TASK-005A`): `RACKET.contactRadius = 0.40`; opposite aim steering `RACKET.aimCounterSteer = 0.62`; racket movement `maxSpeed 10.5`, `acceleration 75`, `spring 140`, `damping 24`.
+- Point reasons: `out`, `net`, `floor`, `second_bounce`, `own_half`, `whiff`. Floor contact after a valid bounce is a missed return (`floor`); crossing the miss line without a return is `whiff`; failing to land on the table is `out`; a mistimed racket contact resolves as `net` or `own_half`.
 - Serves auto-launch after an 800 ms ready countdown (96 ticks), alternate every 2 points, and count as rally hit 1. Point pauses last 600 ms (72 ticks).
 - Deterministic serve variation comes from the seeded RNG; the fixed-step engine has no wall-clock dependency.
 - All numbers live in `src/game/tuning.ts` (`SIMULATION`, `TABLE`, `PHYSICS`, `RULES`, `RACKET`, `AI`).
 
 ### Adaptive AI
 
-**TASK-004 baseline:** `AiController` uses a fixed skill profile (default `AI.baseSkill = 0.5`): reaction delay ~20 ticks (~167 ms), seeded miss/weak/perfect/smash probabilities derived linearly from `skill`, exact intercept prediction, bounded racket auto-position, and regular `engine.applyHit` shots. It never reads player input or alters physics. Difficulty is not adaptive yet; the HUD shows the profile skill (50%). `TASK-009` adds the performance metrics and bounded adaptive scalar below.
+**TASK-004/005A baseline:** `AiController` uses a fixed skill profile (default `AI.baseSkill = 0.5`): reaction delay ~20 ticks (~167 ms), seeded miss/weak/perfect/smash probabilities derived linearly from `skill` (timed against `idealSwingTick`), exact intercept prediction, bounded racket auto-position, and a hitbox check at contact. Valid plans use `engine.applyHit`; a `miss` plan that still meets the racket hitbox uses `engine.applyMishit`; if the racket is out of reach the ball passes untouched. It never reads player input or alters physics. Difficulty is not adaptive yet; the HUD shows the profile skill (50%). `TASK-009` adds the performance metrics and bounded adaptive scalar below.
 
 The target adaptive AI perceives through delay and noise; it never reads player input or changes ball physics directly.
 
@@ -395,14 +404,14 @@ Every major component gets a stable Block ID. Code files carry the matching head
 | `B-02` | 3D | Ball, trail, shadow | `src/app/MatchScene.tsx` (placeholder ball + shadow; toon `src/render/Ball.tsx` in TASK-005) |
 | `B-03` | 3D | Player racket and swing animation | `src/app/MatchScene.tsx` (placeholder; `src/render/PlayerRacket.tsx` in TASK-005) |
 | `B-04` | 3D | Rival racket and swing animation | `src/app/MatchScene.tsx` (placeholder; `src/render/RivalRacket.tsx` in TASK-005) |
-| `B-05` | 3D | Camera rig and shot director | static Canvas camera in TASK-004; dynamic `src/render/CameraRig.tsx` in TASK-007 |
+| `B-05` | 3D | Camera rig and shot director | static side-isometric Canvas camera in `src/app/App.tsx` (TASK-005A); dynamic `src/render/CameraRig.tsx` in TASK-007 |
 | `B-06` | 3D/Post | Impact FX, monochrome frame, shards, speed lines | `src/render/ImpactLayer.tsx` (TASK-006) |
 | `B-07` | DOM HUD | Score, pips, rally count, serve indicator | `src/ui/ScoreHud.tsx` |
-| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring at strike zone | placeholder reticle in `src/app/MatchScene.tsx`; model in `src/game/aim.ts`, `src/game/playerController.ts`; full `AimReticle.tsx`/`TimingRing.tsx` in TASK-006 |
+| `B-08` | 3D/DOM | Aim reticle on rival half + timing ring at strike zone | reticle placeholder in `src/app/MatchScene.tsx`; rings in `src/app/TimingRing.tsx`; model in `src/game/aim.ts`, `src/game/playerController.ts`; polish in TASK-006 |
 | `B-09` | DOM HUD | Impact callout banner | `src/ui/ImpactCallout.tsx` (TASK-006) |
 | `B-10` | DOM HUD | AI intensity meter | `src/ui/AiIntensityMeter.tsx` (shows fixed baseline skill 50% until TASK-009) |
 | `B-11` | DOM Overlay | Pause and settings panel | provisional pause modal in `src/ui/MatchOverlay.tsx`; full `src/ui/PausePanel.tsx` in TASK-010 |
-| `B-12` | DOM Screen | Main menu | `src/ui/MainMenu.tsx` |
+| `B-12` | DOM Screen | Main menu (title + Start Match + How to Play; no eyebrow/tagline/debug note) | `src/ui/MainMenu.tsx` |
 | `B-13` | DOM Screen | Match result | provisional result modal in `src/ui/MatchOverlay.tsx`; full `src/ui/MatchResult.tsx` in TASK-010 |
 | `B-14` | DOM Overlay | Controls hint, serve hint, how-to-play | `src/ui/ControlsHint.tsx` |
 
@@ -410,20 +419,18 @@ Every major component gets a stable Block ID. Code files carry the matching head
 
 ```text
 +----------------------------------------------------------------------+
-| [B-12 MAIN MENU]                        (background: [B-01] showcase) |
+| [B-12 MAIN MENU]                        (background: [B-01] grassland)|
 |                                                                      |
 |                        ULTIMATE PINGPONG                             |
-|                     "EVERY HIT IS A CUTSCENE"                        |
 |                                                                      |
 |                        [ START MATCH ]                               |
 |                        [ HOW TO PLAY ]  -> B-14                      |
-|                        [ SETTINGS ]     -> B-11                      |
 |                                                                      |
-|              BEST WIN STREAK: 3   ·   TOTAL WINS: 12                 |
+|       (Settings + best-streak stats arrive with full UX in TASK-010) |
 +----------------------------------------------------------------------+
 ```
 
-### Gameplay HUD — Default Behind-Paddle View
+### Gameplay HUD — Default Side-Isometric View
 
 ```text
 +----------------------------------------------------------------------+
@@ -432,14 +439,12 @@ Every major component gets a stable Block ID. Code files carry the matching head
 |                      RALLY 04          SERVE: YOU                    |
 |                                          [B-10 AI INTENSITY ▮▮▮▯▯]   |
 |                                                                      |
-|                    [B-01 ARENA + TABLE + NET]                        |
-|                    [B-04 RIVAL RACKET — far end]                     |
-|                                                                      |
+|   [B-04 RIVAL RACKET — left]   [B-01 GREEN TABLE + WHITE NET]        |
+|                                [B-03 PLAYER RACKET — right]          |
 |                   [B-08 AIM RETICLE on rival half]                   |
 |                                                                      |
-|                    [B-02 BALL + trail + shadow]                      |
-|                   [B-08 TIMING RING at strike zone]                  |
-|                 [B-03 PLAYER RACKET — auto-positioned]               |
+|                    [B-02 BALL + shadow]                              |
+|              [B-08 TIMING RING at player strike intercept]           |
 |                                                                      |
 | [B-14 HINT: MOUSE aim · CLICK/SPACE swing · HOLD RMB/SHIFT smash]    |
 +----------------------------------------------------------------------+
@@ -462,12 +467,11 @@ Every major component gets a stable Block ID. Code files carry the matching head
 ```
 
 ### Camera Shots & Safety
-- **Default:** `BEHIND_PLAY` — over-the-shoulder, slightly elevated, gentle lateral follow and breathing sway.
-- **`HIGH_3Q`:** smooth blend when the ball is high/near the net, improving depth readability.
-- **`IMPACT_SIDE`:** low side close-up at contact; entered only under the monochrome frame cover for Smash/Perfect Counter.
-- **`POINT_ORBIT`:** short slow arc after a point; continues into the result screen.
-- **`MENU_SHOWCASE`:** slow drift around the table behind the menu.
-- **Safety:** the ball must stay inside a safe screen rectangle; shots violating it blend out or adjust aim early. Hard cuts happen only during impact-frame cover or point/match transitions. Reduced Motion disables shake and cutaways.
+- **Default (`TASK-005A`):** `SIDE_ISO` — elevated side view from the −X side looking at the table center (camera ≈ `[-5.6, 3.6, 1.4]`, fov 40, lookAt `[0, 0.35, 0]`). The table length reads roughly horizontally, both rackets and the player's strike-zone timing ring stay unobstructed, and mouse aim rays are cast from this camera.
+- **`IMPACT_CLOSE` (`TASK-007`):** dramatic close-up under the monochrome frame for Smash/Perfect Counter, then back to `SIDE_ISO`.
+- **`POINT_ORBIT` (`TASK-007`):** short slow arc after a point; continues into the result screen.
+- **`MENU_SHOWCASE`:** slow drift around the grassland table behind the menu.
+- **Safety:** the ball must stay inside a safe screen rectangle; shots violating it blend out or adjust aim early. Hard cuts happen only during impact-frame cover or point/match transitions. Reduced Motion disables shake and cutaways. The behind-paddle camera is retired in favor of the side-isometric base.
 
 ### Pause & Settings — `B-11`
 

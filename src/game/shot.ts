@@ -27,6 +27,23 @@ export interface ShotSolution {
   netClearanceY: number;
 }
 
+export type MishitKind = 'net' | 'own_half';
+
+export interface MishitRequest {
+  from: Vec3;
+  side: Side;
+  kindRoll: number;
+  lateralRoll: number;
+  depthRoll: number;
+}
+
+export interface MishitSolution {
+  kind: MishitKind;
+  target: Vec3;
+  velocity: Vec3;
+  spin: Vec3;
+}
+
 const NET_CLEARANCE_ITERATIONS = 12;
 
 function getArcHeightAtNet(
@@ -150,5 +167,48 @@ export function solveShot(request: ShotRequest): ShotSolution {
     flightTime,
     isSmash: shot === 'SMASH' || tier === 'PERFECT_COUNTER',
     netClearanceY,
+  };
+}
+
+/**
+ * Mistimed racket contact: the ball is still struck, but weakly and off-line.
+ * Outcomes are deliberately losing: into the net or back onto the hitter's own half.
+ */
+export function solveMishit(request: MishitRequest): MishitSolution {
+  const { from, side, kindRoll, lateralRoll, depthRoll } = request;
+  const kind: MishitKind = kindRoll < 0.55 ? 'net' : 'own_half';
+  const lateral = (clamp(lateralRoll, 0, 1) * 2 - 1) * 0.42;
+  const depth = clamp(depthRoll, 0, 1);
+
+  let target: Vec3;
+  let flightTime: number;
+
+  if (kind === 'net') {
+    target = {
+      x: clamp(from.x + lateral, -TABLE.halfWidth + 0.1, TABLE.halfWidth - 0.1),
+      y: TABLE.topY + TABLE.netHeight * 0.45,
+      z: 0,
+    };
+    flightTime = 0.55;
+  } else {
+    const ownDepth = 0.75 + depth * 0.45;
+    target = {
+      x: clamp(from.x + lateral, -TABLE.halfWidth + 0.1, TABLE.halfWidth - 0.1),
+      y: TABLE.topY + TABLE.ballRadius,
+      z: (side === 'player' ? 1 : -1) * ownDepth,
+    };
+    flightTime = 0.62;
+  }
+
+  const velocity = solveBallisticVelocity(from, target, flightTime, PHYSICS.gravity);
+  return {
+    kind,
+    target,
+    velocity,
+    spin: {
+      x: Math.sign(velocity.z) * 0.3,
+      y: 0,
+      z: 0,
+    },
   };
 }

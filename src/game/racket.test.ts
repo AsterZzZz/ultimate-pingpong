@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createRacket, setRacketTarget, stepRacket } from './racket';
+import {
+  createRacket,
+  isWithinRacketReach,
+  setRacketTarget,
+  stepRacket,
+} from './racket';
 import { RACKET, TABLE } from './tuning';
 
 describe('racket auto-positioning', () => {
@@ -60,6 +65,36 @@ describe('racket auto-positioning', () => {
     expect(Math.abs(racket.pos.y - 1.4)).toBeLessThan(0.03);
     expect(racket.pos.z).toBe(TABLE.strikeZoneZ);
     expect(racket.vel.z).toBe(0);
+  });
+
+  it('checks hitbox reach in the strike plane against the contact radius', () => {
+    const racket = createRacket('player');
+    const planeZ = TABLE.strikeZoneZ;
+
+    expect(
+      isWithinRacketReach(racket, { x: 0.2, y: RACKET.idleY, z: planeZ }),
+    ).toBe(true);
+    expect(
+      isWithinRacketReach(racket, {
+        x: RACKET.contactRadius - 0.01,
+        y: RACKET.idleY,
+        z: planeZ,
+      }),
+    ).toBe(true);
+    expect(
+      isWithinRacketReach(racket, {
+        x: RACKET.contactRadius + 0.02,
+        y: RACKET.idleY,
+        z: planeZ,
+      }),
+    ).toBe(false);
+    expect(
+      isWithinRacketReach(racket, {
+        x: 0,
+        y: RACKET.idleY + RACKET.contactRadius + 0.02,
+        z: planeZ,
+      }),
+    ).toBe(false);
   });
 
   it('returns to idle when the target is cleared', () => {

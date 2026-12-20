@@ -311,6 +311,46 @@ describe('MatchEngine', () => {
     expect(engine.state.rallyCount).toBe(2);
   });
 
+  it('applies a mishit on racket contact and awards the point to the opponent', () => {
+    const engine = new MatchEngine({ seed: 7, readyTicks: 1, pointPauseTicks: 1 });
+    collectSteps(engine, 1);
+    stepUntil(engine, (event) => event.type === 'bounce');
+    stepUntil(engine, (event) => event.type === 'strikeZone');
+
+    const mishit = engine.applyMishit('rival');
+    expect(mishit).toMatchObject({
+      side: 'rival',
+      grade: 'MISS',
+      tier: 'NORMAL',
+      shot: 'RETURN',
+      power: 0.1,
+    });
+    expect(engine.state.ball.lastHitter).toBe('rival');
+    expect(engine.state.ball.isSmash).toBe(false);
+    expect(engine.state.rallyCount).toBe(2);
+
+    const pointEvents = stepUntil(engine, (event) => event.type === 'point', 400);
+    const point = pointEvents.find((event) => event.type === 'point');
+    expect(point).toMatchObject({ winner: 'player', score: { player: 1, rival: 0 } });
+    if (point?.type === 'point') {
+      expect(['net', 'own_half']).toContain(point.reason);
+    }
+  });
+
+  it('rejects mishits outside a valid rally or from the wrong side', () => {
+    const engine = new MatchEngine({ seed: 7, readyTicks: 1, pointPauseTicks: 1 });
+    expect(engine.applyMishit('rival')).toBeNull();
+
+    collectSteps(engine, 1);
+    expect(engine.applyMishit('player')).toBeNull();
+
+    stepUntil(engine, (event) => event.type === 'bounce');
+    stepUntil(engine, (event) => event.type === 'strikeZone');
+    expect(engine.applyMishit('player')).toBeNull();
+    expect(engine.applyMishit('rival')).not.toBeNull();
+    expect(engine.applyMishit('rival')).toBeNull();
+  });
+
   it('reset restores the initial ready state and clears queued events', () => {
     const engine = new MatchEngine({ seed: 11, readyTicks: 1, pointPauseTicks: 1 });
     collectSteps(engine, 60);

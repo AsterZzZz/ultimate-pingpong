@@ -33,11 +33,15 @@ function createRig(options: { seed?: number; initialServer?: Side; aim?: Vec2 } 
     throw new Error('Test rig expected an incoming serve prediction');
   }
 
+  const contactTick = engine.state.tick + prediction.ticksUntil;
+  const idealSwingTick = contactTick - RULES.swingLeadTicks;
+
   return {
     engine,
     controller,
     prediction,
-    idealTick: engine.state.tick + prediction.ticksUntil,
+    contactTick,
+    idealSwingTick,
   };
 }
 
@@ -50,7 +54,7 @@ interface RunResult {
 function runUntilResolved(
   engine: MatchEngine,
   controller: PlayerHitController,
-  maxTicks = 500,
+  maxTicks = 600,
 ): RunResult {
   let hit: HitEvent | null = null;
   let resolution: AttemptResolution | null = null;
@@ -71,18 +75,44 @@ function runUntilResolved(
   return { hit, resolution, events };
 }
 
-describe('PlayerHitController', () => {
-  it('auto-positions toward the predicted intercept and returns to idle after the point', () => {
-    const { engine, controller, prediction, idealTick } = createRig();
+function runUntilPoint(
+  engine: MatchEngine,
+  controller: PlayerHitController,
+  maxTicks = 800,
+): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (let index = 0; index < maxTicks; index += 1) {
+    engine.step();
+    controller.update(engine);
+    const tickEvents = engine.drainEvents();
+    events.push(...tickEvents);
+    if (tickEvents.some((event) => event.type === 'point')) {
+      return events;
+    }
+  }
+  throw new Error('Point was not resolved within the tick budget');
+}
 
-    expect(controller.idealContactTick).toBe(idealTick);
+describe('PlayerHitController', () => {
+  it('auto-positions toward the intercept shifted opposite the aim reticle and returns to idle', () => {
+    const { engine, controller, prediction, contactTick, idealSwingTick } = createRig();
+
+    expect(controller.idealContactTick).toBe(contactTick);
+    expect(controller.idealSwingTick).toBe(idealSwingTick);
     expect(controller.interceptPoint).not.toBeNull();
     expect(controller.racket.target.z).toBe(TABLE.strikeZoneZ);
 
-    const expectedX = Math.min(Math.max(prediction.position.x, -RACKET.reachX), RACKET.reachX);
-    const expectedY = Math.min(Math.max(prediction.position.y, RACKET.minY), RACKET.maxY);
-    expect(controller.racket.target.x).toBeCloseTo(expectedX, 8);
-    expect(controller.racket.target.y).toBeCloseTo(expectedY, 8);
+    const aim = controller.aim;
+    const steeredX = Math.min(
+      Math.max(prediction.position.x - aim.x * RACKET.aimCounterSteer, -RACKET.reachX),
+      RACKET.reachX,
+    );
+    const steeredY = Math.min(
+      Math.max(prediction.position.y, RACKET.minY),
+      RACKET.maxY,
+    );
+    expect(controller.racket.target.x).toBeCloseTo(steeredX, 8);
+    expect(controller.racket.target.y).toBeCloseTo(steeredY, 8);
 
     const distanceToTarget = () =>
       Math.hypot(
@@ -98,7 +128,7 @@ describe('PlayerHitController', () => {
     }
     expect(distanceToTarget()).toBeLessThan(initialDistance);
 
-    for (let index = 0; index < 400 && engine.state.phase === 'rally'; index += 1) {
+    for (let index = 0; index < 600 && engine.state.phase === 'rally'; index += 1) {
       engine.step();
       controller.update(engine);
       engine.drainEvents();
@@ -107,6 +137,26 @@ describe('PlayerHitController', () => {
     expect(engine.state.phase).toBe('point');
     expect(controller.racket.target.x).toBe(0);
     expect(controller.racket.target.y).toBe(RACKET.idleY);
+  });
+
+  it('shifts the racket opposite the aim reticle as aim changes', () => {
+    const { engine, controller, prediction } = createRig({ aim: { x: 0, z: -0.8 } });
+    controller.update(engine);
+    const targetAtCenter = controller.racket.target.x;
+    expect(targetAtCenter).toBeCloseTo(prediction.position.x, 3);
+
+    controller.setAim({ x: 0.6, z: -0.8 });
+    controller.update(engine);
+    const targetAtRightAim = controller.racket.target.x;
+
+    expect(targetAtRightAim).toBeCloseTo(
+      Math.min(
+        Math.max(prediction.position.x - 0.6 * RACKET.aimCounterSteer, -RACKET.reachX),
+        RACKET.reachX,
+      ),
+      3,
+    );
+    expect(targetAtRightAim).toBeLessThan(targetAtCenter);
   });
 
   const returnCases: { offset: number; grade: TimingGrade; tier: ImpactTier }[] = [
@@ -119,19 +169,18 @@ describe('PlayerHitController', () => {
   ];
 
   it.each(returnCases)(
-    'resolves a return at $offset ticks from contact as $grade',
+    'resolves a return at $offset ticks from ideal swing time as $grade',
     ({ offset, grade, tier }) => {
-      const { engine, controller, idealTick } = createRig();
-      controller.queueCommand({ type: 'swingDown', atTick: idealTick + offset });
+      const { engine, controller, contactTick, idealSwingTick } = createRig();
+      controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick + offset });
 
       const result = runUntilResolved(engine, controller);
 
-      expect(result.resolution).not.toBeNull();
       expect(result.resolution).toMatchObject({
         grade,
         shot: 'RETURN',
-        wasWhiff: false,
-        contactTick: idealTick,
+        outcome: 'hit',
+        contactTick,
       });
       expect(result.hit).toMatchObject({ side: 'player', shot: 'RETURN', grade, tier });
       expect(engine.state.ball.lastHitter).toBe('player');
@@ -143,31 +192,90 @@ describe('PlayerHitController', () => {
     },
   );
 
-  it('consumes swings outside the valid window as miss/whiff attempts', () => {
-    const earlyRig = createRig();
-    earlyRig.controller.queueCommand({ type: 'swingDown', atTick: earlyRig.idealTick - 30 });
-    const early = runUntilResolved(earlyRig.engine, earlyRig.controller);
+  it('shanks weakly without input when the racket hitbox meets the ball', () => {
+    const { engine, controller, contactTick } = createRig();
 
-    expect(early.hit).toBeNull();
-    expect(early.resolution).toMatchObject({ grade: 'MISS', wasWhiff: true });
-    expect(earlyRig.engine.state.ball.lastHitter).toBe('rival');
+    const result = runUntilResolved(engine, controller);
 
-    const lateRig = createRig();
-    lateRig.controller.queueCommand({ type: 'swingDown', atTick: lateRig.idealTick + 28 });
-    const late = runUntilResolved(lateRig.engine, lateRig.controller);
+    expect(result.resolution).toMatchObject({
+      grade: 'MISS',
+      shot: 'RETURN',
+      outcome: 'mishit',
+      contactTick,
+    });
+    expect(result.hit).toMatchObject({
+      side: 'player',
+      grade: 'MISS',
+      tier: 'NORMAL',
+      shot: 'RETURN',
+    });
+    expect(engine.state.ball.lastHitter).toBe('player');
 
-    expect(late.hit).toBeNull();
-    expect(late.resolution).toMatchObject({ grade: 'MISS', wasWhiff: true });
-    expect(lateRig.engine.state.ball.lastHitter).toBe('rival');
+    const events = runUntilPoint(engine, controller);
+    const point = events.find((event) => event.type === 'point');
+    expect(point).toMatchObject({ winner: 'rival' });
+    if (point?.type === 'point') {
+      expect(['net', 'own_half']).toContain(point.reason);
+    }
+  });
+
+  it('shanks instead of whiffing when a swing is far outside the timing window', () => {
+    const { engine, controller, contactTick, idealSwingTick } = createRig();
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 30 });
+
+    const result = runUntilResolved(engine, controller);
+
+    expect(result.resolution).toMatchObject({
+      grade: 'MISS',
+      shot: 'RETURN',
+      outcome: 'mishit',
+      contactTick,
+    });
+    expect(result.hit).toMatchObject({ side: 'player', grade: 'MISS', tier: 'NORMAL' });
+
+    const events = runUntilPoint(engine, controller);
+    expect(events.find((event) => event.type === 'point')).toMatchObject({
+      winner: 'rival',
+    });
+  });
+
+  it('lets the ball pass untouched when extreme aim pulls the racket out of the hitbox', () => {
+    const { engine, controller, contactTick, idealSwingTick, prediction } = createRig({
+      aim: { x: 0.72, z: -0.8 },
+    });
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 6 });
+
+    const result = runUntilResolved(engine, controller);
+
+    expect(result.hit).toBeNull();
+    expect(result.resolution).toMatchObject({
+      grade: 'PERFECT',
+      shot: 'RETURN',
+      outcome: 'missed_ball',
+      contactTick,
+    });
+    expect(engine.state.ball.lastHitter).toBe('rival');
+    expect(
+      Math.abs(controller.racket.pos.x - prediction.position.x),
+    ).toBeGreaterThan(RACKET.contactRadius);
+
+    const events = runUntilPoint(engine, controller);
+    expect(events.find((event) => event.type === 'point')).toMatchObject({
+      winner: 'rival',
+    });
   });
 
   it('allows only one swing attempt per incoming ball', () => {
-    const { engine, controller, idealTick } = createRig();
-    controller.queueCommand({ type: 'swingDown', atTick: idealTick - 6 });
-    controller.queueCommand({ type: 'swingDown', atTick: idealTick + 6 });
+    const { engine, controller, contactTick, idealSwingTick } = createRig();
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 6 });
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick + 6 });
 
     const result = runUntilResolved(engine, controller);
-    expect(result.resolution?.grade).toBe('PERFECT');
+    expect(result.resolution).toMatchObject({
+      grade: 'PERFECT',
+      outcome: 'hit',
+      contactTick,
+    });
     expect(result.hit).not.toBeNull();
 
     for (let index = 0; index < 20; index += 1) {
@@ -178,18 +286,22 @@ describe('PlayerHitController', () => {
     }
   });
 
-  it('resolves a charged SMASH released at contact and scales power by charge', () => {
-    const { engine, controller, idealTick } = createRig();
-    controller.queueCommand({ type: 'smashDown', atTick: idealTick - 24 });
-    controller.queueCommand({ type: 'smashUp', atTick: idealTick });
+  it('resolves a charged SMASH released at the ideal swing tick and scales power by charge', () => {
+    const { engine, controller, idealSwingTick } = createRig();
+    controller.queueCommand({ type: 'smashDown', atTick: idealSwingTick - 24 });
+    controller.queueCommand({ type: 'smashUp', atTick: idealSwingTick });
 
     const result = runUntilResolved(engine, controller);
-    const expectedPower = 0.6 + 0.4 * ((200 - RULES.smashMinChargeMs) / (RULES.smashMaxChargeMs - RULES.smashMinChargeMs));
+    const expectedPower =
+      0.6 +
+      0.4 *
+        ((200 - RULES.smashMinChargeMs) /
+          (RULES.smashMaxChargeMs - RULES.smashMinChargeMs));
 
     expect(result.resolution).toMatchObject({
       grade: 'PERFECT',
       shot: 'SMASH',
-      wasWhiff: false,
+      outcome: 'hit',
     });
     expect(result.hit).toMatchObject({
       side: 'player',
@@ -202,16 +314,16 @@ describe('PlayerHitController', () => {
   });
 
   it('converts a late Smash release into a weak RETURN', () => {
-    const { engine, controller, idealTick } = createRig();
-    controller.queueCommand({ type: 'smashDown', atTick: idealTick - 60 });
-    controller.queueCommand({ type: 'smashUp', atTick: idealTick + 20 });
+    const { engine, controller, idealSwingTick } = createRig();
+    controller.queueCommand({ type: 'smashDown', atTick: idealSwingTick - 60 });
+    controller.queueCommand({ type: 'smashUp', atTick: idealSwingTick + 20 });
 
     const result = runUntilResolved(engine, controller);
 
     expect(result.resolution).toMatchObject({
       grade: 'LATE',
       shot: 'RETURN',
-      wasWhiff: false,
+      outcome: 'hit',
     });
     expect(result.hit).toMatchObject({
       side: 'player',
@@ -223,16 +335,16 @@ describe('PlayerHitController', () => {
   });
 
   it('treats an under-charged Smash release as a weak RETURN', () => {
-    const { engine, controller, idealTick } = createRig();
-    controller.queueCommand({ type: 'smashDown', atTick: idealTick - 8 });
-    controller.queueCommand({ type: 'smashUp', atTick: idealTick });
+    const { engine, controller, idealSwingTick } = createRig();
+    controller.queueCommand({ type: 'smashDown', atTick: idealSwingTick - 8 });
+    controller.queueCommand({ type: 'smashUp', atTick: idealSwingTick });
 
     const result = runUntilResolved(engine, controller);
 
     expect(result.resolution).toMatchObject({
       grade: 'PERFECT',
       shot: 'RETURN',
-      wasWhiff: false,
+      outcome: 'hit',
     });
     expect(result.hit).toMatchObject({
       side: 'player',
@@ -244,8 +356,8 @@ describe('PlayerHitController', () => {
   });
 
   it('tracks smash charge while held and caps it at the tuning maximum', () => {
-    const { engine, controller, idealTick } = createRig();
-    const downTick = idealTick - 80;
+    const { engine, controller, idealSwingTick } = createRig();
+    const downTick = idealSwingTick - 80;
     controller.queueCommand({ type: 'smashDown', atTick: downTick });
 
     for (let index = 0; index < 400 && engine.state.tick < downTick + 20; index += 1) {
@@ -304,14 +416,15 @@ describe('PlayerHitController', () => {
     expect(prediction).not.toBeNull();
     if (!prediction) return;
 
-    const idealTick = engine.state.tick + prediction.ticksUntil;
-    controller.queueCommand({ type: 'swingDown', atTick: idealTick - 6 });
+    const contactTick = engine.state.tick + prediction.ticksUntil;
+    const idealSwingTick = contactTick - RULES.swingLeadTicks;
+    controller.queueCommand({ type: 'swingDown', atTick: idealSwingTick - 6 });
 
     const result = runUntilResolved(engine, controller);
     expect(result.resolution).toMatchObject({
       grade: 'PERFECT',
       shot: 'RETURN',
-      wasWhiff: false,
+      outcome: 'hit',
     });
     expect(result.hit).toMatchObject({
       side: 'player',
@@ -322,6 +435,24 @@ describe('PlayerHitController', () => {
       power: 1,
     });
     expect(engine.state.ball.isSmash).toBe(true);
+  });
+
+  it('exposes the timing ring only while awaiting a swing and intercept exists', () => {
+    const { engine, controller } = createRig();
+    expect(controller.timingRingVisible).toBe(true);
+    expect(controller.awaitingContact).toBe(true);
+
+    controller.queueCommand({ type: 'swingDown', atTick: controller.idealSwingTick ?? 0 });
+    for (let index = 0; index < 200 && controller.awaitingContact; index += 1) {
+      engine.step();
+      controller.update(engine);
+      engine.drainEvents();
+      if (controller.swingTaken) {
+        expect(controller.timingRingVisible).toBe(false);
+      }
+    }
+    expect(controller.awaitingContact).toBe(false);
+    expect(controller.timingRingVisible).toBe(false);
   });
 
   it('clamps controller aim to the legal opponent zone', () => {

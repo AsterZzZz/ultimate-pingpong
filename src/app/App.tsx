@@ -6,6 +6,7 @@ import { MatchOverlay } from '../ui/MatchOverlay';
 import { MatchInput } from './MatchInput';
 import { MatchScene } from './MatchScene';
 import { MatchSimulation } from './MatchSimulation';
+import { TimingRing } from './TimingRing';
 import { useDevDebugBridge } from './debugBridge';
 import { useUiStore } from './store';
 
@@ -19,7 +20,7 @@ export function App() {
       <div className="scene-layer" aria-hidden="true">
         <Canvas
           dpr={[1, 2]}
-          camera={{ position: [0, 2.6, 5.4], fov: 42 }}
+          camera={{ position: [-5.6, 3.6, 1.4], fov: 40 }}
           gl={{ antialias: true }}
           onCreated={({ camera }) => {
             camera.lookAt(0, 0.35, 0);
@@ -27,6 +28,7 @@ export function App() {
         >
           <MatchSimulation session={session} />
           <MatchScene session={session} />
+          <TimingRing session={session} />
           <MatchInput session={session} />
         </Canvas>
       </div>

@@ -133,7 +133,7 @@ describe('AiController', () => {
     expect(result.engine.state.ball.lastHitter).toBe('rival');
   });
 
-  it('skips the swing and concedes the point when its plan misses', () => {
+  it('shanks the ball and concedes the point when its plan misses', () => {
     const engine = new MatchEngine({
       seed: 42,
       initialServer: 'player',
@@ -145,6 +145,7 @@ describe('AiController', () => {
       profile: { ...goodReturnProfile, missChance: 1 },
     });
     const events: GameEvent[] = [];
+    const hits: HitEvent[] = [];
 
     engine.step();
     events.push(...engine.drainEvents());
@@ -154,8 +155,18 @@ describe('AiController', () => {
       engine.step();
       const result = ai.update(engine);
       events.push(...engine.drainEvents());
-      expect(result.hit).toBeNull();
+      if (result.hit) {
+        hits.push(result.hit);
+      }
     }
+
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({
+      side: 'rival',
+      grade: 'MISS',
+      tier: 'NORMAL',
+      shot: 'RETURN',
+    });
 
     const point = events.find((event) => event.type === 'point');
     expect(point).toMatchObject({
@@ -163,7 +174,9 @@ describe('AiController', () => {
       winner: 'player',
       score: { player: 1, rival: 0 },
     });
-    expect(engine.state.ball.lastHitter).toBe('player');
+    if (point?.type === 'point') {
+      expect(['net', 'own_half']).toContain(point.reason);
+    }
   });
 
   it('only starts tracking the intercept after reacting', () => {

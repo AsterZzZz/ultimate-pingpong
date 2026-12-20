@@ -18,7 +18,7 @@ import {
   resolveImpactTier,
   serverForPoint,
 } from './rules';
-import { solveShot } from './shot';
+import { solveMishit, solveShot } from './shot';
 import { PHYSICS, RULES, SIMULATION, TABLE } from './tuning';
 import type {
   BallState,
@@ -206,6 +206,64 @@ export class MatchEngine {
     ball.isSmash = solution.isSmash;
     ball.strikeZonePassed = false;
     ball.power = solution.power;
+
+    this.matchState.rallyCount += 1;
+    this.emit({ type: 'hit', hit });
+    return hit;
+  }
+
+  /**
+   * Mistimed racket contact (no valid swing timing, but the racket hitbox met
+   * the ball). The ball is still struck, weakly, into the net or the hitter's
+   * own half. Emits a `hit` event with grade `MISS` and `NORMAL` tier.
+   */
+  applyMishit(side: Side): HitEvent | null {
+    const ball = this.matchState.ball;
+    const lastHitter = ball.lastHitter;
+
+    if (this.matchState.phase !== 'rally' || !ball.live || !lastHitter) {
+      return null;
+    }
+    if (side === lastHitter) {
+      return null;
+    }
+    if (ball.bouncesSinceHit !== 1 || ball.lastBounceSide !== side) {
+      return null;
+    }
+
+    const incomingSmash = ball.isSmash;
+    const solution = solveMishit({
+      from: ball.pos,
+      side,
+      kindRoll: this.randomValue(),
+      lateralRoll: this.randomValue(),
+      depthRoll: this.randomValue(),
+    });
+
+    const hit: HitEvent = {
+      tick: this.matchState.tick,
+      side,
+      shot: 'RETURN',
+      grade: 'MISS',
+      tier: 'NORMAL',
+      power: 0.1,
+      contact: { ...ball.pos },
+      aimTarget: { ...solution.target },
+      incomingSmash,
+    };
+
+    ball.vel.x = solution.velocity.x;
+    ball.vel.y = solution.velocity.y;
+    ball.vel.z = solution.velocity.z;
+    ball.spin.x = solution.spin.x;
+    ball.spin.y = solution.spin.y;
+    ball.spin.z = solution.spin.z;
+    ball.lastHitter = side;
+    ball.bouncesSinceHit = 0;
+    ball.lastBounceSide = null;
+    ball.isSmash = false;
+    ball.strikeZonePassed = false;
+    ball.power = 0.1;
 
     this.matchState.rallyCount += 1;
     this.emit({ type: 'hit', hit });

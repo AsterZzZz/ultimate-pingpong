@@ -20,6 +20,16 @@ export function createRacket(side: Side): RacketState {
 }
 
 /**
+ * True when the ball's strike-plane intercept overlaps the racket hitbox.
+ * The racket and intercept share the same z plane, so reach is measured in x/y.
+ */
+export function isWithinRacketReach(racket: RacketState, intercept: Vec3): boolean {
+  const dx = racket.pos.x - intercept.x;
+  const dy = racket.pos.y - intercept.y;
+  return Math.hypot(dx, dy) <= RACKET.contactRadius;
+}
+
+/**
  * Sets the racket's auto-position target from a predicted intercept point.
  * Passing null returns the racket to its idle hover on the strike plane.
  */

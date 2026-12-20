@@ -1,6 +1,7 @@
 const READY_DURATION_MS = 800;
 const POINT_PAUSE_MS = 600;
 const VALID_WINDOW_MS = 230;
+const SWING_LEAD_MS = 250;
 
 export const SIMULATION = {
   hz: 120,
@@ -79,6 +80,8 @@ export const RULES = {
   perfectWindowMs: 50,
   goodWindowMs: 130,
   validWindowMs: VALID_WINDOW_MS,
+  swingLeadMs: SWING_LEAD_MS,
+  swingLeadTicks: Math.round((SWING_LEAD_MS * SIMULATION.hz) / 1000),
   smashMinChargeMs: 120,
   smashMaxChargeMs: 500,
 } as const;
@@ -88,10 +91,12 @@ export const RACKET = {
   minY: 0.15,
   maxY: 1.85,
   reachX: 1.7,
-  maxSpeed: 9.5,
-  acceleration: 60,
-  spring: 120,
-  damping: 22,
+  contactRadius: 0.4,
+  aimCounterSteer: 0.62,
+  maxSpeed: 10.5,
+  acceleration: 75,
+  spring: 140,
+  damping: 24,
   followThroughTicks: 14,
 } as const;
 

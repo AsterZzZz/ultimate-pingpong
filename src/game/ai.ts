@@ -1,7 +1,12 @@
 import type { MatchEngine } from './engine';
 import { clamp, lerp } from './math';
 import { predictIntercept } from './prediction';
-import { createRacket, setRacketTarget, stepRacket } from './racket';
+import {
+  createRacket,
+  isWithinRacketReach,
+  setRacketTarget,
+  stepRacket,
+} from './racket';
 import { createRngState, nextRandom } from './rng';
 import {
   GOOD_WINDOW_TICKS,
@@ -10,7 +15,7 @@ import {
   smashPowerFromCharge,
   VALID_WINDOW_TICKS,
 } from './timing';
-import { AI, RACKET, SIMULATION } from './tuning';
+import { AI, RACKET, RULES, SIMULATION } from './tuning';
 import type {
   AiProfile,
   HitEvent,
@@ -133,17 +138,18 @@ export class AiController {
       }
     }
 
-    if (this.plan && !this.resolved) {
+    if (this.plan && !this.resolved && state.tick >= this.plan.contactTick) {
       const plan = this.plan;
-      const resolveTick = plan.miss
-        ? plan.contactTick
-        : Math.max(plan.contactTick, plan.swingTick);
+      this.resolved = true;
+      this.racket.swing = 'strike';
 
-      if (state.tick >= resolveTick) {
-        this.resolved = true;
-        this.racket.swing = 'strike';
+      const racketContact =
+        this.intercept !== null && isWithinRacketReach(this.racket, this.intercept);
 
-        if (!plan.miss) {
+      if (racketContact) {
+        if (plan.miss) {
+          result.hit = engine.applyMishit('rival');
+        } else {
           result.hit = engine.applyHit({
             side: 'rival',
             aimTarget: plan.aimTarget,
@@ -152,10 +158,10 @@ export class AiController {
             power: plan.shot === 'SMASH' ? plan.power : undefined,
           });
         }
-
-        this.racket.swing = 'followThrough';
-        this.followThroughTicks = RACKET.followThroughTicks;
       }
+
+      this.racket.swing = 'followThrough';
+      this.followThroughTicks = RACKET.followThroughTicks;
     }
 
     const tracking = !this.resolved && this.plan !== null && this.intercept !== null;
@@ -200,8 +206,9 @@ export class AiController {
       offsetTicks = magnitude === 0 ? 0 : this.random() < 0.5 ? -magnitude : magnitude;
     }
 
-    const swingTick = contactTick + offsetTicks;
-    const grade = gradeTiming(swingTick, contactTick).grade;
+    const idealSwingTick = contactTick - RULES.swingLeadTicks;
+    const swingTick = idealSwingTick + offsetTicks;
+    const grade = gradeTiming(swingTick, idealSwingTick).grade;
     const wantsSmash =
       !weak &&
       (grade === 'GOOD' || grade === 'PERFECT') &&

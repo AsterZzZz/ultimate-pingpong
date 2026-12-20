@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { solveShot } from './shot';
+import { solveMishit, solveShot } from './shot';
 import type { ShotRequest } from './shot';
 import { PHYSICS, TABLE } from './tuning';
 
@@ -146,6 +146,50 @@ describe('solveShot', () => {
     expect(solution.isSmash).toBe(true);
     expect(Math.abs(solution.spin.x)).toBeCloseTo(PHYSICS.hit.spinCounter, 8);
     expect(solution.netClearanceY).toBeGreaterThanOrEqual(minNetY - 1e-6);
+  });
+
+  it('solves a mishit into the net low over the middle of the table', () => {
+    const solution = solveMishit({
+      from: { x: 0.1, y: 0.45, z: TABLE.strikeZoneZ },
+      side: 'player',
+      kindRoll: 0.1,
+      lateralRoll: 0.5,
+      depthRoll: 0.5,
+    });
+
+    expect(solution.kind).toBe('net');
+    expect(solution.target.z).toBe(0);
+    expect(solution.target.y).toBeLessThan(TABLE.netHeight);
+    expect(solution.velocity.z).toBeLessThan(0);
+    expect(Math.abs(solution.target.x)).toBeLessThanOrEqual(TABLE.halfWidth);
+  });
+
+  it('solves a mishit back onto the hitter own half', () => {
+    const player = solveMishit({
+      from: { x: 0.1, y: 0.45, z: TABLE.strikeZoneZ },
+      side: 'player',
+      kindRoll: 0.9,
+      lateralRoll: 1,
+      depthRoll: 0.2,
+    });
+    const rival = solveMishit({
+      from: { x: 0.1, y: 0.45, z: -TABLE.strikeZoneZ },
+      side: 'rival',
+      kindRoll: 0.9,
+      lateralRoll: 0,
+      depthRoll: 0.8,
+    });
+
+    expect(player.kind).toBe('own_half');
+    expect(player.target.z).toBeGreaterThan(0);
+    expect(player.target.z).toBeLessThanOrEqual(TABLE.halfLength);
+    expect(player.target.x).toBeGreaterThan(0.1);
+
+    expect(rival.kind).toBe('own_half');
+    expect(rival.target.z).toBeLessThan(0);
+    expect(rival.target.z).toBeGreaterThanOrEqual(-TABLE.halfLength);
+    expect(rival.target.x).toBeLessThan(0.1);
+    expect(rival.velocity.z).toBeGreaterThan(0);
   });
 
   it('mirrors target half and spin direction for a rival return', () => {
