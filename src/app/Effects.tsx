@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react';
 import { Vector2, Vector3 } from 'three';
 import { ImpactFrameEffect } from '../render/impactFrameEffect';
 import { PostFX } from '../render/PostFX';
+import { getQualityPreset } from '../render/performance';
 import { PostFXEffect, resolvePostFxTier } from '../render/postFxEffect';
 import { useUiStore } from './store';
 import type { ImpactDirector } from './timeController';
@@ -28,6 +29,7 @@ export function Effects({ director }: { director: ImpactDirector }) {
   const camera = useThree((state) => state.camera);
   const reducedMotion = useEffectiveReducedMotion();
   const quality = useUiStore((state) => state.quality);
+  const preset = getQualityPreset(quality);
   const postFxTier = resolvePostFxTier(quality);
   const projected = useMemo(() => new Vector3(), []);
   const focusUv = useMemo(() => new Vector2(0.5, 0.5), []);
@@ -52,7 +54,7 @@ export function Effects({ director }: { director: ImpactDirector }) {
   });
 
   return (
-    <EffectComposer multisampling={quality === 'low' ? 0 : 4}>
+    <EffectComposer multisampling={preset.multisampling}>
       <PostFX ref={postFxRef} />
       <Bloom
         mipmapBlur

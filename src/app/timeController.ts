@@ -36,6 +36,11 @@ export class ImpactDirector {
   private slomoScale = 1;
   private elapsedMs = 0;
   private sequenceId = 0;
+  // TASK-013: reused frame result (zero-GC hot loop).
+  private readonly updateResult: ImpactUpdateResult = {
+    finished: false,
+    finishedTier: null,
+  };
 
   get phase(): ImpactPhase {
     return this.currentPhase;
@@ -156,8 +161,11 @@ export class ImpactDirector {
    * scaling the simulation delta.
    */
   update(deltaMs: number): ImpactUpdateResult {
+    const result = this.updateResult;
     if (!this.active) {
-      return { finished: false, finishedTier: null };
+      result.finished = false;
+      result.finishedTier = null;
+      return result;
     }
 
     if (Number.isFinite(deltaMs) && deltaMs > 0) {
@@ -169,11 +177,15 @@ export class ImpactDirector {
       const finishedTier = this.currentTier;
       this.elapsedMs = total;
       this.currentPhase = 'idle';
-      return { finished: true, finishedTier };
+      result.finished = true;
+      result.finishedTier = finishedTier;
+      return result;
     }
 
     this.recomputePhase();
-    return { finished: false, finishedTier: null };
+    result.finished = false;
+    result.finishedTier = null;
+    return result;
   }
 
   /** Frame delta (ms) to pass to the simulation after this frame's `update`. */

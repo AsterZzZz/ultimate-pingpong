@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import perfectHitUrl from '../assets/audio/melee_parry_success.mp3';
-import type { AudioManager } from '../audio/AudioManager';
+import type { AudioFrameState, AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
 import { getSmashChargeRatio } from '../render/racketPose';
 import { useUiStore } from './store';
@@ -79,20 +79,29 @@ export function AudioController({
   impact: ImpactDirector;
   audio: AudioManager;
 }) {
+  // TASK-013: reusable frame state (no per-frame object allocation).
+  const frameStateRef = useRef<AudioFrameState>({
+    impactActive: false,
+    impactPhase: 'idle',
+    impactTier: 'NORMAL',
+    impactShank: false,
+    impactSequence: 0,
+    chargeRatio: 0,
+  });
+
   useFrame((_, delta) => {
     const ui = useUiStore.getState();
-    const chargeRatio =
+    const frameState = frameStateRef.current;
+    frameState.impactActive = impact.active;
+    frameState.impactPhase = impact.phase;
+    frameState.impactTier = impact.tier;
+    frameState.impactShank = impact.shank;
+    frameState.impactSequence = impact.sequence;
+    frameState.chargeRatio =
       ui.screen === 'match' && !ui.paused
         ? getSmashChargeRatio(session.player.racket)
         : 0;
-    audio.updateFrame(delta, {
-      impactActive: impact.active,
-      impactPhase: impact.phase,
-      impactTier: impact.tier,
-      impactShank: impact.shank,
-      impactSequence: impact.sequence,
-      chargeRatio,
-    });
+    audio.updateFrame(delta, frameState);
   });
 
   return null;

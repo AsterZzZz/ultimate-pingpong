@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CAMERA } from '../game/tuning';
+import { CAMERA, TABLE } from '../game/tuning';
 import {
+  applySceneryClearance,
+  CAMERA_CLEARANCE,
   CameraDirector,
   getBallSafetyBlend,
   pullPoseTowardBase,
@@ -310,5 +312,24 @@ describe('camera safe rectangle', () => {
     expect(partial.position.x).toBeCloseTo((1 + CAMERA.sideIso.position.x) / 2, 5);
     expect(partial.position.y).toBeCloseTo((1 + CAMERA.sideIso.position.y) / 2, 5);
     expect(partial.fov).toBeCloseTo((30 + CAMERA.sideIso.fov) / 2, 5);
+  });
+
+  it('keeps the camera clear of the floor and table/net volume (TASK-013)', () => {
+    const low = { x: -5, y: -1, z: 0 };
+    expect(applySceneryClearance(low)).toBe(true);
+    expect(low.y).toBe(CAMERA_CLEARANCE.minHeight);
+    expect(applySceneryClearance(low)).toBe(false);
+
+    const inside = { x: 0, y: 0.2, z: 0 };
+    expect(applySceneryClearance(inside)).toBe(true);
+    expect(inside.y).toBe(CAMERA_CLEARANCE.tableTopClearance);
+    expect(inside.y).toBeGreaterThan(TABLE.topY + TABLE.netHeight);
+    expect(CAMERA_CLEARANCE.tableTopClearance).toBeGreaterThan(
+      CAMERA_CLEARANCE.minHeight,
+    );
+
+    const outsideTable = { x: TABLE.halfWidth + 1, y: 0.9, z: 0 };
+    expect(applySceneryClearance(outsideTable)).toBe(false);
+    expect(outsideTable.y).toBe(0.9);
   });
 });

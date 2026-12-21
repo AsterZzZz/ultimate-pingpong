@@ -7,6 +7,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import type { QualitySetting } from '../persistence/storage';
+import { resolvePerformanceTier } from './performance';
 
 /**
  * [B-01/B-02/B-03/B-04] Procedural surface textures (`TASK-018`).
@@ -278,7 +279,7 @@ function createTextureSet(tier: TextureQualityTier): SurfaceTextureSet {
 const textureSetCache = new Map<TextureQualityTier, SurfaceTextureSet>();
 
 export function resolveTextureTier(quality: QualitySetting): TextureQualityTier {
-  return quality === 'low' ? 'low' : 'high';
+  return resolvePerformanceTier(quality);
 }
 
 /**

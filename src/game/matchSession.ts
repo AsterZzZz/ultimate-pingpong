@@ -47,6 +47,43 @@ export class MatchSession {
   adaptive: AdaptiveDifficultyTracker | null;
   private readonly options: MatchSessionOptions;
   private readonly accumulator = new FixedStepAccumulator();
+  // TASK-013: reusable frame result/events + bound step callback so `advance`
+  // performs no per-frame allocations on the hot path.
+  private readonly frameEvents: GameEvent[] = [];
+  private readonly advanceResult: MatchAdvanceResult = {
+    steps: 0,
+    alpha: 0,
+    events: this.frameEvents,
+    playerHit: null,
+    rivalHit: null,
+  };
+  private readonly stepCallback = (dtSeconds: number): void => {
+    this.engine.step(dtSeconds);
+
+    const playerResult = this.player.update(this.engine);
+    if (playerResult.hit) {
+      this.advanceResult.playerHit = playerResult.hit;
+    }
+
+    const rivalResult = this.rival.update(this.engine);
+    if (rivalResult.hit) {
+      this.advanceResult.rivalHit = rivalResult.hit;
+    }
+
+    const firstNewEvent = this.frameEvents.length;
+    this.engine.drainEventsInto(this.frameEvents);
+    for (
+      let index = firstNewEvent;
+      index < this.frameEvents.length;
+      index += 1
+    ) {
+      const update =
+        this.adaptive?.processEvent(this.frameEvents[index]) ?? null;
+      if (update) {
+        this.rival.setProfile(createAdaptiveAiProfile(update.difficulty));
+      }
+    }
+  };
 
   constructor(options: MatchSessionOptions = {}) {
     this.options = { ...options };
@@ -81,42 +118,22 @@ export class MatchSession {
     this.adaptive?.reset(this.options.initialDifficulty ?? AI.adaptive.startDifficulty);
     this.rival = this.createRival(seed);
     this.accumulator.reset();
+    this.frameEvents.length = 0;
+    this.advanceResult.playerHit = null;
+    this.advanceResult.rivalHit = null;
   }
 
+  /** Returns a reused result object valid until the next `advance` call. */
   advance(frameDeltaMs: number): MatchAdvanceResult {
-    const events: GameEvent[] = [];
-    let playerHit: HitEvent | null = null;
-    let rivalHit: HitEvent | null = null;
+    const result = this.advanceResult;
+    result.playerHit = null;
+    result.rivalHit = null;
+    this.frameEvents.length = 0;
 
-    const stepResult = this.accumulator.advance(frameDeltaMs, (dtSeconds) => {
-      this.engine.step(dtSeconds);
-
-      const playerResult = this.player.update(this.engine);
-      if (playerResult.hit) {
-        playerHit = playerResult.hit;
-      }
-
-      const rivalResult = this.rival.update(this.engine);
-      if (rivalResult.hit) {
-        rivalHit = rivalResult.hit;
-      }
-
-      for (const event of this.engine.drainEvents()) {
-        const update = this.adaptive?.processEvent(event) ?? null;
-        if (update) {
-          this.rival.setProfile(createAdaptiveAiProfile(update.difficulty));
-        }
-        events.push(event);
-      }
-    });
-
-    return {
-      steps: stepResult.steps,
-      alpha: stepResult.alpha,
-      events,
-      playerHit,
-      rivalHit,
-    };
+    const stepResult = this.accumulator.advance(frameDeltaMs, this.stepCallback);
+    result.steps = stepResult.steps;
+    result.alpha = stepResult.alpha;
+    return result;
   }
 
   private createEngine(seed: number): MatchEngine {

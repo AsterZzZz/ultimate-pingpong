@@ -1,10 +1,11 @@
 import {
-  findNetHit,
-  findPlaneCrossing,
-  findTableBounce,
+  findNetHitInto,
+  findPlaneCrossingInto,
+  findTableBounceInto,
   integrateBall,
   resolveTableBounce,
 } from './physics';
+import type { CollisionPoint } from './physics';
 import { getTableSide } from './rules';
 import { SIMULATION, TABLE } from './tuning';
 import type { BallState, Side, Vec3 } from './types';
@@ -53,19 +54,28 @@ export function predictIntercept(
   const direction: 1 | -1 = side === 'player' ? 1 : -1;
   const floorContactY = TABLE.floorY + TABLE.ballRadius;
 
+  // TASK-013: reusable prediction scratch so the forward simulation loop does
+  // not allocate per simulated tick (only the returned prediction allocates).
+  const prev: Vec3 = { x: 0, y: 0, z: 0 };
+  const netHit: CollisionPoint = { point: { x: 0, y: 0, z: 0 }, fraction: 0 };
+  const tableHit: CollisionPoint = { point: { x: 0, y: 0, z: 0 }, fraction: 0 };
+  const crossing: CollisionPoint = { point: { x: 0, y: 0, z: 0 }, fraction: 0 };
+
   for (let ticks = 1; ticks <= maxTicks; ticks += 1) {
-    const prev: Vec3 = { ...probe.pos };
+    prev.x = probe.pos.x;
+    prev.y = probe.pos.y;
+    prev.z = probe.pos.z;
     integrateBall(probe, SIMULATION.fixedDt);
     const next = probe.pos;
 
-    const netHit = findNetHit(prev, next);
-    const tableHit = findTableBounce(prev, next);
+    const hasNetHit = findNetHitInto(prev, next, netHit);
+    const hasTableHit = findTableBounceInto(prev, next, tableHit);
 
-    if (netHit && (!tableHit || netHit.fraction <= tableHit.fraction)) {
+    if (hasNetHit && (!hasTableHit || netHit.fraction <= tableHit.fraction)) {
       return null;
     }
 
-    if (tableHit) {
+    if (hasTableHit) {
       const bounceSide = getTableSide(tableHit.point.z);
       probe.bouncesSinceHit += 1;
       probe.lastBounceSide = bounceSide;
@@ -84,8 +94,7 @@ export function predictIntercept(
       return null;
     }
 
-    const crossing = findPlaneCrossing(prev, next, planeZ, direction);
-    if (crossing) {
+    if (findPlaneCrossingInto(prev, next, planeZ, direction, crossing)) {
       const validBounce = probe.bouncesSinceHit === 1 && probe.lastBounceSide === side;
       if (!validBounce) {
         return null;
@@ -96,7 +105,11 @@ export function predictIntercept(
       ) {
         return null;
       }
-      return { side, ticksUntil: ticks, position: { ...crossing.point } };
+      return {
+        side,
+        ticksUntil: ticks,
+        position: { x: crossing.point.x, y: crossing.point.y, z: crossing.point.z },
+      };
     }
   }
 

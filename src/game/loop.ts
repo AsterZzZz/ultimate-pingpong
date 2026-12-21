@@ -13,16 +13,22 @@ export interface FixedStepResult {
  */
 export class FixedStepAccumulator {
   private accumulatorSeconds = 0;
+  // TASK-013: reused result object (no per-frame allocation).
+  private readonly result: FixedStepResult = { steps: 0, alpha: 0 };
 
   reset(): void {
     this.accumulatorSeconds = 0;
   }
 
+  /** Returns a reused result object valid until the next `advance` call. */
   advance(frameDeltaMs: number, step: (dtSeconds: number) => void): FixedStepResult {
     const stepSeconds = SIMULATION.fixedDt;
+    const result = this.result;
 
     if (!Number.isFinite(frameDeltaMs) || frameDeltaMs <= 0) {
-      return { steps: 0, alpha: this.getAlpha() };
+      result.steps = 0;
+      result.alpha = this.getAlpha();
+      return result;
     }
 
     const clampedMs = Math.min(frameDeltaMs, SIMULATION.maxFrameDeltaMs);
@@ -47,7 +53,9 @@ export class FixedStepAccumulator {
       this.accumulatorSeconds = 0;
     }
 
-    return { steps, alpha: this.getAlpha() };
+    result.steps = steps;
+    result.alpha = this.getAlpha();
+    return result;
   }
 
   private getAlpha(): number {

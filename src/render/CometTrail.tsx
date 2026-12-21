@@ -10,8 +10,9 @@ import {
   createCometTrailGeometry,
   createCometTrailMaterial,
   getCometTrailDuration,
-  getCometTrailProfile,
+  writeCometTrailProfile,
 } from './cometTrailStyle';
+import type { CometTrailProfile } from './cometTrailStyle';
 
 const POINTS = COMET_TRAIL.ribbonPoints;
 const CAPACITY = COMET_TRAIL.sampleCapacity;
@@ -27,6 +28,7 @@ interface TrailRuntime {
   ribbon: Float32Array;
   smooth: Float32Array;
   lastBallPos: Vector3;
+  profile: CometTrailProfile;
 }
 
 function createTrailRuntime(): TrailRuntime {
@@ -41,6 +43,7 @@ function createTrailRuntime(): TrailRuntime {
     ribbon: new Float32Array(POINTS * 3),
     smooth: new Float32Array(POINTS * 3),
     lastBallPos: new Vector3(),
+    profile: { visible: false, length: 0, intensity: 0, heat: 0 },
   };
 }
 
@@ -113,7 +116,7 @@ export function CometTrail({ session }: { session: MatchSession }) {
     const runtime = runtimeRef.current;
     const ball = sessionRef.current.engine.state.ball;
     const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z);
-    const profile = getCometTrailProfile(speed, ball.power);
+    const profile = writeCometTrailProfile(speed, ball.power, runtime.profile);
 
     if (!(ball.live && ball.isSmash) || !profile.visible) {
       trail.visible = false;

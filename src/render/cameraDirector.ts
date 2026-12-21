@@ -1,4 +1,4 @@
-import { CAMERA } from '../game/tuning';
+import { CAMERA, TABLE } from '../game/tuning';
 import type { ImpactTier, MatchPhase, Vec3 } from '../game/types';
 
 export type CameraScreen = 'menu' | 'match';
@@ -74,6 +74,36 @@ export function getBallSafetyBlend(ndcX: number, ndcY: number): number {
   const overBottom =
     (safety.comfortMinY - ndcY) / (safety.comfortMinY - safety.safeMinY);
   return smoothstep01(Math.max(0, overX, overTop, overBottom));
+}
+
+/**
+ * Scenery clearance guard (`TASK-013`): keeps the camera above the floor and
+ * lifts it over the table/net volume if a shot ever passes inside the padded
+ * table footprint. Current shot poses already sit outside this volume; this
+ * is a cheap allocation-free safety net (no raycasts). Returns true if moved.
+ */
+export const CAMERA_CLEARANCE = {
+  minHeight: 0.55,
+  tablePaddingX: 0.35,
+  tablePaddingZ: 0.35,
+  tableTopClearance: TABLE.topY + TABLE.netHeight + 0.55,
+} as const;
+
+export function applySceneryClearance(position: Vec3): boolean {
+  let adjusted = false;
+  if (position.y < CAMERA_CLEARANCE.minHeight) {
+    position.y = CAMERA_CLEARANCE.minHeight;
+    adjusted = true;
+  }
+  const overTableX =
+    Math.abs(position.x) < TABLE.halfWidth + CAMERA_CLEARANCE.tablePaddingX;
+  const overTableZ =
+    Math.abs(position.z) < TABLE.halfLength + CAMERA_CLEARANCE.tablePaddingZ;
+  if (overTableX && overTableZ && position.y < CAMERA_CLEARANCE.tableTopClearance) {
+    position.y = CAMERA_CLEARANCE.tableTopClearance;
+    adjusted = true;
+  }
+  return adjusted;
 }
 
 /** Blends a pose toward the default SIDE_ISO camera by `blend` in [0, 1]. */

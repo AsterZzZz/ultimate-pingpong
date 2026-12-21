@@ -1,6 +1,7 @@
 import type { Material } from 'three';
 import { createRngState, nextRandom } from '../game/rng';
 import type { QualitySetting } from '../persistence/storage';
+import { resolvePerformanceTier } from './performance';
 
 /**
  * [B-01] Wind & ambient motion (`TASK-019`, render-only).
@@ -148,7 +149,7 @@ export interface MotePose {
 }
 
 export function resolveWindTier(quality: QualitySetting): WindTier {
-  return quality === 'low' ? 'low' : 'high';
+  return resolvePerformanceTier(quality);
 }
 
 /** Reduced Motion disables all wind motion (strength 0). */
@@ -485,10 +486,20 @@ export function applyNetWindShader(
     mode === 'strip'
       ? `float windWeight = clamp(position.y / ${glslFloat(safeHeight)} + 0.5, 0.0, 1.0);\n      windWeight *= windWeight;`
       : 'float windWeight = 1.0;';
+  // TASK-013: net strips are instanced; include the instance translation in
+  // the spatial phase so each strip flutters out of step with its neighbors.
+  const baseXGlsl =
+    mode === 'strip'
+      ? `float windBaseX = position.x;
+    #ifdef USE_INSTANCING
+      windBaseX += instanceMatrix[3].x;
+    #endif`
+      : 'float windBaseX = position.x;';
   const vertexBody = `
     ${weightGlsl}
-    float windPhase = position.x * ${glslFloat(WIND.net.spatial)};
-    float windGust = windGustFactor(position.x * ${glslFloat(WIND.gust.spatial)});
+    ${baseXGlsl}
+    float windPhase = windBaseX * ${glslFloat(WIND.net.spatial)};
+    float windGust = windGustFactor(windBaseX * ${glslFloat(WIND.gust.spatial)});
     float windWave = (sin(uWindTime * ${glslFloat(WIND.net.freq)} + windPhase) * ${glslFloat(WIND.net.amp)} + sin(uWindTime * ${glslFloat(WIND.net.detailFreq)} + windPhase * 1.9) * ${glslFloat(WIND.net.detailAmp)}) * windWeight * windGust * uWindStrength;
     transformed.z += windWave;
     transformed.x += windWave * ${glslFloat(WIND.net.zRatio)};

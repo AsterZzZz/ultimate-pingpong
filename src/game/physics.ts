@@ -16,12 +16,15 @@ function crossingFraction(from: number, to: number, plane: number): number | nul
   return fraction >= 0 && fraction <= 1 ? fraction : null;
 }
 
-function pointAtFraction(prev: Vec3, next: Vec3, fraction: number): Vec3 {
-  return {
-    x: lerp(prev.x, next.x, fraction),
-    y: lerp(prev.y, next.y, fraction),
-    z: lerp(prev.z, next.z, fraction),
-  };
+function writePointAtFraction(
+  prev: Vec3,
+  next: Vec3,
+  fraction: number,
+  out: Vec3,
+): void {
+  out.x = lerp(prev.x, next.x, fraction);
+  out.y = lerp(prev.y, next.y, fraction);
+  out.z = lerp(prev.z, next.z, fraction);
 }
 
 /** Semi-implicit Euler step with gravity, linear drag, and Magnus curve. */
@@ -55,78 +58,117 @@ export function integrateBall(ball: BallState, dtSeconds: number): void {
 }
 
 /**
- * Swept tabletop contact: descending ball crosses the contact plane with
- * center at topY + ballRadius. Returns the first contact inside table bounds.
+ * Allocation-free swept tabletop contact (`TASK-013`): writes the first
+ * contact inside table bounds into `out` and returns true, or returns false
+ * (callers must ignore `out` on false). Descending ball crosses the contact
+ * plane with center at topY + ballRadius.
  */
-export function findTableBounce(prev: Vec3, next: Vec3): CollisionPoint | null {
+export function findTableBounceInto(
+  prev: Vec3,
+  next: Vec3,
+  out: CollisionPoint,
+): boolean {
   const contactY = TABLE.topY + TABLE.ballRadius;
   if (next.y >= prev.y || prev.y < contactY) {
-    return null;
+    return false;
   }
 
   const fraction = crossingFraction(prev.y, next.y, contactY);
   if (fraction === null) {
-    return null;
+    return false;
   }
 
-  const point = pointAtFraction(prev, next, fraction);
-  if (Math.abs(point.x) > TABLE.halfWidth || Math.abs(point.z) > TABLE.halfLength) {
-    return null;
+  writePointAtFraction(prev, next, fraction, out.point);
+  if (
+    Math.abs(out.point.x) > TABLE.halfWidth ||
+    Math.abs(out.point.z) > TABLE.halfLength
+  ) {
+    return false;
   }
 
-  return { point: { ...point, y: contactY }, fraction };
+  out.point.y = contactY;
+  out.fraction = fraction;
+  return true;
+}
+
+export function findTableBounce(prev: Vec3, next: Vec3): CollisionPoint | null {
+  const out: CollisionPoint = { point: { x: 0, y: 0, z: 0 }, fraction: 0 };
+  return findTableBounceInto(prev, next, out) ? out : null;
 }
 
 /**
- * Swept net contact: ball crosses the z = 0 plane within the net span.
- * Balls clearing the net top are unaffected.
+ * Allocation-free swept net contact (`TASK-013`): ball crosses the z = 0
+ * plane within the net span. Balls clearing the net top are unaffected.
  */
-export function findNetHit(prev: Vec3, next: Vec3): CollisionPoint | null {
+export function findNetHitInto(
+  prev: Vec3,
+  next: Vec3,
+  out: CollisionPoint,
+): boolean {
   const crossed =
     (prev.z > 0 && next.z <= 0) || (prev.z < 0 && next.z >= 0) || prev.z === 0;
   if (!crossed) {
-    return null;
+    return false;
   }
 
   const fraction = crossingFraction(prev.z, next.z, 0);
   if (fraction === null) {
-    return null;
+    return false;
   }
 
-  const point = pointAtFraction(prev, next, fraction);
+  writePointAtFraction(prev, next, fraction, out.point);
   const netBottom = TABLE.topY - TABLE.ballRadius;
   const netTop = TABLE.topY + TABLE.netHeight + TABLE.ballRadius;
-  const withinWidth = Math.abs(point.x) <= TABLE.halfWidth + TABLE.ballRadius;
+  const withinWidth = Math.abs(out.point.x) <= TABLE.halfWidth + TABLE.ballRadius;
 
-  if (!withinWidth || point.y < netBottom || point.y > netTop) {
-    return null;
+  if (!withinWidth || out.point.y < netBottom || out.point.y > netTop) {
+    return false;
   }
 
-  return { point, fraction };
+  out.fraction = fraction;
+  return true;
+}
+
+export function findNetHit(prev: Vec3, next: Vec3): CollisionPoint | null {
+  const out: CollisionPoint = { point: { x: 0, y: 0, z: 0 }, fraction: 0 };
+  return findNetHitInto(prev, next, out) ? out : null;
 }
 
 /**
- * Finds the crossing of a vertical plane at `planeZ`.
+ * Allocation-free crossing of a vertical plane at `planeZ` (`TASK-013`).
  * direction +1: moving toward +Z; direction -1: moving toward -Z.
  */
+export function findPlaneCrossingInto(
+  prev: Vec3,
+  next: Vec3,
+  planeZ: number,
+  direction: 1 | -1,
+  out: CollisionPoint,
+): boolean {
+  const crossed =
+    direction === 1 ? prev.z < planeZ && next.z >= planeZ : prev.z > planeZ && next.z <= planeZ;
+  if (!crossed) {
+    return false;
+  }
+
+  const fraction = crossingFraction(prev.z, next.z, planeZ);
+  if (fraction === null) {
+    return false;
+  }
+
+  writePointAtFraction(prev, next, fraction, out.point);
+  out.fraction = fraction;
+  return true;
+}
+
 export function findPlaneCrossing(
   prev: Vec3,
   next: Vec3,
   planeZ: number,
   direction: 1 | -1,
 ): CollisionPoint | null {
-  const crossed =
-    direction === 1 ? prev.z < planeZ && next.z >= planeZ : prev.z > planeZ && next.z <= planeZ;
-  if (!crossed) {
-    return null;
-  }
-
-  const fraction = crossingFraction(prev.z, next.z, planeZ);
-  if (fraction === null) {
-    return null;
-  }
-
-  return { point: pointAtFraction(prev, next, fraction), fraction };
+  const out: CollisionPoint = { point: { x: 0, y: 0, z: 0 }, fraction: 0 };
+  return findPlaneCrossingInto(prev, next, planeZ, direction, out) ? out : null;
 }
 
 /** Applies an arcade table bounce in place. */
