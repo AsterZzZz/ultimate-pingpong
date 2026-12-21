@@ -20,10 +20,20 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
  * - Esc / P: pause toggle.
  * - Window blur / hidden tab: releases a held smash and auto-pauses
  *   (deferred while an impact sequence is active).
+ * - TASK-023: all gameplay input is suppressed while debug free-fly owns the
+ *   camera; entering it releases a held Smash so no charge sticks across modes.
  */
 export function MatchInput({ session }: { session: MatchSession }) {
   const camera = useThree((state) => state.camera);
   const domElement = useThree((state) => state.gl.domElement);
+  const debugFly = useUiStore((state) => state.debugFly);
+
+  useEffect(() => {
+    if (!debugFly || useUiStore.getState().screen !== 'match') {
+      return;
+    }
+    session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
+  }, [debugFly, session]);
 
   useEffect(() => {
     const raycaster = new Raycaster();
@@ -31,7 +41,12 @@ export function MatchInput({ session }: { session: MatchSession }) {
 
     const gameplayActive = (): boolean => {
       const ui = useUiStore.getState();
-      return ui.screen === 'match' && !ui.paused && ui.phase !== 'matchEnd';
+      return (
+        ui.screen === 'match' &&
+        !ui.paused &&
+        !ui.debugFly &&
+        ui.phase !== 'matchEnd'
+      );
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -95,7 +110,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       const ui = useUiStore.getState();
-      if (ui.screen !== 'match') {
+      if (ui.screen !== 'match' || ui.debugFly) {
         return;
       }
 
@@ -136,6 +151,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
       if (
         ui.screen !== 'match' ||
         ui.paused ||
+        ui.debugFly ||
         ui.phase === 'matchEnd' ||
         session.engine.state.phase === 'matchEnd'
       ) {

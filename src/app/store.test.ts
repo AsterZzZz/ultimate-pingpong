@@ -307,4 +307,53 @@ describe('ui store', () => {
     });
     expect(createHydratedUiState().bestStreak).toBe(2);
   });
+
+  it('pauses an active match in debug fly mode and restores the prior state on exit', () => {
+    useUiStore.getState().startMatch();
+    useUiStore.getState().setDebugFly(true);
+    let state = useUiStore.getState();
+    expect(state.debugFly).toBe(true);
+    expect(state.paused).toBe(true);
+
+    // Pause toggles are ignored while the free-fly camera owns the session.
+    useUiStore.getState().togglePause();
+    expect(useUiStore.getState().paused).toBe(true);
+
+    useUiStore.getState().toggleDebugFly();
+    state = useUiStore.getState();
+    expect(state.debugFly).toBe(false);
+    expect(state.paused).toBe(false);
+  });
+
+  it('keeps an already paused match paused after leaving debug fly mode', () => {
+    useUiStore.getState().startMatch();
+    useUiStore.getState().togglePause();
+    expect(useUiStore.getState().paused).toBe(true);
+
+    useUiStore.getState().setDebugFly(true);
+    expect(useUiStore.getState().paused).toBe(true);
+    useUiStore.getState().setDebugFly(false);
+    expect(useUiStore.getState().paused).toBe(true);
+    expect(useUiStore.getState().debugFly).toBe(false);
+  });
+
+  it('preserves a deferred pause request across debug fly and leaves the menu unpaused', () => {
+    useUiStore.getState().startMatch();
+    useUiStore.getState().startImpact('SMASH');
+    useUiStore.getState().togglePause();
+    expect(useUiStore.getState().pauseRequested).toBe(true);
+
+    useUiStore.getState().setDebugFly(true);
+    expect(useUiStore.getState().paused).toBe(true);
+    expect(useUiStore.getState().pauseRequested).toBe(false);
+
+    useUiStore.getState().setDebugFly(false);
+    expect(useUiStore.getState().paused).toBe(false);
+    expect(useUiStore.getState().pauseRequested).toBe(true);
+
+    useUiStore.getState().returnToMenu();
+    useUiStore.getState().setDebugFly(true);
+    expect(useUiStore.getState().debugFly).toBe(true);
+    expect(useUiStore.getState().paused).toBe(false);
+  });
 });

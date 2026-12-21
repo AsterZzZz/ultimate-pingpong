@@ -76,6 +76,9 @@ export interface UiState extends MatchUiSnapshot {
   impactActive: boolean;
   impactTier: ImpactTier | null;
   pauseRequested: boolean;
+  debugFly: boolean;
+  debugFlyResumePaused: boolean;
+  debugFlyResumePauseRequested: boolean;
   callout: ImpactCalloutState | null;
   calloutSeq: number;
   startMatch: () => void;
@@ -93,6 +96,8 @@ export interface UiState extends MatchUiSnapshot {
   setFogDistance: (value: number) => void;
   recordMatchResult: (result: MatchResultSummary) => void;
   togglePause: () => void;
+  setDebugFly: (enabled: boolean) => void;
+  toggleDebugFly: () => void;
   startImpact: (tier: ImpactTier) => void;
   endImpact: () => void;
   showImpactCallout: (text: string, tier: ImpactTier, side: Side) => void;
@@ -136,6 +141,9 @@ export function createInitialUiState() {
     impactActive: false,
     impactTier: null as ImpactTier | null,
     pauseRequested: false,
+    debugFly: false,
+    debugFlyResumePaused: false,
+    debugFlyResumePauseRequested: false,
     callout: null as ImpactCalloutState | null,
     calloutSeq: 0,
   };
@@ -318,12 +326,41 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
   togglePause: () =>
     set((state) => {
+      if (state.debugFly) {
+        // Free-fly debug mode owns the pause state while it is active.
+        return {};
+      }
       if (state.impactActive) {
         // Pause is deferred until the impact sequence finishes.
         return { pauseRequested: !state.pauseRequested };
       }
       return { paused: !state.paused, pauseRequested: false };
     }),
+  setDebugFly: (enabled) =>
+    set((state) => {
+      if (enabled === state.debugFly) {
+        return {};
+      }
+      if (enabled) {
+        // TASK-023: freeze the match while inspecting the map, remembering
+        // the exact pause state to restore when flight ends.
+        return {
+          debugFly: true,
+          debugFlyResumePaused: state.paused,
+          debugFlyResumePauseRequested: state.pauseRequested,
+          paused: state.screen === 'match' ? true : state.paused,
+          pauseRequested: false,
+        };
+      }
+      return {
+        debugFly: false,
+        paused: state.debugFlyResumePaused,
+        pauseRequested: state.debugFlyResumePauseRequested,
+        debugFlyResumePaused: false,
+        debugFlyResumePauseRequested: false,
+      };
+    }),
+  toggleDebugFly: () => get().setDebugFly(!get().debugFly),
   startImpact: (tier) => set({ impactActive: true, impactTier: tier }),
   endImpact: () =>
     set((state) => ({
