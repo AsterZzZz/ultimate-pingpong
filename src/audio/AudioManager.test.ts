@@ -464,6 +464,38 @@ describe('AudioManager', () => {
     expect(AUDIO.burst.PERFECT_COUNTER.chime).toBeLessThanOrEqual(0.22);
   });
 
+  it('plays the exact bundled sample on perfect hits once loaded (TASK-020F)', async () => {
+    const { manager, ctx } = createManager();
+    await manager.unlock();
+
+    // No sample yet: falls back to the synthesized metallic clash.
+    manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') });
+    expect(manager.getDebugState().lastSfx).toBe('perfectClash');
+
+    // Inject the decoded sample; perfect hits now use it instead.
+    const sample = { length: 4800 } as unknown as AudioBuffer;
+    manager.registerSample('perfectHit', sample);
+
+    const before = ctx.sources.length;
+    manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') });
+    expect(ctx.sources.length).toBe(before + 3); // thump + paddlePop + sample
+    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(sample);
+    expect(manager.getDebugState().lastSfx).toBe('paddlePop');
+
+    const beforeCounter = ctx.sources.length;
+    manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') });
+    expect(ctx.sources.length).toBe(beforeCounter + 4); // thump + pop + smashCrack + sample
+    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(sample);
+  });
+
+  it('skips loading a sample when the context cannot decode audio data', async () => {
+    const { manager } = createManager();
+    await manager.unlock();
+    await expect(
+      manager.loadSample('perfectHit', 'http://example.invalid/parry.mp3'),
+    ).resolves.toBe(false);
+  });
+
   it('ducks during freeze and fires the tier burst layer when the burst begins', async () => {
     const { manager, ctx } = createManager();
     await manager.unlock();

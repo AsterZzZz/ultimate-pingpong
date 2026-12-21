@@ -99,7 +99,7 @@ export const RULES = {
   pointPauseMs: POINT_PAUSE_MS,
   readyTicks: Math.round((READY_DURATION_MS * SIMULATION.hz) / 1000),
   pointPauseTicks: Math.round((POINT_PAUSE_MS * SIMULATION.hz) / 1000),
-  perfectWindowMs: 35,
+  perfectWindowMs: 45,
   goodWindowMs: 95,
   validWindowMs: VALID_WINDOW_MS,
   swingLeadMs: SWING_LEAD_MS,

@@ -112,6 +112,7 @@ export class AudioManager {
   private sfxVoices: VoiceSlot[] = [];
   private uiVoices: VoiceSlot[] = [];
   private readonly buffers = new Map<SfxId, AudioBuffer>();
+  private readonly sampleBuffers = new Map<string, AudioBuffer>();
   private chargeOscillator: OscillatorNode | null = null;
   private chargeGain: GainNode | null = null;
   private chargeLastRatio = -1;
@@ -251,9 +252,65 @@ export class AudioManager {
     if (!this.unlocked || !this.context || this.paused) {
       return;
     }
-    const context = this.context;
-    const buffer = this.getBuffer(context, id);
+    const buffer = this.getBuffer(this.context, id);
     if (!buffer) {
+      return;
+    }
+    this.playBuffer(buffer, options);
+    this.lastSfx = id;
+  }
+
+  /** Plays a decoded external sample (e.g. the bundled perfect-hit MP3). */
+  playSample(id: string, options: PlaySfxOptions = {}): void {
+    if (!this.unlocked || !this.context || this.paused) {
+      return;
+    }
+    const buffer = this.sampleBuffers.get(id);
+    if (!buffer) {
+      return;
+    }
+    this.playBuffer(buffer, options);
+  }
+
+  /** Registers a pre-decoded sample buffer (also used by `loadSample`). */
+  registerSample(id: string, buffer: AudioBuffer): void {
+    this.sampleBuffers.set(id, buffer);
+  }
+
+  /**
+   * Fetches and decodes a bundled local asset into a reusable sample buffer.
+   * The asset is imported at build time and served same-origin, so there is no
+   * runtime network/CDN fetch. Returns false when the context is unavailable,
+   * the fetch fails, or decoding throws.
+   */
+  async loadSample(id: string, url: string): Promise<boolean> {
+    const context = this.context;
+    if (!context || !this.unlocked) {
+      return false;
+    }
+    if (this.sampleBuffers.has(id)) {
+      return true;
+    }
+    if (typeof context.decodeAudioData !== 'function') {
+      return false;
+    }
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        return false;
+      }
+      const arrayBuffer = await response.arrayBuffer();
+      const buffer = await context.decodeAudioData(arrayBuffer);
+      this.sampleBuffers.set(id, buffer);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private playBuffer(buffer: AudioBuffer, options: PlaySfxOptions): void {
+    const context = this.context;
+    if (!context) {
       return;
     }
 
@@ -301,7 +358,6 @@ export class AudioManager {
     source.start(when);
 
     this.plays += 1;
-    this.lastSfx = id;
   }
 
   handleGameEvent(event: GameEvent): void {
@@ -428,6 +484,7 @@ export class AudioManager {
     this.sfxVoices = [];
     this.uiVoices = [];
     this.buffers.clear();
+    this.sampleBuffers.clear();
     this.masterGain?.disconnect();
     this.sfxGain?.disconnect();
     this.uiGain?.disconnect();
@@ -647,7 +704,7 @@ export class AudioManager {
     switch (hit.tier) {
       case 'PERFECT_RETURN':
         this.play('paddlePop', { volume: 0.5, rate: 1.15, pan });
-        this.play('perfectClash', { volume: 0.46, pan: pan * 0.4 });
+        this.playPerfectParry(0.46, pan * 0.4, 'perfectClash');
         break;
       case 'SMASH':
         this.play('paddlePop', { volume: 0.62, rate: 0.78, pan });
@@ -656,7 +713,7 @@ export class AudioManager {
       case 'PERFECT_COUNTER':
         this.play('paddlePop', { volume: 0.5, rate: 1.28, pan });
         this.play('smashCrack', { volume: 0.58, rate: 1.08, pan });
-        this.play('counterClash', { volume: 0.54 });
+        this.playPerfectParry(0.54, 0, 'counterClash');
         break;
       case 'RIVAL_SMASH':
         this.play('rivalSmash', { volume: 0.85, pan: -0.3 });
@@ -677,6 +734,19 @@ export class AudioManager {
         });
         break;
       }
+    }
+  }
+
+  /**
+   * Perfect hits play the exact bundled parry sample (`TASK-020F`). Until the
+   * sample finishes decoding we fall back to the synthesized metallic clash so
+   * a perfect hit is never silent.
+   */
+  private playPerfectParry(volume: number, pan: number, fallback: SfxId): void {
+    if (this.sampleBuffers.has('perfectHit')) {
+      this.playSample('perfectHit', { volume, pan });
+    } else {
+      this.play(fallback, { volume, pan });
     }
   }
 

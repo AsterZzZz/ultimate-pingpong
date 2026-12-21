@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect } from 'react';
+import perfectHitUrl from '../assets/audio/melee_parry_success.mp3';
 import type { AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
 import { getSmashChargeRatio } from '../render/racketPose';
@@ -37,7 +38,7 @@ export function AudioDomSync({ audio }: { audio: AudioManager }) {
 
   useEffect(() => {
     const handleGesture = () => {
-      void audio.unlock();
+      void audio.unlock().then(() => audio.loadSample('perfectHit', perfectHitUrl));
     };
     const handleClick = (event: MouseEvent) => {
       const target = event.target;

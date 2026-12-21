@@ -8,17 +8,18 @@ import {
 } from './timing';
 
 describe('gradeTiming', () => {
-  it('grades perfect offsets up to 4 ticks (33.3 ms)', () => {
+  it('grades perfect offsets up to 5 ticks (41.7 ms)', () => {
     expect(gradeTiming(100, 100)).toMatchObject({ grade: 'PERFECT', deltaMs: 0 });
-    expect(gradeTiming(104, 100).grade).toBe('PERFECT');
-    expect(gradeTiming(104, 100).absDeltaMs).toBeCloseTo(33.333333, 5);
-    expect(gradeTiming(96, 100)).toMatchObject({ grade: 'PERFECT', deltaMs: -33.333333333333336 });
+    expect(gradeTiming(105, 100).grade).toBe('PERFECT');
+    expect(gradeTiming(105, 100).absDeltaMs).toBeCloseTo(41.666667, 5);
+    expect(gradeTiming(95, 100).grade).toBe('PERFECT');
+    expect(gradeTiming(95, 100).deltaMs).toBeCloseTo(-41.666667, 5);
   });
 
-  it('grades good offsets from 5 to 11 ticks (41.7–91.7 ms)', () => {
-    expect(gradeTiming(105, 100).grade).toBe('GOOD');
+  it('grades good offsets from 6 to 11 ticks (50–91.7 ms)', () => {
+    expect(gradeTiming(106, 100).grade).toBe('GOOD');
     expect(gradeTiming(111, 100).grade).toBe('GOOD');
-    expect(gradeTiming(95, 100).grade).toBe('GOOD');
+    expect(gradeTiming(94, 100).grade).toBe('GOOD');
     expect(gradeTiming(89, 100).grade).toBe('GOOD');
     expect(gradeTiming(111, 100).deltaMs).toBeGreaterThan(0);
     expect(gradeTiming(89, 100).deltaMs).toBeLessThan(0);
@@ -41,7 +42,7 @@ describe('gradeTiming', () => {
   });
 
   it('reports tick/ms conversions and the late-window tick count', () => {
-    expect(msToTicks(35)).toBe(4);
+    expect(msToTicks(45)).toBe(5);
     expect(msToTicks(95)).toBe(11);
     expect(ticksToMs(4)).toBeCloseTo(33.333333, 5);
     expect(VALID_WINDOW_TICKS).toBe(24);

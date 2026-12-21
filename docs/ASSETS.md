@@ -14,11 +14,11 @@ Single registry for any third-party asset pulled into the project.
 
 ## Registered Third-Party Assets
 
-_None yet — all current geometry, textures, shaders, fonts, and audio are procedural/local (as of DOCS-001, 2026-12-20; TASK-018 surface textures, TASK-019 wind/ambient motion, TASK-020 god rays/post FX, TASK-020B timing flare/golden sparks/metallic clash SFX, and TASK-020C/D/E comet trail/red timing palette and original rival aura were implemented procedurally in `src/render/textures.ts`, `src/render/wind.ts`, `src/render/WindAmbient.tsx`, `src/render/godRayField.ts`, `src/render/GodRays.tsx`, `src/render/postFxEffect.ts`, `src/render/PostFX.tsx`, `src/render/timingFlashStyle.ts`, `src/app/TimingFlash.tsx`, `src/render/ImpactLayer.tsx`, `src/render/cometTrailStyle.ts`, `src/render/CometTrail.tsx`, `src/render/RivalRacket.tsx`, and `src/audio/synth.ts`, so no external files were added; the reference parry audio and fire/comet reference images were used for spectral/visual inspiration only and are not bundled)._
-
 | Asset | Type | Source URL | License | Author | Used in | Notes |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — |
+| `melee_parry_success.mp3` | Sound effect (parry success) | — (Master-provided local file `melee_parry_success_333ec.mp3`) | Unspecified (Master-provided) | — | `TASK-020F` perfect-hit parry (`PERFECT_RETURN` / `PERFECT_COUNTER`) | Bundled at `src/assets/audio/melee_parry_success.mp3`, imported at build time, decoded + cached at runtime on the audio context (no runtime network/CDN fetch). Master explicitly required this exact file. License/attribution are unknown — flag for Master to confirm before any public distribution. |
+
+All other geometry, textures, shaders, fonts, and audio remain procedural/local (as of DOCS-001, 2026-12-20; TASK-018 surface textures, TASK-019 wind/ambient motion, TASK-020 god rays/post FX, TASK-020B timing flare/golden sparks/metallic clash SFX, and TASK-020C/D/E comet trail/red timing palette and original rival aura were implemented procedurally in `src/render/textures.ts`, `src/render/wind.ts`, `src/render/WindAmbient.tsx`, `src/render/godRayField.ts`, `src/render/GodRays.tsx`, `src/render/postFxEffect.ts`, `src/render/PostFX.tsx`, `src/render/timingFlashStyle.ts`, `src/app/TimingFlash.tsx`, `src/render/ImpactLayer.tsx`, `src/render/cometTrailStyle.ts`, `src/render/CometTrail.tsx`, `src/render/RivalRacket.tsx`, and `src/audio/synth.ts`, so no external files were added; the reference parry audio and fire/comet reference images were used for spectral/visual inspiration only and are not bundled). The single exception is the Master-provided parry MP3 above.
 
 ## Templates
 

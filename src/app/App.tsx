@@ -52,7 +52,7 @@ export function App() {
       </div>
 
       <div className="ui-layer">
-        {screen === 'menu' ? <MainMenu /> : <MatchOverlay />}
+        {screen === 'menu' ? <MainMenu /> : <MatchOverlay session={session} />}
       </div>
     </div>
   );
