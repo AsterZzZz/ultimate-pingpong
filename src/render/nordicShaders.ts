@@ -58,8 +58,10 @@ export const NORDIC_PALETTE = {
   wallB: [0.32, 0.23, 0.15],
   roofA: [0.29, 0.22, 0.15],
   roofB: [0.22, 0.16, 0.11],
-  chimneyA: [0.43, 0.44, 0.48],
-  chimneyB: [0.3, 0.31, 0.36],
+  trimA: [0.28, 0.19, 0.12],
+  trimB: [0.2, 0.13, 0.08],
+  chimneyA: [0.52, 0.53, 0.56],
+  chimneyB: [0.34, 0.35, 0.39],
   windowWarm: '#ffb45c',
   foam: [0.9, 0.95, 0.98],
   flameCore: [1.0, 0.86, 0.45],
@@ -379,9 +381,11 @@ export const HOUSE_VERTEX_SHADER = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
 attribute vec3 aData;
+attribute float aPart;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vLocal;
+varying float vPart;
 varying float vSeed;
 varying float vWindows;
 
@@ -390,6 +394,7 @@ void main() {
   vWorldPos = worldPos;
   vWorldNormal = normalize(mat3(instanceMatrix) * normal);
   vLocal = position;
+  vPart = aPart;
   vSeed = aData.x;
   vWindows = aData.y;
   vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
@@ -400,6 +405,7 @@ void main() {
 
 export const HOUSE_WALL_FRAGMENT_SHADER = /* glsl */ `
 ${FRAGMENT_PARS}
+${NOISE_GLSL}
 #include <fog_pars_fragment>
 ${TOON_LIGHT_GLSL}
 uniform float uNight;
@@ -409,6 +415,7 @@ uniform float uRoofApex;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vLocal;
+varying float vPart;
 varying float vSeed;
 varying float vWindows;
 
@@ -416,22 +423,31 @@ void main() {
   vec3 n = normalize(vWorldNormal);
   vec3 lit;
 
-  if (vLocal.y > uWallHalf - 0.004) {
-    // Stone chimney (TASK-022B): box centered at local (0.17, 0.36, 0.06) in
-    // createLonghouseGeometry — blocky grey masonry instead of thatch.
-    if (abs(vLocal.x - 0.17) < 0.052 && abs(vLocal.y - 0.36) < 0.106 && abs(vLocal.z - 0.06) < 0.052) {
-      float row = floor(vLocal.y * 26.0);
-      float blockTone = fract(sin((row * 0.5 + floor((vLocal.x + vLocal.z) * 40.0 + vSeed * 17.0) * 0.5) * 12.9898) * 43758.5453);
-      vec3 stoneBase = mix(${vec3Glsl(NORDIC_PALETTE.chimneyA)}, ${vec3Glsl(NORDIC_PALETTE.chimneyB)}, step(0.5, blockTone));
-      lit = toonLight(stoneBase, n);
-    } else {
-      // Roof: banded thatch with snow clinging to the ridge (TASK-021B merged).
-      vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.roofA)}, ${vec3Glsl(NORDIC_PALETTE.roofB)}, fract(vSeed * 5.17));
-      base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 7.0 + vSeed * 3.0));
-      lit = toonLight(base, n);
-      float snow = smoothstep(uRoofApex - 0.09, uRoofApex, vLocal.y) * smoothstep(0.45, 0.85, n.y);
-      lit = mix(lit, toonLight(${vec3Glsl(NORDIC_PALETTE.snow)}, n), snow);
-    }
+  // TASK-024: explicit per-vertex part tags replace the bounding-box chimney
+  // mask (which also painted a stone rectangle onto the roof slope).
+  if (vPart > 2.5) {
+    // Dark timber trim: ridge beam, eave beams, door frames.
+    vec3 trim = mix(${vec3Glsl(NORDIC_PALETTE.trimA)}, ${vec3Glsl(NORDIC_PALETTE.trimB)}, fract(vSeed * 3.17));
+    float grain = 0.9 + 0.1 * step(0.5, fract(vLocal.x * 18.0 + vLocal.y * 5.0 + vSeed));
+    lit = toonLight(trim * grain, n);
+  } else if (vPart > 1.5) {
+    // Coursed stone chimney (TASK-024): staggered blocks + dark mortar.
+    float courseV = vLocal.y * 15.0;
+    float course = floor(courseV);
+    float stagger = mod(course, 2.0) * 0.5;
+    float brickU = (vLocal.x + vLocal.z) * 24.0 + stagger + vSeed * 13.0;
+    float blockTone = hash21(vec2(floor(brickU), course) + vSeed * 19.0);
+    vec3 stoneBase = mix(${vec3Glsl(NORDIC_PALETTE.chimneyA)}, ${vec3Glsl(NORDIC_PALETTE.chimneyB)}, 0.2 + 0.6 * blockTone);
+    float mortar = max(step(fract(courseV), 0.16), step(fract(brickU), 0.12));
+    stoneBase = mix(stoneBase, ${vec3Glsl(NORDIC_PALETTE.chimneyB)} * 0.55, mortar * 0.75);
+    lit = toonLight(stoneBase, n);
+  } else if (vPart > 0.5) {
+    // Roof: banded thatch with snow clinging to the ridge.
+    vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.roofA)}, ${vec3Glsl(NORDIC_PALETTE.roofB)}, fract(vSeed * 5.17));
+    base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 7.0 + vSeed * 3.0));
+    lit = toonLight(base, n);
+    float snow = smoothstep(uRoofApex - 0.09, uRoofApex, vLocal.y) * smoothstep(0.45, 0.85, n.y);
+    lit = mix(lit, toonLight(${vec3Glsl(NORDIC_PALETTE.snow)}, n), snow);
   } else {
     // Walls: timber planks with warm door/window glow at night.
     vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.wallA)}, ${vec3Glsl(NORDIC_PALETTE.wallB)}, fract(vSeed * 7.31));

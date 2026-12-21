@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { Box3, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import {
+  HOUSE_PARTS,
+  LONGSHIP_SHIELD_SLOTS,
   createJaggedPeakGeometry,
   createLonghouseGeometry,
+  createLongshipHullGeometry,
   createPalisadeGeometry,
   createRoofPrismGeometry,
   createTerrainGeometry,
 } from './nordicGeometry';
+import { NORDIC_WORLD } from './nordicLayout';
 
 function isInstanced(attribute: unknown): boolean {
   if (typeof attribute !== 'object' || attribute === null) {
@@ -122,5 +126,73 @@ describe('house roof winding (TASK-022B fix)', () => {
     const house = createLonghouseGeometry();
     expectOutwardWinding(house);
     house.dispose();
+  });
+});
+
+describe('longhouse part tags + stone chimney (TASK-024)', () => {
+  it('tags walls, roof, chimney, and trim separately with regular attributes', () => {
+    const house = createLonghouseGeometry();
+    const part = house.attributes.aPart;
+    expect(part, 'aPart attribute').toBeDefined();
+    expect(isInstanced(part)).toBe(false);
+    const parts = new Set<number>();
+    for (let i = 0; i < part.count; i += 1) {
+      parts.add(part.getX(i));
+    }
+    expect([...parts].sort((a, b) => a - b)).toEqual([
+      HOUSE_PARTS.wall,
+      HOUSE_PARTS.roof,
+      HOUSE_PARTS.chimney,
+      HOUSE_PARTS.trim,
+    ]);
+
+    const chimney = NORDIC_WORLD.village.chimney;
+    const chimneyTop = chimney.baseY + chimney.height + chimney.capHeight;
+    const position = house.attributes.position;
+    let chimneyVertices = 0;
+    for (let i = 0; i < part.count; i += 1) {
+      if (part.getX(i) !== HOUSE_PARTS.chimney) {
+        continue;
+      }
+      chimneyVertices += 1;
+      // Every stone-tagged vertex belongs to the chimney body/cap bounds and
+      // rises above the roof slope (no stray roof fragments painted stone).
+      expect(position.getX(i)).toBeGreaterThanOrEqual(chimney.x - chimney.width / 2 - chimney.capOverhang - 1e-4);
+      expect(position.getX(i)).toBeLessThanOrEqual(chimney.x + chimney.width / 2 + chimney.capOverhang + 1e-4);
+      expect(position.getZ(i)).toBeGreaterThanOrEqual(chimney.z - chimney.depth / 2 - chimney.capOverhang - 1e-4);
+      expect(position.getZ(i)).toBeLessThanOrEqual(chimney.z + chimney.depth / 2 + chimney.capOverhang + 1e-4);
+      expect(position.getY(i)).toBeGreaterThanOrEqual(chimney.baseY - 1e-4);
+      expect(position.getY(i)).toBeLessThanOrEqual(chimneyTop + 1e-4);
+    }
+    expect(chimneyVertices).toBeGreaterThan(40);
+    // The cap + body extend well above the roof apex (0.17 + 0.30 = 0.47).
+    expect(chimneyTop).toBeGreaterThan(NORDIC_WORLD.village.wallBox[1] / 2 + NORDIC_WORLD.village.roofHeight + 0.08);
+    house.dispose();
+  });
+});
+
+describe('longship model (TASK-024)', () => {
+  it('builds a slender open hull with regular attributes and separate shields', () => {
+    const hull = createLongshipHullGeometry();
+    expect(isInstanced(hull.attributes.position)).toBe(false);
+    expect(isInstanced(hull.attributes.normal)).toBe(false);
+    hull.computeBoundingBox();
+    const size = new Vector3();
+    hull.boundingBox!.getSize(size);
+    // Long, narrow hull with an extended prow/tail (old hull was a 0.95 block).
+    expect(size.x).toBeGreaterThan(1.4);
+    expect(size.z).toBeLessThan(0.5);
+    expect(size.x / size.z).toBeGreaterThan(3);
+    // Waterline: hull depth stays centered around the group origin.
+    expect(hull.boundingBox!.min.y).toBeLessThan(-0.05);
+    expect(hull.boundingBox!.max.y).toBeLessThan(0.7);
+
+    expect(LONGSHIP_SHIELD_SLOTS.length).toBe(10);
+    for (const slot of LONGSHIP_SHIELD_SLOTS) {
+      expect(Math.abs(slot.z)).toBeGreaterThan(0.1);
+      expect(slot.y).toBeGreaterThan(0.05);
+      expect(slot.y).toBeLessThan(0.3);
+    }
+    hull.dispose();
   });
 });
