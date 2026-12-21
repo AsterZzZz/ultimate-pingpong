@@ -62,7 +62,8 @@ export const WIND = {
   },
   leaves: {
     seed: 20261220,
-    volume: { minX: -9, maxX: 11, minZ: -8, maxZ: 8, minY: 0.25, maxY: 4.4 },
+    // TASK-022: volumes shifted down with the lowered world (floorY -2.55).
+    volume: { minX: -9, maxX: 11, minZ: -8, maxZ: 8, minY: -1.75, maxY: 2.6 },
     driftMin: 0.42,
     driftMax: 0.95,
     zDriftRatio: 0.22,
@@ -79,7 +80,7 @@ export const WIND = {
   },
   motes: {
     seed: 51877,
-    volume: { minX: -7, maxX: 9, minZ: -6.5, maxZ: 6.5, minY: 0.2, maxY: 3.6 },
+    volume: { minX: -7, maxX: 9, minZ: -6.5, maxZ: 6.5, minY: -1.6, maxY: 1.8 },
     driftMin: 0.12,
     driftMax: 0.3,
     riseMin: 0.05,

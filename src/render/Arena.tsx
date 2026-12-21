@@ -17,7 +17,6 @@ const lineHeight = 0.008;
 const netWidth = tableWidth + 0.22;
 const netPostX = tableWidth / 2 + 0.11;
 const netPostHeight = TABLE.netHeight + 0.08;
-const legHeight = Math.abs(groundY) - TABLE.thickness;
 
 const LINE_COLOR = '#fbf7ea';
 const TRIM_COLOR = '#d9b36a';
@@ -26,8 +25,8 @@ const TRIM_COLOR = '#d9b36a';
 const NIGHT_DIM = new Color('#5d6274');
 const PAPER_COLOR = new Color(PAPER);
 
-// TASK-013: table lines, legs, posts, net strips, and net rails are instanced
-// into one draw call per geometry/material group. All matrices are static and
+// TASK-013: table lines, posts, net strips, and net rails are instanced into
+// one draw call per geometry/material group. All matrices are static and
 // written once on mount.
 const TABLE_LINE_TRANSFORMS: {
   position: [number, number, number];
@@ -46,17 +45,6 @@ const TABLE_LINE_TRANSFORMS: {
     scale: [0.028, lineHeight, tableLength],
   },
 ];
-
-const LEG_TRANSFORMS = [-1, 1].flatMap((xSign) =>
-  [-1, 1].map((zSign) => ({
-    position: [
-      xSign * 0.68,
-      (TABLE.topY - TABLE.thickness + groundY) / 2,
-      zSign * 1.16,
-    ] as [number, number, number],
-    scale: [0.09, legHeight, 0.09] as [number, number, number],
-  })),
-);
 
 // TASK-021: gold trim strips under the apron (giant-carved table edge).
 const TRIM_Y = -TABLE.thickness - 0.071 - 0.008;
@@ -93,7 +81,6 @@ export function Arena() {
   const quality = useUiStore((state) => state.quality);
   const textures = getSurfaceTextures(quality);
   const lineRef = useRef<InstancedMesh>(null);
-  const legRef = useRef<InstancedMesh>(null);
   const postRef = useRef<InstancedMesh>(null);
   const capRef = useRef<InstancedMesh>(null);
   const trimRef = useRef<InstancedMesh>(null);
@@ -145,15 +132,6 @@ export function Arena() {
       dummy.scale.set(...transform.scale);
       dummy.updateMatrix();
       lineRef.current?.setMatrixAt(index, dummy.matrix);
-    });
-
-    writeInstances(legRef.current, LEG_TRANSFORMS.length, (index) => {
-      const transform = LEG_TRANSFORMS[index];
-      dummy.position.set(...transform.position);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(...transform.scale);
-      dummy.updateMatrix();
-      legRef.current?.setMatrixAt(index, dummy.matrix);
     });
 
     writeInstances(postRef.current, 2, (index) => {
@@ -237,17 +215,8 @@ export function Arena() {
         <meshBasicMaterial color="#0c2a19" transparent opacity={0.22} depthWrite={false} />
       </mesh>
 
-      {/* Carved stone table legs (instanced) */}
-      <instancedMesh
-        ref={legRef}
-        args={[undefined, undefined, LEG_TRANSFORMS.length]}
-        frustumCulled={false}
-      >
-        <boxGeometry args={[1, 1, 1]} />
-        <meshToonMaterial color="#7a8696" gradientMap={ramp} map={textures.grainLeg} />
-      </instancedMesh>
-
-      {/* Green table body + dark timber apron (TASK-018 felt weave / TASK-021 timber) */}
+      {/* Green table body + dark timber apron (TASK-018 felt weave / TASK-021
+          timber / TASK-022: the giant's table floats above the world) */}
       <mesh position={[0, -TABLE.thickness / 2, 0]}>
         <boxGeometry args={[tableWidth, TABLE.thickness, tableLength]} />
         <meshToonMaterial color="#22965d" gradientMap={ramp} map={textures.felt} />

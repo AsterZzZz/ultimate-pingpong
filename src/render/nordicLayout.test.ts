@@ -9,6 +9,7 @@ import {
   createRockInstances,
   createSmokeSeeds,
   createTreeInstances,
+  createVegetationInstances,
   createVillageLayout,
   getCloudClusterCount,
   getNordicCounts,
@@ -101,7 +102,7 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(classes.size).toBeGreaterThanOrEqual(3);
   });
 
-  it('keeps stepped mountains wide-based and outside the camera orbit', () => {
+  it('keeps stepped mountains slim, gapped, and outside the camera orbit', () => {
     for (const tier of ['high', 'low'] as const) {
       const mountains = createMountainInstances(tier);
       expect(mountains.length).toBe(
@@ -113,8 +114,27 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
           ORBIT_SAFE_RADIUS,
         );
         expect(mountain.height).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.heightMin);
-        expect(mountain.width).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.widthMin);
+        // TASK-022: peaks are slim, not wall-wide.
+        expect(mountain.width).toBeLessThanOrEqual(NORDIC_WORLD.mountain.backdropWidthMax);
         expect(mountain.snowFraction).toBeGreaterThan(0.5);
+      }
+    }
+  });
+
+  it('keeps trees and rocks clear of the mountain footprints (TASK-022)', () => {
+    for (const tier of ['high', 'low'] as const) {
+      const mountains = createMountainInstances(tier);
+      for (const tree of createTreeInstances(tier)) {
+        for (const mountain of mountains) {
+          const dist = Math.hypot(tree.x - mountain.x, tree.z - mountain.z);
+          expect(dist).toBeGreaterThan(mountain.width / 2 + 0.4);
+        }
+      }
+      for (const rock of createRockInstances(tier)) {
+        for (const mountain of mountains) {
+          const dist = Math.hypot(rock.x - mountain.x, rock.z - mountain.z);
+          expect(dist).toBeGreaterThan(mountain.width / 2 + 0.3);
+        }
       }
     }
   });
@@ -209,6 +229,36 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(Math.hypot(last.x - 3.6, last.z - -0.55)).toBeLessThan(0.6);
     for (const point of points) {
       expect(Math.abs(point.y - (sampleTerrainHeight(point.x, point.z) + 0.03))).toBeLessThan(1e-9);
+    }
+  });
+
+  it('fills the empty ground with biome-aware vegetation (TASK-022)', () => {
+    for (const tier of ['high', 'low'] as const) {
+      const vegetation = createVegetationInstances(tier);
+      const counts = getNordicCounts(tier);
+      expect(vegetation.tufts.length).toBeGreaterThan(counts.tufts * 0.8);
+      expect(vegetation.flowers.length).toBeGreaterThan(counts.flowers * 0.8);
+      expect(vegetation.bushes.length).toBeGreaterThan(0);
+      expect(vegetation.rocks.length).toBeGreaterThan(0);
+
+      const biome: [number, number, number] = [0, 0, 0];
+      const clear = (x: number, z: number) => {
+        const lakeDx = x - NORDIC_WORLD.lake.center[0];
+        const lakeDz = z - NORDIC_WORLD.lake.center[2];
+        expect(Math.hypot(lakeDx, lakeDz)).toBeGreaterThan(NORDIC_WORLD.lake.radius + 0.4);
+        expect(Math.abs(x) < 2.4 && Math.abs(z) < 3.1).toBe(false);
+      };
+      for (const tuft of [...vegetation.tufts, ...vegetation.flowers]) {
+        clear(tuft.x, tuft.z);
+        sampleTerrainBiome(tuft.x, tuft.z, biome);
+        expect(biome[1]).toBeGreaterThan(biome[0]);
+      }
+      for (const bush of vegetation.bushes) {
+        clear(bush.x, bush.z);
+      }
+      for (const stone of vegetation.rocks) {
+        clear(stone.x, stone.z);
+      }
     }
   });
 

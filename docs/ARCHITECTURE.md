@@ -463,6 +463,14 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - Docs: `AGENTS.md`, `ROADMAP.md`, `docs/SPEC_AND_LAYOUT.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`, `docs/ASSETS.md` updated (procedural-only, no external assets).
 - Verification: `lint`, `typecheck`, `test` (304 passed across 40 files), `build` (clean).
 
+### TASK-022 — World Framing & Biome Vegetation (Master playtest feedback)
+
+- **Floating table + lowered world:** `TABLE.floorY -0.75 → -2.55` drops the entire background world ~1.8 units below the giant's table (terrain/village/lake/braziers/shadows all follow the constant; the floor-bounce rule moves with it — rules unchanged); `Arena.tsx` removes the legs so the table floats over the plateau with its timber apron + gold trim underside and a ground shadow below; `wind.ts` leaf/mote volumes shift down with the world. The camera framing now shows the village roofs fully below the table line and opens the sky.
+- **Slim gapped mountains:** `NORDIC_WORLD.mountain` resized (regular 3.4–6.6 tall × 2.6–4.0 wide at 9.8–13.5, backdrop 6.5–9.5 × 3.8–6.0 at 14.5–18.5; 12+3 high / 8+2 low) so the ring reads as a jagged skyline, and `nearMountain` clearance keeps trees, boulders, and vegetation out of the mountain footprints (no more trees swallowed by rock).
+- **Biome ground clutter:** `nordicLayout.ts` adds `createVegetationInstances` (+ exported `sampleTerrainSlope`) scattering wind-sway grass tufts and alpine flowers on gentle grass, low bushes in grass/forest zones, and small stones on rocky ground — terrain-sampled, tiered, and clear of the lake/village/table/braziers/mountains. `NordicWorld.tsx` mounts four instanced clutter meshes with per-instance color tones.
+- Tests: `nordicLayout.test.ts` extended (mountain sizing, footprint clearance, vegetation density/biome placement) — **309 tests across 41 files**. Docs updated: `AGENTS.md`, `ROADMAP.md`, `docs/SPEC_AND_LAYOUT.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`, `docs/ASSETS.md` (procedural-only).
+- Verification: `lint`, `typecheck`, `test` (309 passed across 41 files), `build` (clean), browser smoke (fresh polling dev server): menu + live match, zero captured errors, lowered world/floating table/gapped mountains/clutter verified by pixel views.
+
 ### Graphics & Atmosphere — Completed (`TASK-018`–`TASK-020`)
 
 - `TASK-018` surface textures — implemented in `src/render/textures.ts` (procedural only, cached per tier, UV-tiled, contrast-bounded; see the `TASK-018` section above).

@@ -24,8 +24,8 @@ export const NORDIC_WORLD = {
   seed: 20261221,
   tiers: {
     high: {
-      mountains: 16,
-      backdropPeaks: 4,
+      mountains: 12,
+      backdropPeaks: 3,
       forestClusters: 5,
       treesPerClusterMax: 10,
       singleTrees: 8,
@@ -34,9 +34,13 @@ export const NORDIC_WORLD = {
       fireflies: 24,
       smokeStreams: 3,
       smokePerStream: 14,
+      tufts: 220,
+      flowers: 60,
+      bushes: 26,
+      vegRocks: 20,
     },
     low: {
-      mountains: 10,
+      mountains: 8,
       backdropPeaks: 2,
       forestClusters: 3,
       treesPerClusterMax: 8,
@@ -46,6 +50,10 @@ export const NORDIC_WORLD = {
       fireflies: 8,
       smokeStreams: 2,
       smokePerStream: 10,
+      tufts: 90,
+      flowers: 24,
+      bushes: 12,
+      vegRocks: 8,
     },
   } as Readonly<Record<NordicTier, NordicCounts>>,
   /** Terrain shaping (heights are relative to the flat play level). */
@@ -67,18 +75,19 @@ export const NORDIC_WORLD = {
     edgeFadeEnd: 36,
   },
   mountain: {
-    minRadius: 9.6,
+    // TASK-022: slim, gapped peaks — a jagged skyline, not a wall.
+    minRadius: 9.8,
     maxRadius: 13.5,
-    backdropRadiusMin: 14.2,
-    backdropRadiusMax: 18.0,
-    heightMin: 5.0,
-    heightMax: 8.5,
-    backdropHeightMin: 8.5,
-    backdropHeightMax: 12.5,
-    widthMin: 3.4,
-    widthMax: 5.8,
-    backdropWidthMin: 5.5,
-    backdropWidthMax: 8.5,
+    backdropRadiusMin: 14.5,
+    backdropRadiusMax: 18.5,
+    heightMin: 3.4,
+    heightMax: 6.6,
+    backdropHeightMin: 6.5,
+    backdropHeightMax: 9.5,
+    widthMin: 2.6,
+    widthMax: 4.0,
+    backdropWidthMin: 3.8,
+    backdropWidthMax: 6.0,
     snowFractionMin: 0.6,
     snowFractionMax: 0.82,
     /** Lake azimuth (radians) and the exclusion span kept open for the bay. */
@@ -104,8 +113,8 @@ export const NORDIC_WORLD = {
     /** Direction from village center to the lake (radians). */
     lakeDirection: Math.atan2(2.6 - -1.2, 11.6 - 8.0),
   },
-  trees: { minRadius: 5.5, maxRadius: 12.5, clusterMin: 1.3, clusterMax: 2.2 },
-  rocks: { minRadius: 4.8, maxRadius: 13.0 },
+  trees: { minRadius: 5.5, maxRadius: 11.6, clusterMin: 1.3, clusterMax: 2.2 },
+  rocks: { minRadius: 4.8, maxRadius: 11.5 },
   fireflies: {
     center: [9.8, 0, 0.7] as const,
     radius: 3.2,
@@ -135,6 +144,10 @@ export interface NordicCounts {
   fireflies: number;
   smokeStreams: number;
   smokePerStream: number;
+  tufts: number;
+  flowers: number;
+  bushes: number;
+  vegRocks: number;
 }
 
 export interface MountainInstance {
@@ -209,6 +222,17 @@ export interface PathPoint {
   x: number;
   z: number;
   y: number;
+}
+
+export interface VegetationLayout {
+  /** Grass tufts (grass biome, wind-sway). */
+  tufts: ScatterInstance[];
+  /** Alpine flowers (grass biome). */
+  flowers: ScatterInstance[];
+  /** Low bushes (grass/forest zones). */
+  bushes: ScatterInstance[];
+  /** Small scattered stones (rock zones + grass accents). */
+  rocks: RockInstance[];
 }
 
 // ---------------------------------------------------------------------------
@@ -327,7 +351,7 @@ export function sampleTerrainHeight(x: number, z: number): number {
 }
 
 /** Approximate slope magnitude (for the rocky-steepness biome rule). */
-function sampleTerrainSlope(x: number, z: number): number {
+export function sampleTerrainSlope(x: number, z: number): number {
   const step = 0.35;
   const dx = sampleTerrainHeight(x + step, z) - sampleTerrainHeight(x - step, z);
   const dz = sampleTerrainHeight(x, z + step) - sampleTerrainHeight(x, z - step);
@@ -490,21 +514,41 @@ export function createMountainInstances(
   return items;
 }
 
+/** True when (x, z) sits inside a mountain's footprint (plus margin). */
+function nearMountain(
+  x: number,
+  z: number,
+  mountains: readonly MountainInstance[],
+  margin: number,
+): boolean {
+  return mountains.some(
+    (mountain) => Math.hypot(x - mountain.x, z - mountain.z) < mountain.width / 2 + margin,
+  );
+}
+
 /**
  * Forest zones: trees cluster around seeded grove centers (plus a few lone
- * trees), kept clear of the table, lake, village, and braziers.
+ * trees), kept clear of the table, lake, village, braziers, and the mountain
+ * footprints (TASK-022: no more trees swallowed by rock).
  */
 export function createTreeInstances(
   tier: NordicTier,
   seed: number = NORDIC_WORLD.seed,
 ): ScatterInstance[] {
   const counts = getNordicCounts(tier);
+  const mountains = createMountainInstances(tier, seed);
   const next = createSampler(seed + 2);
   const items: ScatterInstance[] = [];
   let guard = 0;
 
   const pushTree = (x: number, z: number) => {
-    if (inTable(x, z) || inLake(x, z, 0.9) || inVillage(x, z, 0.6) || inBrazier(x, z)) {
+    if (
+      inTable(x, z) ||
+      inLake(x, z, 0.9) ||
+      inVillage(x, z, 0.6) ||
+      inBrazier(x, z) ||
+      nearMountain(x, z, mountains, 0.6)
+    ) {
       return;
     }
     items.push({
@@ -554,6 +598,7 @@ export function createRockInstances(
   seed: number = NORDIC_WORLD.seed,
 ): RockInstance[] {
   const counts = getNordicCounts(tier);
+  const mountains = createMountainInstances(tier, seed);
   const next = createSampler(seed + 3);
   const items: RockInstance[] = [];
   let guard = 0;
@@ -564,7 +609,13 @@ export function createRockInstances(
     const radius = span(next, NORDIC_WORLD.rocks.minRadius, NORDIC_WORLD.rocks.maxRadius);
     const x = Math.cos(angle) * radius;
     const z = Math.sin(angle) * radius;
-    if (inTable(x, z) || inLake(x, z, 0.6) || inVillage(x, z, 0.4) || inBrazier(x, z)) {
+    if (
+      inTable(x, z) ||
+      inLake(x, z, 0.6) ||
+      inVillage(x, z, 0.4) ||
+      inBrazier(x, z) ||
+      nearMountain(x, z, mountains, 0.5)
+    ) {
       continue;
     }
     items.push({
@@ -578,6 +629,111 @@ export function createRockInstances(
     });
   }
   return items;
+}
+
+/**
+ * Biome-aware ground clutter (TASK-022): grass tufts and alpine flowers on
+ * the grass lowlands, low bushes in grass/forest zones, and small stones on
+ * rocky ground — everything terrain-sampled by the component and kept clear
+ * of the lake, village, table, braziers, and mountain footprints.
+ */
+export function createVegetationInstances(
+  tier: NordicTier,
+  seed: number = NORDIC_WORLD.seed,
+): VegetationLayout {
+  const counts = getNordicCounts(tier);
+  const mountains = createMountainInstances(tier, seed);
+  const next = createSampler(seed + 7);
+  const layout: VegetationLayout = { tufts: [], flowers: [], bushes: [], rocks: [] };
+  const biome: [number, number, number] = [0, 0, 0];
+  let guard = 0;
+
+  const candidate = (
+    minRadius: number,
+    maxRadius: number,
+  ): [number, number, number, number, number] | null => {
+    const angle = next() * Math.PI * 2;
+    const radius = span(next, minRadius, maxRadius);
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    if (
+      inTable(x, z) ||
+      inLake(x, z, 0.7) ||
+      inVillage(x, z, 0.7) ||
+      inBrazier(x, z) ||
+      nearMountain(x, z, mountains, 0.5)
+    ) {
+      return null;
+    }
+    sampleTerrainBiome(x, z, biome);
+    const height = sampleTerrainHeight(x, z);
+    const slope = sampleTerrainSlope(x, z);
+    const grassy = biome[1] > biome[0] && biome[1] > biome[2];
+    const rocky = biome[2] >= biome[1];
+    return [x, z, height, slope, grassy ? 1 : rocky ? 2 : 0];
+  };
+
+  const total =
+    counts.tufts + counts.flowers + counts.bushes + counts.vegRocks;
+  while (guard < total * 40) {
+    guard += 1;
+    const wantsTuft = layout.tufts.length < counts.tufts;
+    const wantsFlower = !wantsTuft && layout.flowers.length < counts.flowers;
+    const wantsBush = !wantsTuft && !wantsFlower && layout.bushes.length < counts.bushes;
+    const wantsRock = layout.rocks.length < counts.vegRocks;
+    if (!wantsTuft && !wantsFlower && !wantsBush && !wantsRock) {
+      break;
+    }
+    const spot = candidate(3.2, 11.2);
+    if (!spot) {
+      continue;
+    }
+    const [x, z, height, slope, kind] = spot;
+    if (wantsRock) {
+      // Stones prefer rocky ground but accent grass too.
+      if (kind === 2 || (kind === 1 && next() > 0.7)) {
+        layout.rocks.push({
+          x,
+          z,
+          scaleX: span(next, 0.08, 0.2),
+          scaleY: span(next, 0.06, 0.14),
+          scaleZ: span(next, 0.08, 0.2),
+          rotation: next() * Math.PI * 2,
+          seed: next(),
+        });
+      }
+      continue;
+    }
+    if (kind !== 1 || height > 2.4 || slope > 0.45) {
+      continue; // tufts/flowers/bushes only on gentle grass
+    }
+    if (wantsTuft) {
+      layout.tufts.push({
+        x,
+        z,
+        scale: span(next, 0.6, 1.5),
+        rotation: next() * Math.PI * 2,
+        seed: next(),
+      });
+    } else if (wantsFlower) {
+      layout.flowers.push({
+        x,
+        z,
+        scale: span(next, 0.7, 1.3),
+        rotation: next() * Math.PI * 2,
+        seed: next(),
+      });
+    } else if (wantsBush && next() > 0.35) {
+      layout.bushes.push({
+        x,
+        z,
+        scale: span(next, 0.7, 1.6),
+        rotation: next() * Math.PI * 2,
+        seed: next(),
+      });
+    }
+  }
+  return layout;
 }
 
 /**
