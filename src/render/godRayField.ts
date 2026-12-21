@@ -220,5 +220,8 @@ export function createGodRayMaterial(card: GodRayCard): ShaderMaterial {
     blending: AdditiveBlending,
     side: DoubleSide,
     toneMapped: false,
+    // TASK-021: the shaft shader has no fog chunks; fog:true would make the
+    // renderer refresh a missing fogColor uniform every frame.
+    fog: false,
   });
 }

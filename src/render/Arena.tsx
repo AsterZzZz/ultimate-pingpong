@@ -21,7 +21,8 @@ const TUFT_HEIGHT = 0.34;
 const FLOWER_HEIGHT = 0.16;
 
 const LINE_COLOR = '#fbf7ea';
-const GRASS_TONES = ['#3f8f45', '#55a95b', '#6dbe6c'];
+const GRASS_TONES = ['#4f8f52', '#5f9e5c', '#6fae6a'];
+const TRIM_COLOR = '#d9b36a';
 
 interface FieldInstance {
   x: number;
@@ -72,28 +73,6 @@ function createFieldInstances(
   return items;
 }
 
-const HILLS: { position: [number, number, number]; scale: [number, number, number]; color: string }[] = [
-  { position: [15, groundY, -8], scale: [7, 3.2, 7], color: '#4f9b55' },
-  { position: [21, groundY, 3], scale: [9, 4.2, 8], color: '#3f8a4b' },
-  { position: [13, groundY, 10], scale: [6, 2.4, 6], color: '#67b56a' },
-  { position: [3, groundY, -19], scale: [8, 2.8, 6], color: '#4f9b55' },
-  { position: [-2, groundY, 20], scale: [9, 3.1, 7], color: '#3f8a4b' },
-  { position: [27, groundY, -11], scale: [10, 4.8, 9], color: '#3f8a4b' },
-];
-
-const CLOUDS: { position: [number, number, number]; scale: number }[] = [
-  { position: [17, 7.5, -11], scale: 1 },
-  { position: [23, 8.6, 5], scale: 1.25 },
-  { position: [11, 8.2, 13], scale: 0.9 },
-  { position: [31, 9.4, -3], scale: 1.4 },
-];
-
-const CLOUD_PUFFS: { offset: [number, number, number]; radius: number }[] = [
-  { offset: [-0.65, 0, 0], radius: 0.72 },
-  { offset: [0, 0.18, 0], radius: 0.95 },
-  { offset: [0.75, 0, 0], radius: 0.65 },
-];
-
 const NET_STRIPS = Array.from({ length: 21 }, (_, index) => {
   const span = tableWidth + 0.2;
   return -span / 2 + (index / 20) * span;
@@ -133,7 +112,23 @@ const LEG_TRANSFORMS = [-1, 1].flatMap((xSign) =>
   })),
 );
 
-/** [B-01] Grassland arena, green table, white lines, white net, toon lighting. */
+// TASK-021: gold trim strips under the apron (giant-carved table edge).
+const TRIM_Y = -TABLE.thickness - 0.071 - 0.008;
+const TABLE_TRIM_TRANSFORMS: {
+  position: [number, number, number];
+  scale: [number, number, number];
+}[] = [
+  ...[-1, 1].map((sign) => ({
+    position: [sign * (tableWidth / 2 - 0.055), TRIM_Y, 0] as [number, number, number],
+    scale: [0.034, 0.014, tableLength - 0.14] as [number, number, number],
+  })),
+  ...[-1, 1].map((sign) => ({
+    position: [0, TRIM_Y, sign * (tableLength / 2 - 0.055)] as [number, number, number],
+    scale: [tableWidth - 0.14, 0.014, 0.034] as [number, number, number],
+  })),
+];
+
+/** [B-01] Stone-plateau arena, green table, white lines, white net, toon lighting. */
 export function Arena() {
   const ramp = getToonRamp();
   // TASK-018: cached procedural surface textures, tiered by quality setting.
@@ -144,10 +139,10 @@ export function Arena() {
   const lineRef = useRef<InstancedMesh>(null);
   const legRef = useRef<InstancedMesh>(null);
   const postRef = useRef<InstancedMesh>(null);
+  const capRef = useRef<InstancedMesh>(null);
+  const trimRef = useRef<InstancedMesh>(null);
   const netStripRef = useRef<InstancedMesh>(null);
   const netRailRef = useRef<InstancedMesh>(null);
-  const hillRef = useRef<InstancedMesh>(null);
-  const cloudRef = useRef<InstancedMesh>(null);
   const tufts = useMemo(() => createFieldInstances(170, 20261220, 2.2, 12.5), []);
   const flowers = useMemo(() => createFieldInstances(46, 77123, 2.5, 9.5), []);
 
@@ -229,6 +224,24 @@ export function Arena() {
       postRef.current?.setMatrixAt(index, dummy.matrix);
     });
 
+    writeInstances(capRef.current, 2, (index) => {
+      const sign = index === 0 ? -1 : 1;
+      dummy.position.set(sign * netPostX, netPostHeight + 0.028, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      capRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
+    writeInstances(trimRef.current, TABLE_TRIM_TRANSFORMS.length, (index) => {
+      const transform = TABLE_TRIM_TRANSFORMS[index];
+      dummy.position.set(...transform.position);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(...transform.scale);
+      dummy.updateMatrix();
+      trimRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
     writeInstances(netStripRef.current, NET_STRIPS.length, (index) => {
       dummy.position.set(NET_STRIPS[index], TABLE.netHeight / 2, 0);
       dummy.rotation.set(0, 0, 0);
@@ -243,31 +256,6 @@ export function Arena() {
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       netRailRef.current?.setMatrixAt(index, dummy.matrix);
-    });
-
-    writeInstances(hillRef.current, HILLS.length, (index) => {
-      const hill = HILLS[index];
-      dummy.position.set(...hill.position);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(...hill.scale);
-      dummy.updateMatrix();
-      hillRef.current?.setMatrixAt(index, dummy.matrix);
-      hillRef.current?.setColorAt(index, color.set(hill.color));
-    });
-
-    const cloudPuffCount = CLOUDS.length * CLOUD_PUFFS.length;
-    writeInstances(cloudRef.current, cloudPuffCount, (index) => {
-      const cloud = CLOUDS[Math.floor(index / CLOUD_PUFFS.length)];
-      const puff = CLOUD_PUFFS[index % CLOUD_PUFFS.length];
-      dummy.position.set(
-        cloud.position[0] + puff.offset[0] * cloud.scale,
-        cloud.position[1] + puff.offset[1] * cloud.scale,
-        cloud.position[2] + puff.offset[2] * cloud.scale,
-      );
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(puff.radius * cloud.scale);
-      dummy.updateMatrix();
-      cloudRef.current?.setMatrixAt(index, dummy.matrix);
     });
 
     writeInstances(tuftRef.current, tufts.length, (index) => {
@@ -298,24 +286,20 @@ export function Arena() {
 
   return (
     <>
-      <color attach="background" args={['#a6d8ee']} />
-      <fog attach="fog" args={['#a6d8ee', 15, 34]} />
-      <ambientLight intensity={0.38} />
-      <hemisphereLight color="#e6f7ff" groundColor="#3f7a44" intensity={0.78} />
-      <directionalLight position={[6, 9, 4]} intensity={1.95} color="#fff4dd" />
+      {/* Sky, fog, and the sun/moon day-night rig live in `NordicWorld` (TASK-021). */}
 
-      {/* Grassland field (TASK-018: procedural grass speckle/patches) */}
+      {/* Stone plateau under the giant's table (TASK-021) with mossy patches */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY, 0]}>
         <circleGeometry args={[36, 48]} />
-        <meshToonMaterial color="#62b967" gradientMap={ramp} map={textures.grassField} />
+        <meshToonMaterial color="#7e8a99" gradientMap={ramp} map={textures.stoneField} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-2.6, groundY + 0.003, 2.8]}>
         <circleGeometry args={[4.4, 32]} />
-        <meshToonMaterial color="#6dc472" gradientMap={ramp} map={textures.grassPatch} />
+        <meshToonMaterial color="#5d8f5d" gradientMap={ramp} map={textures.grassPatch} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.4, groundY + 0.004, -2.4]}>
         <circleGeometry args={[5.0, 32]} />
-        <meshToonMaterial color="#58ae5e" gradientMap={ramp} map={textures.grassPatch} />
+        <meshToonMaterial color="#4e8f57" gradientMap={ramp} map={textures.grassPatch} />
       </mesh>
 
       <instancedMesh
@@ -335,26 +319,6 @@ export function Arena() {
         <coneGeometry args={[0.05, FLOWER_HEIGHT, 5]} />
       </instancedMesh>
 
-      {/* Hills (instanced) */}
-      <instancedMesh
-        ref={hillRef}
-        args={[undefined, undefined, HILLS.length]}
-        frustumCulled={false}
-      >
-        <sphereGeometry args={[1, 12, 8]} />
-        <meshToonMaterial color="#ffffff" gradientMap={ramp} />
-      </instancedMesh>
-
-      {/* Cloud puffs (instanced) */}
-      <instancedMesh
-        ref={cloudRef}
-        args={[undefined, undefined, CLOUDS.length * CLOUD_PUFFS.length]}
-        frustumCulled={false}
-      >
-        <sphereGeometry args={[1, 10, 8]} />
-        <meshToonMaterial color="#ffffff" gradientMap={ramp} />
-      </instancedMesh>
-
       {/* Table ground shadow */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
@@ -365,25 +329,35 @@ export function Arena() {
         <meshBasicMaterial color={INK} transparent opacity={0.22} depthWrite={false} />
       </mesh>
 
-      {/* Table legs (instanced) */}
+      {/* Carved stone table legs (instanced) */}
       <instancedMesh
         ref={legRef}
         args={[undefined, undefined, LEG_TRANSFORMS.length]}
         frustumCulled={false}
       >
         <boxGeometry args={[1, 1, 1]} />
-        <meshToonMaterial color="#2e4a7f" gradientMap={ramp} map={textures.grainLeg} />
+        <meshToonMaterial color="#7a8696" gradientMap={ramp} map={textures.grainLeg} />
       </instancedMesh>
 
-      {/* Green table body + darker apron (TASK-018: felt weave / grain) */}
+      {/* Green table body + dark timber apron (TASK-018 felt weave / TASK-021 timber) */}
       <mesh position={[0, -TABLE.thickness / 2, 0]}>
         <boxGeometry args={[tableWidth, TABLE.thickness, tableLength]} />
         <meshToonMaterial color="#22965d" gradientMap={ramp} map={textures.felt} />
       </mesh>
       <mesh position={[0, -TABLE.thickness - 0.035, 0]}>
         <boxGeometry args={[tableWidth - 0.12, 0.07, tableLength - 0.12]} />
-        <meshToonMaterial color="#167347" gradientMap={ramp} map={textures.grainApron} />
+        <meshToonMaterial color="#4a3323" gradientMap={ramp} map={textures.grainApron} />
       </mesh>
+
+      {/* Gold trim strips under the apron (instanced) */}
+      <instancedMesh
+        ref={trimRef}
+        args={[undefined, undefined, TABLE_TRIM_TRANSFORMS.length]}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial color={TRIM_COLOR} />
+      </instancedMesh>
 
       {/* White table lines (instanced) */}
       <instancedMesh
@@ -395,7 +369,7 @@ export function Arena() {
         <meshBasicMaterial color={LINE_COLOR} />
       </instancedMesh>
 
-      {/* White net: instanced posts, strips, rails + wind-fluttered top tape */}
+      {/* White net: timber posts with gold caps, strips, rails + fluttered tape */}
       <group>
         <instancedMesh
           ref={postRef}
@@ -403,7 +377,11 @@ export function Arena() {
           frustumCulled={false}
         >
           <cylinderGeometry args={[0.024, 0.024, netPostHeight, 10]} />
-          <meshToonMaterial color={PAPER} gradientMap={ramp} />
+          <meshToonMaterial color="#5a4030" gradientMap={ramp} />
+        </instancedMesh>
+        <instancedMesh ref={capRef} args={[undefined, undefined, 2]} frustumCulled={false}>
+          <sphereGeometry args={[0.035, 8, 6]} />
+          <meshBasicMaterial color={TRIM_COLOR} />
         </instancedMesh>
         <mesh position={[0, TABLE.netHeight + 0.014, 0]} material={netTapeMaterial}>
           <boxGeometry args={[netWidth + 0.06, 0.032, 0.04, 18, 1, 1]} />
