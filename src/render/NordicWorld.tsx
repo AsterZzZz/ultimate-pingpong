@@ -30,10 +30,10 @@ import type {
 import { useUiStore } from '../app/store';
 import {
   createBrazierTowerGeometry,
+  createJaggedPeakGeometry,
   createLonghouseGeometry,
   createLongshipHullGeometry,
   createPalisadeGeometry,
-  createSteppedPeakGeometry,
   createTerrainGeometry,
 } from './nordicGeometry';
 import { useEffectiveReducedMotion } from '../app/useReducedMotion';
@@ -42,6 +42,7 @@ import {
   computeDayNightInto,
   DAY_NIGHT,
   getDayNightSnapshot,
+  writeFogRange,
 } from './dayNight';
 import {
   createFireMaterial,
@@ -106,6 +107,7 @@ const BRAZIER_LIGHT_Y = 1.65;
  */
 export function NordicWorld() {
   const quality = useUiStore((state) => state.quality);
+  const fogDistance = useUiStore((state) => state.fogDistance);
   const tier = resolveNordicTier(quality);
   const reducedMotion = useEffectiveReducedMotion();
   const strength = getWindStrength(reducedMotion);
@@ -113,7 +115,7 @@ export function NordicWorld() {
   const ramp = getToonRamp();
   const scene = useThree((state) => state.scene);
   const counts = getNordicCounts(tier);
-  const mountainCount = counts.mountains + counts.backdropPeaks;
+  const mountainCount = counts.heroPeaks + counts.mountains + counts.backdropPeaks;
 
   // Seeded, deterministic layout data (pure module, no per-frame allocation).
   const layout = useMemo(
@@ -217,13 +219,16 @@ export function NordicWorld() {
   // One-off geometries (procedural; disposed on unmount).
   const terrainGeometry = useMemo(() => createTerrainGeometry(), []);
   const peakGeometry = useMemo(() => {
-    const geometry = createSteppedPeakGeometry();
+    const geometry = createJaggedPeakGeometry();
     const data = new Float32Array(mountainCount * 3);
     layout.mountains.forEach((mountain, index) => {
       const baseY = groundAt(mountain.x, mountain.z);
       data[index * 3] = mountain.seed;
-      data[index * 3 + 1] = baseY + mountain.height * mountain.snowFraction;
-      data[index * 3 + 2] = 0;
+      // Green alpine moss fades into bare rock at the moss line (world Y).
+      data[index * 3 + 1] = baseY + mountain.height * mountain.mossFraction;
+      // Frost cap only on some peaks; -1000 disables it in the shader.
+      data[index * 3 + 2] =
+        mountain.snowFraction > 0 ? baseY + mountain.height * mountain.snowFraction : -1000;
     });
     geometry.setAttribute('aData', new InstancedBufferAttribute(data, 3));
     return geometry;
@@ -632,9 +637,11 @@ export function NordicWorld() {
     computeDayNightInto(elapsedRef.current, state, phaseOffsetRef.current);
 
     // Scene background + fog follow the cycle (reused Color instance in place).
+    // TASK-022B: the Fog Distance setting scales fog near/far live.
     const fog = scene.fog as FogType | null;
     if (fog instanceof Fog) {
       fog.color.setRGB(state.fogColor[0], state.fogColor[1], state.fogColor[2]);
+      writeFogRange(fog, fogDistance);
     }
     const background = scene.background as Color | null;
     if (background instanceof Color) {

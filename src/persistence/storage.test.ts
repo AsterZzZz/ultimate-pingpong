@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RECORDS,
   DEFAULT_SETTINGS,
+  FOG_DISTANCE_MAX,
+  FOG_DISTANCE_MIN,
   RECORDS_STORAGE_KEY,
   RETICLE_SIZE_MAX,
   SETTINGS_STORAGE_KEY,
@@ -75,6 +77,7 @@ describe('persistence storage', () => {
         reticleStyle: 'bold',
         reticleSize: 5,
         coachHints: false,
+        fogDistance: 99,
       },
       storage,
     );
@@ -99,6 +102,7 @@ describe('persistence storage', () => {
       reticleStyle: 'bold',
       reticleSize: RETICLE_SIZE_MAX,
       coachHints: false,
+      fogDistance: FOG_DISTANCE_MAX,
     });
     expect(loadRecords(storage)).toEqual({
       version: STORAGE_VERSION,
@@ -167,6 +171,14 @@ describe('persistence storage', () => {
       matchesPlayed: 2,
       wins: 0,
     });
+
+    // TASK-022B: Fog Distance clamps to its slider range and falls back on junk.
+    expect(
+      sanitizeSettings({ version: STORAGE_VERSION, fogDistance: 0.01 }),
+    ).toEqual({ ...DEFAULT_SETTINGS, fogDistance: FOG_DISTANCE_MIN });
+    expect(sanitizeSettings({ version: STORAGE_VERSION, fogDistance: 'long' })).toEqual(
+      DEFAULT_SETTINGS,
+    );
   });
 
   it('never throws when localStorage is unavailable', () => {

@@ -4,7 +4,9 @@ import {
   createDayNightState,
   DAY_NIGHT,
   getDayNightSnapshot,
+  getFogRange,
   getSunLightFactor,
+  writeFogRange,
 } from './dayNight';
 
 function at(elapsedSeconds: number, phaseOffset = 0) {
@@ -104,5 +106,22 @@ describe('day-night cycle (TASK-021)', () => {
       expect(factor).toBeGreaterThanOrEqual(0);
       expect(factor).toBeLessThanOrEqual(1);
     }
+  });
+
+  it('scales fog near/far by the Fog Distance setting (TASK-022B)', () => {
+    expect(getFogRange(1)).toEqual({ near: DAY_NIGHT.fog.near, far: DAY_NIGHT.fog.far });
+    expect(getFogRange(1.5)).toEqual({
+      near: DAY_NIGHT.fog.near * 1.5,
+      far: DAY_NIGHT.fog.far * 1.5,
+    });
+    // Junk falls back to the base range.
+    expect(getFogRange(Number.NaN)).toEqual({
+      near: DAY_NIGHT.fog.near,
+      far: DAY_NIGHT.fog.far,
+    });
+    const fog = { near: 0, far: 0 };
+    writeFogRange(fog, 0.65);
+    expect(fog.near).toBeCloseTo(DAY_NIGHT.fog.near * 0.65, 6);
+    expect(fog.far).toBeCloseTo(DAY_NIGHT.fog.far * 0.65, 6);
   });
 });

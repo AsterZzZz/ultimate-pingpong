@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Box3, Vector3 } from 'three';
+import type { BufferGeometry } from 'three';
 import {
+  createJaggedPeakGeometry,
   createLonghouseGeometry,
   createPalisadeGeometry,
-  createSteppedPeakGeometry,
+  createRoofPrismGeometry,
   createTerrainGeometry,
 } from './nordicGeometry';
 
@@ -12,6 +14,40 @@ function isInstanced(attribute: unknown): boolean {
     return false;
   }
   return (attribute as { isInstancedBufferAttribute?: boolean }).isInstancedBufferAttribute === true;
+}
+
+/** Every non-degenerate triangle must wind the same way its normals face. */
+function expectOutwardWinding(geometry: BufferGeometry): void {
+  const position = geometry.attributes.position;
+  const normal = geometry.attributes.normal;
+  const index = geometry.index;
+  const count = index ? index.count : position.count;
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  const ab = new Vector3();
+  const ac = new Vector3();
+  const face = new Vector3();
+  const stored = new Vector3();
+  let checked = 0;
+  for (let i = 0; i + 2 < count; i += 3) {
+    const ia = index ? index.getX(i) : i;
+    const ib = index ? index.getX(i + 1) : i + 1;
+    const ic = index ? index.getX(i + 2) : i + 2;
+    a.fromBufferAttribute(position, ia);
+    b.fromBufferAttribute(position, ib);
+    c.fromBufferAttribute(position, ic);
+    ab.subVectors(b, a);
+    ac.subVectors(c, a);
+    face.crossVectors(ab, ac);
+    if (face.lengthSq() < 1e-12) {
+      continue;
+    }
+    stored.fromBufferAttribute(normal, ia);
+    expect(face.dot(stored), `triangle ${i / 3} winding vs normal`).toBeGreaterThan(0);
+    checked += 1;
+  }
+  expect(checked).toBeGreaterThan(0);
 }
 
 /**
@@ -31,16 +67,33 @@ describe('Nordic world geometry attributes (TASK-021C)', () => {
     geometry.dispose();
   });
 
-  it('builds the stepped peak with regular vertex attributes and a sane box', () => {
-    const geometry = createSteppedPeakGeometry();
+  it('builds the jagged peak with regular vertex attributes and unit bounds', () => {
+    const geometry = createJaggedPeakGeometry();
     expect(isInstanced(geometry.attributes.position)).toBe(false);
     expect(isInstanced(geometry.attributes.normal)).toBe(false);
     expect(isInstanced(geometry.attributes.uv)).toBe(false);
     geometry.computeBoundingBox();
     const size = new Vector3();
     geometry.boundingBox!.getSize(size);
-    expect(size.y).toBeGreaterThan(0.9);
-    expect(size.x).toBeGreaterThan(0.9);
+    // Unit height (-0.5..0.5) and a normalized ~unit footprint: the ridge
+    // pattern is deliberately asymmetric, so one axis spans the full width.
+    expect(size.y).toBeGreaterThan(0.95);
+    expect(size.y).toBeLessThanOrEqual(1.05);
+    expect(size.x).toBeGreaterThan(0.6);
+    expect(size.x).toBeLessThanOrEqual(1.05);
+    expect(size.z).toBeGreaterThan(0.6);
+    expect(size.z).toBeLessThanOrEqual(1.05);
+    expect(Math.max(size.x, size.z)).toBeGreaterThan(0.9);
+    // Pointed apex: only a small slice of vertices sits at the very top.
+    const position = geometry.attributes.position;
+    let topVerts = 0;
+    for (let i = 0; i < position.count; i += 1) {
+      if (position.getY(i) > 0.499) {
+        topVerts += 1;
+      }
+    }
+    expect(topVerts).toBeGreaterThan(0);
+    expect(topVerts).toBeLessThan(position.count / 3);
     geometry.dispose();
   });
 
@@ -55,5 +108,19 @@ describe('Nordic world geometry attributes (TASK-021C)', () => {
       expect(size.length()).toBeGreaterThan(0.2);
       geometry.dispose();
     }
+  });
+});
+
+describe('house roof winding (TASK-022B fix)', () => {
+  it('winds both roof slopes and both gable ends outward (no culled faces)', () => {
+    const roof = createRoofPrismGeometry(0.53, 0.25, 0.17, 0.47);
+    expectOutwardWinding(roof);
+    roof.dispose();
+  });
+
+  it('winds every triangle of the merged longhouse outward', () => {
+    const house = createLonghouseGeometry();
+    expectOutwardWinding(house);
+    house.dispose();
   });
 });

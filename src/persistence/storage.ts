@@ -16,6 +16,9 @@ export type ReticleStyle = 'minimal' | 'bold';
 
 export const RETICLE_SIZE_MIN = 0.6;
 export const RETICLE_SIZE_MAX = 1.6;
+/** TASK-022B: Fog Distance multiplier range (1 = base fog range 11–40). */
+export const FOG_DISTANCE_MIN = 0.65;
+export const FOG_DISTANCE_MAX = 1.35;
 
 export interface PersistedSettings {
   version: typeof STORAGE_VERSION;
@@ -27,6 +30,7 @@ export interface PersistedSettings {
   reticleStyle: ReticleStyle;
   reticleSize: number;
   coachHints: boolean;
+  fogDistance: number;
 }
 
 export interface PersistedRecords {
@@ -47,6 +51,7 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   reticleStyle: 'minimal',
   reticleSize: 1,
   coachHints: true,
+  fogDistance: 1,
 };
 
 export const DEFAULT_RECORDS: PersistedRecords = {
@@ -161,6 +166,12 @@ export function sanitizeSettings(value: unknown): PersistedSettings {
       DEFAULT_SETTINGS.reticleSize,
     ),
     coachHints: readBoolean(value.coachHints, DEFAULT_SETTINGS.coachHints),
+    fogDistance: clampRange(
+      value.fogDistance,
+      FOG_DISTANCE_MIN,
+      FOG_DISTANCE_MAX,
+      DEFAULT_SETTINGS.fogDistance,
+    ),
   };
 }
 

@@ -24,6 +24,7 @@ export const NORDIC_WORLD = {
   seed: 20261221,
   tiers: {
     high: {
+      heroPeaks: 1,
       mountains: 12,
       backdropPeaks: 3,
       forestClusters: 5,
@@ -40,6 +41,7 @@ export const NORDIC_WORLD = {
       vegRocks: 20,
     },
     low: {
+      heroPeaks: 1,
       mountains: 8,
       backdropPeaks: 2,
       forestClusters: 3,
@@ -75,21 +77,37 @@ export const NORDIC_WORLD = {
     edgeFadeEnd: 36,
   },
   mountain: {
-    // TASK-022: slim, gapped peaks — a jagged skyline, not a wall.
+    // TASK-022B: dramatic sharp pyramidal peaks (reference: rugged range,
+    // dark basalt/granite rock, vibrant green alpine moss on lower slopes)
+    // plus one prominent hero peak on the left of the default camera view.
     minRadius: 9.8,
     maxRadius: 13.5,
-    backdropRadiusMin: 14.5,
+    backdropRadiusMin: 14.6,
     backdropRadiusMax: 18.5,
-    heightMin: 3.4,
-    heightMax: 6.6,
-    backdropHeightMin: 6.5,
-    backdropHeightMax: 9.5,
-    widthMin: 2.6,
-    widthMax: 4.0,
-    backdropWidthMin: 3.8,
-    backdropWidthMax: 6.0,
-    snowFractionMin: 0.6,
-    snowFractionMax: 0.82,
+    heightMin: 4.0,
+    heightMax: 6.4,
+    backdropHeightMin: 7.0,
+    backdropHeightMax: 9.8,
+    widthMin: 3.0,
+    widthMax: 4.8,
+    backdropWidthMin: 4.6,
+    backdropWidthMax: 6.8,
+    /** Fraction of peak height where the green moss fades into bare rock. */
+    mossFractionMin: 0.12,
+    mossFractionMax: 0.22,
+    /** Subtle frost cap on the tallest backdrop peaks only (0 = none). */
+    backdropSnowFractionMin: 0.82,
+    backdropSnowFractionMax: 0.92,
+    heroPeak: {
+      // Fixed prominent dark-stone peak, screen-left of the default view
+      // (the camera looks toward +X, so screen-left is the -Z side).
+      angle: -1.12,
+      radius: 12.4,
+      height: 7.8,
+      width: 5.0,
+      mossFraction: 0.16,
+      snowFraction: 0.86,
+    },
     /** Lake azimuth (radians) and the exclusion span kept open for the bay. */
     lakeAzimuth: Math.atan2(2.6, 11.6),
     lakeExclusionSpan: 0.7,
@@ -134,6 +152,7 @@ export const NORDIC_WORLD = {
 } as const;
 
 export interface NordicCounts {
+  heroPeaks: number;
   mountains: number;
   backdropPeaks: number;
   forestClusters: number;
@@ -159,8 +178,12 @@ export interface MountainInstance {
   height: number;
   rotation: number;
   seed: number;
-  /** Snow line as a fraction of peak height above the terrain base. */
+  /** Fraction of peak height where the green moss fades into bare rock. */
+  mossFraction: number;
+  /** Fraction of peak height where a frost cap begins (0 = no snow). */
   snowFraction: number;
+  /** True for the fixed prominent hero peak on the left of the view. */
+  hero: boolean;
 }
 
 export interface ScatterInstance {
@@ -463,9 +486,10 @@ function inMountainLakeSector(angle: number): boolean {
 }
 
 /**
- * Big stepped mountains: wide-based peaks closing the horizon, with taller
- * backdrop peaks behind, excluding the lake sector. The component samples the
- * terrain height at each position and stands the peak on it.
+ * Jagged pyramidal peaks closing the horizon (TASK-022B): one fixed hero peak
+ * on the left of the default view, a front ring of regular peaks, and taller
+ * backdrop peaks behind, all kept out of the lake sector and spaced apart so
+ * the range reads as separate summits with gaps and ravines.
  */
 export function createMountainInstances(
   tier: NordicTier,
@@ -474,42 +498,71 @@ export function createMountainInstances(
   const counts = getNordicCounts(tier);
   const next = createSampler(seed + 1);
   const items: MountainInstance[] = [];
+  const mountain = NORDIC_WORLD.mountain;
   let guard = 0;
 
-  const pushPeak = (backdrop: boolean) => {
-    let angle = next() * Math.PI * 2;
-    let attempts = 0;
-    while (inMountainLakeSector(angle) && attempts < 24) {
-      angle = next() * Math.PI * 2;
-      attempts += 1;
-    }
-    const radius = backdrop
-      ? span(next, NORDIC_WORLD.mountain.backdropRadiusMin, NORDIC_WORLD.mountain.backdropRadiusMax)
-      : span(next, NORDIC_WORLD.mountain.minRadius, NORDIC_WORLD.mountain.maxRadius);
-    const height = backdrop
-      ? span(next, NORDIC_WORLD.mountain.backdropHeightMin, NORDIC_WORLD.mountain.backdropHeightMax)
-      : span(next, NORDIC_WORLD.mountain.heightMin, NORDIC_WORLD.mountain.heightMax);
-    const width = backdrop
-      ? span(next, NORDIC_WORLD.mountain.backdropWidthMin, NORDIC_WORLD.mountain.backdropWidthMax)
-      : span(next, NORDIC_WORLD.mountain.widthMin, NORDIC_WORLD.mountain.widthMax);
+  // Fixed prominent hero peak (screen-left of the default camera).
+  const hero = mountain.heroPeak;
+  for (let i = 0; i < counts.heroPeaks; i += 1) {
     items.push({
-      x: Math.cos(angle) * radius,
-      z: Math.sin(angle) * radius,
-      width,
-      height,
+      x: Math.cos(hero.angle) * hero.radius,
+      z: Math.sin(hero.angle) * hero.radius,
+      width: hero.width,
+      height: hero.height,
       rotation: next() * Math.PI * 2,
       seed: next(),
-      snowFraction: span(
-        next,
-        NORDIC_WORLD.mountain.snowFractionMin,
-        NORDIC_WORLD.mountain.snowFractionMax,
-      ),
+      mossFraction: hero.mossFraction,
+      snowFraction: hero.snowFraction,
+      hero: true,
     });
+  }
+
+  const total = counts.mountains + counts.backdropPeaks + counts.heroPeaks;
+  const overlaps = (x: number, z: number, width: number) =>
+    items.some((other) => Math.hypot(x - other.x, z - other.z) < (other.width + width) * 0.34);
+
+  const pushPeak = (backdrop: boolean) => {
+    let placed = false;
+    for (let attempt = 0; attempt < 32 && !placed; attempt += 1) {
+      const angle = next() * Math.PI * 2;
+      if (inMountainLakeSector(angle)) {
+        continue;
+      }
+      const radius = backdrop
+        ? span(next, mountain.backdropRadiusMin, mountain.backdropRadiusMax)
+        : span(next, mountain.minRadius, mountain.maxRadius);
+      const height = backdrop
+        ? span(next, mountain.backdropHeightMin, mountain.backdropHeightMax)
+        : span(next, mountain.heightMin, mountain.heightMax);
+      const width = backdrop
+        ? span(next, mountain.backdropWidthMin, mountain.backdropWidthMax)
+        : span(next, mountain.widthMin, mountain.widthMax);
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      if (overlaps(x, z, width)) {
+        continue;
+      }
+      items.push({
+        x,
+        z,
+        width,
+        height,
+        rotation: next() * Math.PI * 2,
+        seed: next(),
+        mossFraction: span(next, mountain.mossFractionMin, mountain.mossFractionMax),
+        snowFraction: backdrop
+          ? span(next, mountain.backdropSnowFractionMin, mountain.backdropSnowFractionMax)
+          : 0,
+        hero: false,
+      });
+      placed = true;
+    }
   };
 
-  while (items.length < counts.mountains + counts.backdropPeaks && guard < 400) {
+  while (items.length < total && guard < 600) {
     guard += 1;
-    pushPeak(items.length < counts.backdropPeaks);
+    const backdrop = items.length >= counts.heroPeaks + counts.mountains;
+    pushPeak(backdrop);
   }
   return items;
 }

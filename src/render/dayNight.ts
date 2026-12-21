@@ -49,8 +49,10 @@ export const DAY_NIGHT = {
     nightIntensity: 0.5,
   },
   fog: {
-    near: 12,
-    far: 42,
+    // TASK-022B: base range (the Fog Distance setting scales near/far live);
+    // far 40 fully fades the terrain rim before the world edge.
+    near: 11,
+    far: 40,
     dayColor: '#a6d8ee',
     duskColor: '#e8965f',
     nightColor: '#10162a',
@@ -296,4 +298,23 @@ export function getDayNightSnapshot(): DayNightState {
 /** Sun brightness as a 0..1 factor of the midday maximum (god-ray gate). */
 export function getSunLightFactor(state: DayNightState = snapshot): number {
   return state.sunIntensity / DAY_NIGHT.sun.maxIntensity;
+}
+
+/**
+ * Fog near/far for a `fogDistance` multiplier (the persisted Fog Distance
+ * setting, TASK-022B). 1 = base range; larger values push the fog further.
+ */
+export function getFogRange(fogDistance: number): { near: number; far: number } {
+  const scale = Number.isFinite(fogDistance) && fogDistance > 0 ? fogDistance : 1;
+  return {
+    near: DAY_NIGHT.fog.near * scale,
+    far: DAY_NIGHT.fog.far * scale,
+  };
+}
+
+/** Writes fog near/far in place (helper avoids direct mutation lint rules). */
+export function writeFogRange(fog: { near: number; far: number }, fogDistance: number): void {
+  const range = getFogRange(fogDistance);
+  fog.near = range.near;
+  fog.far = range.far;
 }

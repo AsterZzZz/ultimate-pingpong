@@ -48,13 +48,19 @@ export const NORDIC_STAR_DENSITY: Record<NordicTier, number> = {
 };
 
 export const NORDIC_PALETTE = {
-  rockA: [0.36, 0.42, 0.49],
-  rockB: [0.26, 0.32, 0.41],
+  // TASK-022B: dark basalt/granite rock + vibrant alpine moss on the slopes
+  // (reference: rugged dark-stone peaks with green lower slopes).
+  basaltA: [0.06, 0.066, 0.08],
+  basaltB: [0.034, 0.038, 0.048],
+  mossA: [0.14, 0.4, 0.09],
+  mossB: [0.24, 0.54, 0.13],
   snow: [0.95, 0.97, 0.99],
   wallA: [0.42, 0.3, 0.2],
   wallB: [0.32, 0.23, 0.15],
   roofA: [0.29, 0.22, 0.15],
   roofB: [0.22, 0.16, 0.11],
+  chimneyA: [0.43, 0.44, 0.48],
+  chimneyB: [0.3, 0.31, 0.36],
   windowWarm: '#ffb45c',
   foam: [0.9, 0.95, 0.98],
   flameCore: [1.0, 0.86, 0.45],
@@ -224,15 +230,25 @@ attribute vec3 aData;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying float vSeed;
+varying float vMossLine;
 varying float vSnowLine;
 
 void main() {
   vec3 worldPos = (instanceMatrix * vec4(position, 1.0)).xyz;
-  vec3 worldNormal = normalize(mat3(instanceMatrix) * normal);
+  // Non-uniform instance scale: divide the normal by the per-axis scale
+  // before rotating, so facet light follows the true surface orientation.
+  vec3 scaleComp = vec3(
+    length(instanceMatrix[0].xyz),
+    length(instanceMatrix[1].xyz),
+    length(instanceMatrix[2].xyz)
+  );
+  vec3 nScaled = normal / max(scaleComp, vec3(0.0001));
+  vec3 worldNormal = normalize(mat3(instanceMatrix) * nScaled);
   vWorldPos = worldPos;
   vWorldNormal = worldNormal;
   vSeed = aData.x;
-  vSnowLine = aData.y;
+  vMossLine = aData.y;
+  vSnowLine = aData.z;
   vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -247,17 +263,38 @@ ${TOON_LIGHT_GLSL}
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying float vSeed;
+varying float vMossLine;
 varying float vSnowLine;
 
 void main() {
   vec3 n = normalize(vWorldNormal);
-  float strata = fbm(vWorldPos.xz * 1.7 + vSeed * 13.7);
-  float strataBand = floor(strata * 3.0) / 3.0;
-  vec3 rock = mix(${vec3Glsl(NORDIC_PALETTE.rockA)}, ${vec3Glsl(NORDIC_PALETTE.rockB)}, smoothstep(0.35, 0.8, strata));
-  rock *= 0.78 + strataBand * 0.42;
-  float snowAmount = smoothstep(vSnowLine - 0.24, vSnowLine + 0.12, vWorldPos.y + (strata - 0.5) * 0.4);
-  snowAmount *= smoothstep(0.38, 0.75, n.y);
-  vec3 base = mix(rock, ${vec3Glsl(NORDIC_PALETTE.snow)}, snowAmount);
+  // Dark basalt / granite with blocky strata bands (TASK-022B reference).
+  float broad = fbm(vWorldPos.xz * 0.9 + vSeed * 13.7) * 0.6
+    + fbm(vec2(vWorldPos.y * 1.4 + vSeed * 5.0, (vWorldPos.x - vWorldPos.z) * 0.7)) * 0.5;
+  float band = floor(broad * 5.0) / 5.0;
+  vec3 rock = mix(${vec3Glsl(NORDIC_PALETTE.basaltA)}, ${vec3Glsl(NORDIC_PALETTE.basaltB)}, smoothstep(0.28, 0.78, broad));
+  rock *= 0.72 + band * 0.5;
+
+  // Vibrant alpine moss / grass lining the lower slopes and valley floors,
+  // creeping up gullies and retreating on steep cliff faces.
+  float mossNoise = fbm(vec2(vWorldPos.x * 1.7 + vSeed * 3.1, vWorldPos.z * 1.7 + 5.0));
+  float streak = fbm(vec2((vWorldPos.x + vWorldPos.z) * 2.2, vWorldPos.y * 0.35 + vSeed));
+  float mossReach = vMossLine + (streak - 0.5) * 0.9;
+  float below = 1.0 - smoothstep(mossReach - 0.45, mossReach + 0.3, vWorldPos.y);
+  float gentle = smoothstep(0.3, 0.66, n.y);
+  float mossAmount = clamp(below * (0.42 + 0.58 * gentle) + below * gentle * 0.2, 0.0, 1.0);
+  vec3 moss = mix(${vec3Glsl(NORDIC_PALETTE.mossA)}, ${vec3Glsl(NORDIC_PALETTE.mossB)}, smoothstep(0.22, 0.8, mossNoise));
+  vec3 base = mix(rock, moss, mossAmount);
+
+  // Subtle frost dusting on the tallest backdrop peaks only (snowLine > -500).
+  float snowAmount = 0.0;
+  if (vSnowLine > -500.0) {
+    float s = fbm(vWorldPos.xz * 2.3 + vSeed * 7.0);
+    snowAmount = smoothstep(vSnowLine - 0.5, vSnowLine + 0.3, vWorldPos.y + (s - 0.5) * 0.6)
+      * smoothstep(0.34, 0.7, n.y);
+  }
+  base = mix(base, ${vec3Glsl(NORDIC_PALETTE.snow)}, snowAmount * 0.9);
+
   vec3 lit = toonLight(base, n);
   gl_FragColor = vec4(lit, 1.0);
   #include <fog_fragment>
@@ -382,12 +419,21 @@ void main() {
   vec3 lit;
 
   if (vLocal.y > uWallHalf - 0.004) {
-    // Roof: banded thatch with snow clinging to the ridge (TASK-021B merged).
-    vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.roofA)}, ${vec3Glsl(NORDIC_PALETTE.roofB)}, fract(vSeed * 5.17));
-    base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 7.0 + vSeed * 3.0));
-    lit = toonLight(base, n);
-    float snow = smoothstep(uRoofApex - 0.09, uRoofApex, vLocal.y) * smoothstep(0.45, 0.85, n.y);
-    lit = mix(lit, toonLight(${vec3Glsl(NORDIC_PALETTE.snow)}, n), snow);
+    // Stone chimney (TASK-022B): box centered at local (0.17, 0.36, 0.06) in
+    // createLonghouseGeometry — blocky grey masonry instead of thatch.
+    if (abs(vLocal.x - 0.17) < 0.052 && abs(vLocal.y - 0.36) < 0.106 && abs(vLocal.z - 0.06) < 0.052) {
+      float row = floor(vLocal.y * 26.0);
+      float blockTone = fract(sin((row * 0.5 + floor((vLocal.x + vLocal.z) * 40.0 + vSeed * 17.0) * 0.5) * 12.9898) * 43758.5453);
+      vec3 stoneBase = mix(${vec3Glsl(NORDIC_PALETTE.chimneyA)}, ${vec3Glsl(NORDIC_PALETTE.chimneyB)}, step(0.5, blockTone));
+      lit = toonLight(stoneBase, n);
+    } else {
+      // Roof: banded thatch with snow clinging to the ridge (TASK-021B merged).
+      vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.roofA)}, ${vec3Glsl(NORDIC_PALETTE.roofB)}, fract(vSeed * 5.17));
+      base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 7.0 + vSeed * 3.0));
+      lit = toonLight(base, n);
+      float snow = smoothstep(uRoofApex - 0.09, uRoofApex, vLocal.y) * smoothstep(0.45, 0.85, n.y);
+      lit = mix(lit, toonLight(${vec3Glsl(NORDIC_PALETTE.snow)}, n), snow);
+    }
   } else {
     // Walls: timber planks with warm door/window glow at night.
     vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.wallA)}, ${vec3Glsl(NORDIC_PALETTE.wallB)}, fract(vSeed * 7.31));
