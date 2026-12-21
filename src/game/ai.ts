@@ -108,6 +108,8 @@ export class AiController {
   private telegraphActive = false;
   private telegraphProgress = 0;
   private planStartTick = 0;
+  // TASK-013: reused per-tick result (zero-GC hot loop).
+  private readonly updateResult: AiUpdateResult = { hit: null };
 
   constructor(options: AiControllerOptions = {}) {
     this.profile = {
@@ -135,7 +137,8 @@ export class AiController {
 
   update(engine: MatchEngine): AiUpdateResult {
     const state = engine.state;
-    const result: AiUpdateResult = { hit: null };
+    const result = this.updateResult;
+    result.hit = null;
     const isIncoming =
       state.phase === 'rally' && state.ball.live && state.ball.lastHitter === 'player';
 

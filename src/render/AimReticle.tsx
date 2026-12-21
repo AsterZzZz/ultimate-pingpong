@@ -87,8 +87,9 @@ export function AimReticle({ session }: { session: MatchSession }) {
     if (ringMatRef.current) {
       ringMatRef.current.color.copy(color);
     }
-    for (const material of tickMatRefs.current) {
-      material?.color.copy(color);
+    const tickMaterials = tickMatRefs.current;
+    for (let index = 0; index < tickMaterials.length; index += 1) {
+      tickMaterials[index]?.color.copy(color);
     }
 
     if (alignRingRef.current) {

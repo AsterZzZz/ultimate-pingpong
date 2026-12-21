@@ -216,6 +216,7 @@ describe('wind & ambient motion (TASK-019)', () => {
     expect(stripMaterial.customProgramCacheKey()).toBe('wind-net-strip');
     expect(strip.uniforms.uWindTime).toBe(uniforms.uWindTime);
     expect(strip.vertexShader).toContain('position.y / 0.18 + 0.5');
+    expect(strip.vertexShader).toContain('windBaseX += instanceMatrix[3].x;');
     expect(strip.vertexShader).toContain('transformed.z += windWave;');
 
     const tapeMaterial = new MeshToonMaterial();

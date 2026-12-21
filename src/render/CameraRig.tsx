@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Camera } from 'three';
 import { useUiStore } from '../app/store';
@@ -7,7 +7,12 @@ import type { ImpactDirector } from '../app/timeController';
 import { useEffectiveReducedMotion } from '../app/useReducedMotion';
 import type { MatchSession } from '../game/matchSession';
 import type { CameraDirector } from './cameraDirector';
-import { getBallSafetyBlend, pullPoseTowardBase } from './cameraDirector';
+import {
+  applySceneryClearance,
+  getBallSafetyBlend,
+  pullPoseTowardBase,
+} from './cameraDirector';
+import type { CameraFrameInput } from './cameraDirector';
 
 /**
  * [B-05] Camera Rig. Applies the pure Camera Director's shot pose to the R3F
@@ -30,22 +35,34 @@ export function CameraRig({
   const position = useMemo(() => new Vector3(), []);
   const target = useMemo(() => new Vector3(), []);
   const ballNdc = useMemo(() => new Vector3(), []);
+  // TASK-013: reusable frame input (no per-frame object allocation).
+  const frameInputRef = useRef<CameraFrameInput>({
+    screen: 'menu',
+    phase: 'ready',
+    paused: false,
+    reducedMotion: false,
+    impactActive: false,
+    impactTier: 'NORMAL',
+    impactShank: false,
+    impactSequence: 0,
+    contact: impact.contact,
+  });
 
   useFrame((_, delta) => {
     const ui = useUiStore.getState();
     const state = session.engine.state;
+    const frameInput = frameInputRef.current;
 
-    director.update(delta, {
-      screen: ui.screen,
-      phase: state.phase,
-      paused: ui.paused,
-      reducedMotion,
-      impactActive: impact.active,
-      impactTier: impact.tier,
-      impactShank: impact.shank,
-      impactSequence: impact.sequence,
-      contact: impact.contact,
-    });
+    frameInput.screen = ui.screen;
+    frameInput.phase = state.phase;
+    frameInput.paused = ui.paused;
+    frameInput.reducedMotion = reducedMotion;
+    frameInput.impactActive = impact.active;
+    frameInput.impactTier = impact.tier;
+    frameInput.impactShank = impact.shank;
+    frameInput.impactSequence = impact.sequence;
+    frameInput.contact = impact.contact;
+    director.update(delta, frameInput);
 
     applyPose(camera, director.pose, position, target);
 
@@ -74,6 +91,7 @@ function applyPose(
   target: Vector3,
 ): void {
   position.set(pose.position.x, pose.position.y, pose.position.z);
+  applySceneryClearance(position);
   target.set(pose.target.x, pose.target.y, pose.target.z);
   camera.position.copy(position);
   camera.lookAt(target);

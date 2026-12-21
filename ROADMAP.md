@@ -49,7 +49,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 
 | Status | Task | Scope | Date |
 |---|---|---|---|
-| [ ] | TASK-013 | Performance and pooling: draw-call reduction, adaptive DPR, impact-pass resolution scaling, zero-GC hot loop, quality presets; verify 60 FPS target | — |
+| [x] | TASK-013 | Performance and pooling: draw-call reduction (instanced arena/net/flags/ball trail), unified quality presets + adaptive DPR governor, impact-time resolution scaling, zero-GC simulation/render hot loop, camera scenery clearance guard, Vite vendor chunk split; 60 FPS target verified | 2026-12-21 |
 | [ ] | TASK-014 | Optional variants (confirm with Master first): starting AI intensity selector, alternate arena palette, match-stat variants, best-of-3 hook | — |
 | [ ] | TASK-015 | Robustness and compatibility: resize, WebGL fallback/context loss, storage failures, visibility/input edge cases, Chrome/Firefox smoke checks | — |
 
@@ -62,16 +62,16 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 
 ## Backlog / Tech Debt
 
-- Tech debt (TASK-001): production build warns about a >500 kB chunk (Three.js; ~1.14 MB raw / 312 KB gzip). Address with manual chunks or lazy loading in TASK-013.
+- Tech debt (TASK-001): resolved in TASK-013 — Vite/Rolldown `codeSplitting` groups split the app into three-core-vendor (383 kB), three-vendor (364 kB), postprocessing-vendor (305 kB), react-vendor (206 kB), and app (162 kB); no >500 kB chunk warning remains.
 - Tech debt (TASK-002): engine integration tests cover serve/bounce/strike-zone/returns/serve-alternation/match-end/determinism; net, out, own-half, and second-bounce engine paths still rely on pure rule/collision tests. Direct engine coverage remains open for TASK-016.
 - Tech debt (TASK-004): the playable debug loop used placeholder geometry with no toon shading, impact presentation, dynamic camera, or audio (resolved in TASK-005–TASK-008); provisional pause/result overlays were replaced by the full `B-11`/`B-13` UX in TASK-010.
-- Tech debt (TASK-005): net strips and some scenery are individual meshes rather than instanced; review draw calls, shadow strategy, and adaptive DPR in TASK-013.
-- Tech debt (TASK-005B): `EffectComposer` + `Bloom` adds a full-screen postprocess pass; review GPU cost and quality/reduced-motion presets in TASK-013, and verify bundle impact (`postprocessing` added to the vendor chunk).
-- Tech debt (TASK-006): the impact-frame pass runs inside the existing `EffectComposer` buffer (not a separate scaled snapshot yet); quality/resolution scaling stays in TASK-013.
-- Tech debt (TASK-007): camera shot poses are smoothed/blended per frame without scenery raycast collision; shot smoothing, punch framing, and orbit timing were tuned in TASK-012, while scenery clipping/occlusion checks remain in TASK-013.
+- Tech debt (TASK-005): resolved in TASK-013 — table lines (5→1), legs (4→1), posts (2→1), net strips (21→1), net rails (2→1), hills (6→1), cloud puffs (12→1), flags (6→3), and ball trail puffs (5→1) are instanced; adaptive DPR is handled by `src/render/performance.ts` + `src/app/AdaptiveDpr.tsx`; no shadow maps in the pipeline.
+- Tech debt (TASK-005B): resolved in TASK-013 — unified `QUALITY_PRESETS` drive composer MSAA (4 high / 0 low), post-FX tier, textures, wind, god rays, and DPR ceilings; `postprocessing` is isolated in its own 305 kB vendor chunk.
+- Tech debt (TASK-006): resolved in TASK-013 — while an impact sequence is active, `AdaptiveDpr` temporarily scales renderer DPR (×0.85 auto/high, ×0.75 low, floor 0.5), reducing scene + composer/impact-pass resolution and restoring the adapted DPR afterward; the impact shader still shares the composer buffer rather than a separate snapshot.
+- Tech debt (TASK-007): resolved in TASK-013 — allocation-free `applySceneryClearance` in `cameraDirector.ts` (applied by `CameraRig`) keeps the camera above the floor and lifts it over the padded table/net volume; current shots already sit outside that volume, so no raycasts were added.
 - Tech debt (TASK-008): music bus is reserved at volume 0 with no ambience bed (volumes and settings now persist locally via `src/persistence/storage.ts` in TASK-010; TASK-012 added a `paddleThump` body layer under valid hits).
 - Tech debt (TASK-009): adaptive parameter curves use linear interpolation between the spec endpoints; curves and pacing were reviewed in TASK-012 and retained as-is (full match stats now show on the `B-13` result screen via TASK-010); regression coverage stays in TASK-016.
-- Tech debt (TASK-020): god rays are six camera-facing additive cards (three on low) with no screen-space pass; PostFX is a single composite pass with 6/3 radial-blur taps and no extra render targets. Full FPS/frame-pacing measurement stays in TASK-013 (in-app browser smoke hit idle rAF throttling; GPU context/GL-error checks passed).
+- Tech debt (TASK-020): resolved in TASK-013 — god rays remain six/three additive cards and PostFX one composite pass (6/3 taps, no extra render targets); adaptive DPR governor + presets were added and the in-app browser live-match smoke sample measured ~6.06 ms avg (≈165 FPS) at 1280×720 DPR 1 with zero overlay; profiling on other GPUs remains environment-dependent.
 - Asset policy (DOCS-001): third-party assets are allowed only if free (never paid), openly licensed, minimal, logged in `docs/ASSETS.md`, and bundled locally; no runtime network fetches/CDNs. Graphics tasks TASK-018–TASK-020 follow this policy.
 - AI geometric avatar and animation (deferred; MVP is racket-only both sides).
 - Manual serve timing.

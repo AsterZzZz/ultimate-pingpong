@@ -91,6 +91,14 @@ export class PlayerHitController {
   private attemptResolved = false;
   private pendingAttempt: SwingAttempt | null = null;
   private followThroughTicks = 0;
+  // TASK-013: reused hot-loop results/scratch (zero per-tick allocations).
+  private readonly updateResult: PlayerUpdateResult = {
+    hit: null,
+    resolution: null,
+  };
+  private readonly steeredTarget: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly dueCommands: TickCommand[] = [];
+  private readonly remainingCommands: TickCommand[] = [];
 
   constructor(options: PlayerControllerOptions = {}) {
     this.racket = createRacket('player');
@@ -143,7 +151,9 @@ export class PlayerHitController {
   }
 
   update(engine: MatchEngine): PlayerUpdateResult {
-    const result: PlayerUpdateResult = { hit: null, resolution: null };
+    const result = this.updateResult;
+    result.hit = null;
+    result.resolution = null;
     const state = engine.state;
     const isIncoming = this.isIncoming(state);
 
@@ -208,11 +218,10 @@ export class PlayerHitController {
       const tracking =
         isIncoming && !this.attemptResolved && this.intercept !== null;
       if (tracking && this.intercept) {
-        const steered: Vec3 = {
-          x: this.intercept.x - this.aim.x * RACKET.aimCounterSteer,
-          y: this.intercept.y,
-          z: this.intercept.z,
-        };
+        const steered = this.steeredTarget;
+        steered.x = this.intercept.x - this.aim.x * RACKET.aimCounterSteer;
+        steered.y = this.intercept.y;
+        steered.z = this.intercept.z;
         setRacketTarget(this.racket, steered);
       } else {
         // Idle hover keeps the same counter-steer mapping as an incoming ball
@@ -247,21 +256,27 @@ export class PlayerHitController {
     }
 
     const tick = engine.state.tick;
-    const due: { command: TickCommand; order: number }[] = [];
-    const remaining: TickCommand[] = [];
+    const due = this.dueCommands;
+    const remaining = this.remainingCommands;
+    due.length = 0;
+    remaining.length = 0;
 
-    this.queuedCommands.forEach((command, order) => {
+    for (const command of this.queuedCommands) {
       if (command.atTick <= tick) {
-        due.push({ command, order });
+        due.push(command);
       } else {
         remaining.push(command);
       }
-    });
-    this.queuedCommands = remaining;
+    }
+    this.queuedCommands.length = 0;
+    for (const command of remaining) {
+      this.queuedCommands.push(command);
+    }
 
-    due.sort((a, b) => a.command.atTick - b.command.atTick || a.order - b.order);
-    for (const entry of due) {
-      this.handleTickCommand(entry.command, engine);
+    // Stable sort keeps insertion order for commands stamped on the same tick.
+    due.sort((a, b) => a.atTick - b.atTick);
+    for (const command of due) {
+      this.handleTickCommand(command, engine);
     }
   }
 

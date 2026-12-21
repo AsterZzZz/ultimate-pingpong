@@ -1,12 +1,13 @@
 import { solveBallisticVelocity } from './ballistics';
 import {
-  findNetHit,
-  findPlaneCrossing,
-  findTableBounce,
+  findNetHitInto,
+  findPlaneCrossingInto,
+  findTableBounceInto,
   integrateBall,
   resolveTableBounce,
   stopBallAtPoint,
 } from './physics';
+import type { CollisionPoint } from './physics';
 import { createRngState, nextRandom } from './rng';
 import {
   getMatchWinner,
@@ -88,6 +89,20 @@ export class MatchEngine {
   private readonly options: ResolvedOptions;
   private matchState: MatchState;
   private pendingEvents: GameEvent[] = [];
+  // TASK-013: reusable hot-loop scratch (no per-tick allocations in stepRally).
+  private readonly prevPos: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly netCollision: CollisionPoint = {
+    point: { x: 0, y: 0, z: 0 },
+    fraction: 0,
+  };
+  private readonly tableCollision: CollisionPoint = {
+    point: { x: 0, y: 0, z: 0 },
+    fraction: 0,
+  };
+  private readonly planeCollision: CollisionPoint = {
+    point: { x: 0, y: 0, z: 0 },
+    fraction: 0,
+  };
 
   constructor(options: MatchEngineOptions = {}) {
     this.options = {
@@ -111,6 +126,20 @@ export class MatchEngine {
     const events = this.pendingEvents;
     this.pendingEvents = [];
     return events;
+  }
+
+  /**
+   * Moves queued events into `target` and clears the queue without allocating
+   * (used by `MatchSession.advance` for the zero-GC hot loop).
+   */
+  drainEventsInto(target: GameEvent[]): void {
+    if (this.pendingEvents.length === 0) {
+      return;
+    }
+    for (let index = 0; index < this.pendingEvents.length; index += 1) {
+      target.push(this.pendingEvents[index]);
+    }
+    this.pendingEvents.length = 0;
   }
 
   reset(seed: number = this.matchState.seed): void {
@@ -391,12 +420,19 @@ export class MatchEngine {
       return;
     }
 
-    const prev: Vec3 = { ...ball.pos };
+    const prev = this.prevPos;
+    prev.x = ball.pos.x;
+    prev.y = ball.pos.y;
+    prev.z = ball.pos.z;
     integrateBall(ball, dtSeconds);
     const next: Vec3 = ball.pos;
 
-    const netHit = findNetHit(prev, next);
-    const tableHit = findTableBounce(prev, next);
+    const netHit = findNetHitInto(prev, next, this.netCollision)
+      ? this.netCollision
+      : null;
+    const tableHit = findTableBounceInto(prev, next, this.tableCollision)
+      ? this.tableCollision
+      : null;
 
     if (netHit && (!tableHit || netHit.fraction <= tableHit.fraction)) {
       this.handleNetHit(netHit.point);
@@ -506,8 +542,8 @@ export class MatchEngine {
 
     const planeZ = receiver === 'player' ? TABLE.strikeZoneZ : -TABLE.strikeZoneZ;
     const direction = receiver === 'player' ? 1 : -1;
-    const crossing = findPlaneCrossing(prev, next, planeZ, direction);
-    if (!crossing) {
+    const crossing = this.planeCollision;
+    if (!findPlaneCrossingInto(prev, next, planeZ, direction, crossing)) {
       return;
     }
     if (crossing.point.y < TABLE.strikeZoneMinY || crossing.point.y > TABLE.strikeZoneMaxY) {
@@ -532,8 +568,8 @@ export class MatchEngine {
     const receiver = getReceiver(ball.lastHitter);
     const planeZ = receiver === 'player' ? TABLE.missLineZ : -TABLE.missLineZ;
     const direction = receiver === 'player' ? 1 : -1;
-    const crossing = findPlaneCrossing(prev, next, planeZ, direction);
-    if (!crossing) {
+    const crossing = this.planeCollision;
+    if (!findPlaneCrossingInto(prev, next, planeZ, direction, crossing)) {
       return;
     }
 

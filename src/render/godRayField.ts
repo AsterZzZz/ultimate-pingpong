@@ -1,5 +1,6 @@
 import { AdditiveBlending, Color, DoubleSide, ShaderMaterial } from 'three';
 import type { QualitySetting } from '../persistence/storage';
+import { resolvePerformanceTier } from './performance';
 
 /**
  * [B-01] God rays (`TASK-020`, render-only).
@@ -186,7 +187,7 @@ export const GOD_RAY_CARDS: readonly GodRayCard[] = [
 ];
 
 export function resolveGodRayTier(quality: QualitySetting): GodRayTier {
-  return quality === 'low' ? 'low' : 'high';
+  return resolvePerformanceTier(quality);
 }
 
 export function getGodRayCardCount(tier: GodRayTier): number {

@@ -16,6 +16,7 @@ const lineHeight = 0.008;
 const netWidth = tableWidth + 0.22;
 const netPostX = tableWidth / 2 + 0.11;
 const netPostHeight = TABLE.netHeight + 0.08;
+const legHeight = Math.abs(groundY) - TABLE.thickness;
 const TUFT_HEIGHT = 0.34;
 const FLOWER_HEIGHT = 0.16;
 
@@ -87,10 +88,50 @@ const CLOUDS: { position: [number, number, number]; scale: number }[] = [
   { position: [31, 9.4, -3], scale: 1.4 },
 ];
 
+const CLOUD_PUFFS: { offset: [number, number, number]; radius: number }[] = [
+  { offset: [-0.65, 0, 0], radius: 0.72 },
+  { offset: [0, 0.18, 0], radius: 0.95 },
+  { offset: [0.75, 0, 0], radius: 0.65 },
+];
+
 const NET_STRIPS = Array.from({ length: 21 }, (_, index) => {
   const span = tableWidth + 0.2;
   return -span / 2 + (index / 20) * span;
 });
+
+const NET_HORIZONTAL_RATIOS = [0.28, 0.62] as const;
+
+// TASK-013: table lines, legs, posts, net strips, net rails, hills, and cloud
+// puffs are instanced into one draw call per geometry/material group. All
+// matrices are static and written once on mount.
+const TABLE_LINE_TRANSFORMS: {
+  position: [number, number, number];
+  scale: [number, number, number];
+}[] = [
+  ...[-1, 1].map((sign) => ({
+    position: [sign * (TABLE.halfWidth - 0.0225), lineY, 0] as [number, number, number],
+    scale: [0.045, lineHeight, tableLength] as [number, number, number],
+  })),
+  ...[-1, 1].map((sign) => ({
+    position: [0, lineY, sign * (TABLE.halfLength - 0.0225)] as [number, number, number],
+    scale: [tableWidth, lineHeight, 0.045] as [number, number, number],
+  })),
+  {
+    position: [0, lineY, 0],
+    scale: [0.028, lineHeight, tableLength],
+  },
+];
+
+const LEG_TRANSFORMS = [-1, 1].flatMap((xSign) =>
+  [-1, 1].map((zSign) => ({
+    position: [
+      xSign * 0.68,
+      (TABLE.topY - TABLE.thickness + groundY) / 2,
+      zSign * 1.16,
+    ] as [number, number, number],
+    scale: [0.09, legHeight, 0.09] as [number, number, number],
+  })),
+);
 
 /** [B-01] Grassland arena, green table, white lines, white net, toon lighting. */
 export function Arena() {
@@ -100,6 +141,13 @@ export function Arena() {
   const textures = getSurfaceTextures(quality);
   const tuftRef = useRef<InstancedMesh>(null);
   const flowerRef = useRef<InstancedMesh>(null);
+  const lineRef = useRef<InstancedMesh>(null);
+  const legRef = useRef<InstancedMesh>(null);
+  const postRef = useRef<InstancedMesh>(null);
+  const netStripRef = useRef<InstancedMesh>(null);
+  const netRailRef = useRef<InstancedMesh>(null);
+  const hillRef = useRef<InstancedMesh>(null);
+  const cloudRef = useRef<InstancedMesh>(null);
   const tufts = useMemo(() => createFieldInstances(170, 20261220, 2.2, 12.5), []);
   const flowers = useMemo(() => createFieldInstances(46, 77123, 2.5, 9.5), []);
 
@@ -134,41 +182,118 @@ export function Arena() {
 
   useLayoutEffect(() => {
     const dummy = new Object3D();
+    const color = new Color();
 
-    const tuftMesh = tuftRef.current;
-    if (tuftMesh) {
-      tufts.forEach((tuft, index) => {
-        dummy.position.set(tuft.x, groundY + 0.15 * tuft.scale, tuft.z);
-        dummy.rotation.set(0, tuft.rotation, Math.sin(tuft.rotation) * 0.18);
-        dummy.scale.set(tuft.scale, tuft.scale, tuft.scale);
-        dummy.updateMatrix();
-        tuftMesh.setMatrixAt(index, dummy.matrix);
-        tuftMesh.setColorAt(index, new Color(GRASS_TONES[tuft.tone]));
-      });
-      tuftMesh.instanceMatrix.needsUpdate = true;
-      if (tuftMesh.instanceColor) {
-        tuftMesh.instanceColor.needsUpdate = true;
+    const writeInstances = (
+      mesh: InstancedMesh | null,
+      count: number,
+      write: (index: number) => void,
+    ) => {
+      if (!mesh) {
+        return;
       }
-    }
+      mesh.count = count;
+      for (let index = 0; index < count; index += 1) {
+        write(index);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
+    };
 
-    const flowerMesh = flowerRef.current;
-    if (flowerMesh) {
-      flowers.forEach((flower, index) => {
-        dummy.position.set(flower.x, groundY + 0.1, flower.z);
-        dummy.rotation.set(0, flower.rotation, 0);
-        dummy.scale.setScalar(0.75 + flower.scale * 0.45);
-        dummy.updateMatrix();
-        flowerMesh.setMatrixAt(index, dummy.matrix);
-        flowerMesh.setColorAt(
-          index,
-          new Color(flower.tone === 0 ? '#fff6d8' : flower.tone === 1 ? '#ffd447' : '#ffb8c8'),
-        );
-      });
-      flowerMesh.instanceMatrix.needsUpdate = true;
-      if (flowerMesh.instanceColor) {
-        flowerMesh.instanceColor.needsUpdate = true;
-      }
-    }
+    writeInstances(lineRef.current, TABLE_LINE_TRANSFORMS.length, (index) => {
+      const transform = TABLE_LINE_TRANSFORMS[index];
+      dummy.position.set(...transform.position);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(...transform.scale);
+      dummy.updateMatrix();
+      lineRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
+    writeInstances(legRef.current, LEG_TRANSFORMS.length, (index) => {
+      const transform = LEG_TRANSFORMS[index];
+      dummy.position.set(...transform.position);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(...transform.scale);
+      dummy.updateMatrix();
+      legRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
+    writeInstances(postRef.current, 2, (index) => {
+      const sign = index === 0 ? -1 : 1;
+      dummy.position.set(sign * netPostX, netPostHeight / 2, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      postRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
+    writeInstances(netStripRef.current, NET_STRIPS.length, (index) => {
+      dummy.position.set(NET_STRIPS[index], TABLE.netHeight / 2, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      netStripRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
+    writeInstances(netRailRef.current, NET_HORIZONTAL_RATIOS.length, (index) => {
+      dummy.position.set(0, TABLE.netHeight * NET_HORIZONTAL_RATIOS[index], 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      netRailRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
+    writeInstances(hillRef.current, HILLS.length, (index) => {
+      const hill = HILLS[index];
+      dummy.position.set(...hill.position);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(...hill.scale);
+      dummy.updateMatrix();
+      hillRef.current?.setMatrixAt(index, dummy.matrix);
+      hillRef.current?.setColorAt(index, color.set(hill.color));
+    });
+
+    const cloudPuffCount = CLOUDS.length * CLOUD_PUFFS.length;
+    writeInstances(cloudRef.current, cloudPuffCount, (index) => {
+      const cloud = CLOUDS[Math.floor(index / CLOUD_PUFFS.length)];
+      const puff = CLOUD_PUFFS[index % CLOUD_PUFFS.length];
+      dummy.position.set(
+        cloud.position[0] + puff.offset[0] * cloud.scale,
+        cloud.position[1] + puff.offset[1] * cloud.scale,
+        cloud.position[2] + puff.offset[2] * cloud.scale,
+      );
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(puff.radius * cloud.scale);
+      dummy.updateMatrix();
+      cloudRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
+    writeInstances(tuftRef.current, tufts.length, (index) => {
+      const tuft = tufts[index];
+      dummy.position.set(tuft.x, groundY + 0.15 * tuft.scale, tuft.z);
+      dummy.rotation.set(0, tuft.rotation, Math.sin(tuft.rotation) * 0.18);
+      dummy.scale.set(tuft.scale, tuft.scale, tuft.scale);
+      dummy.updateMatrix();
+      tuftRef.current?.setMatrixAt(index, dummy.matrix);
+      tuftRef.current?.setColorAt(index, color.set(GRASS_TONES[tuft.tone]));
+    });
+
+    writeInstances(flowerRef.current, flowers.length, (index) => {
+      const flower = flowers[index];
+      dummy.position.set(flower.x, groundY + 0.1, flower.z);
+      dummy.rotation.set(0, flower.rotation, 0);
+      dummy.scale.setScalar(0.75 + flower.scale * 0.45);
+      dummy.updateMatrix();
+      flowerRef.current?.setMatrixAt(index, dummy.matrix);
+      flowerRef.current?.setColorAt(
+        index,
+        color.set(
+          flower.tone === 0 ? '#fff6d8' : flower.tone === 1 ? '#ffd447' : '#ffb8c8',
+        ),
+      );
+    });
   }, [flowers, tufts]);
 
   return (
@@ -197,6 +322,7 @@ export function Arena() {
         ref={tuftRef}
         args={[undefined, undefined, tufts.length]}
         material={tuftMaterial}
+        frustumCulled={false}
       >
         <coneGeometry args={[0.075, TUFT_HEIGHT, 4]} />
       </instancedMesh>
@@ -204,37 +330,30 @@ export function Arena() {
         ref={flowerRef}
         args={[undefined, undefined, flowers.length]}
         material={flowerMaterial}
+        frustumCulled={false}
       >
         <coneGeometry args={[0.05, FLOWER_HEIGHT, 5]} />
       </instancedMesh>
 
-      {HILLS.map((hill, index) => (
-        <mesh
-          key={`hill-${index}`}
-          position={hill.position}
-          scale={hill.scale}
-        >
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshToonMaterial color={hill.color} gradientMap={ramp} />
-        </mesh>
-      ))}
+      {/* Hills (instanced) */}
+      <instancedMesh
+        ref={hillRef}
+        args={[undefined, undefined, HILLS.length]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[1, 12, 8]} />
+        <meshToonMaterial color="#ffffff" gradientMap={ramp} />
+      </instancedMesh>
 
-      {CLOUDS.map((cloud, index) => (
-        <group key={`cloud-${index}`} position={cloud.position} scale={cloud.scale}>
-          <mesh position={[-0.65, 0, 0]}>
-            <sphereGeometry args={[0.72, 10, 8]} />
-            <meshToonMaterial color="#ffffff" gradientMap={ramp} />
-          </mesh>
-          <mesh position={[0, 0.18, 0]}>
-            <sphereGeometry args={[0.95, 10, 8]} />
-            <meshToonMaterial color="#ffffff" gradientMap={ramp} />
-          </mesh>
-          <mesh position={[0.75, 0, 0]}>
-            <sphereGeometry args={[0.65, 10, 8]} />
-            <meshToonMaterial color="#ffffff" gradientMap={ramp} />
-          </mesh>
-        </group>
-      ))}
+      {/* Cloud puffs (instanced) */}
+      <instancedMesh
+        ref={cloudRef}
+        args={[undefined, undefined, CLOUDS.length * CLOUD_PUFFS.length]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[1, 10, 8]} />
+        <meshToonMaterial color="#ffffff" gradientMap={ramp} />
+      </instancedMesh>
 
       {/* Table ground shadow */}
       <mesh
@@ -246,22 +365,15 @@ export function Arena() {
         <meshBasicMaterial color={INK} transparent opacity={0.22} depthWrite={false} />
       </mesh>
 
-      {/* Table legs */}
-      {[-1, 1].map((xSign) =>
-        [-1, 1].map((zSign) => (
-          <mesh
-            key={`leg-${xSign}-${zSign}`}
-            position={[
-              xSign * 0.68,
-              (TABLE.topY - TABLE.thickness + groundY) / 2,
-              zSign * 1.16,
-            ]}
-          >
-            <boxGeometry args={[0.09, Math.abs(groundY) - TABLE.thickness, 0.09]} />
-            <meshToonMaterial color="#2e4a7f" gradientMap={ramp} map={textures.grainLeg} />
-          </mesh>
-        )),
-      )}
+      {/* Table legs (instanced) */}
+      <instancedMesh
+        ref={legRef}
+        args={[undefined, undefined, LEG_TRANSFORMS.length]}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+        <meshToonMaterial color="#2e4a7f" gradientMap={ramp} map={textures.grainLeg} />
+      </instancedMesh>
 
       {/* Green table body + darker apron (TASK-018: felt weave / grain) */}
       <mesh position={[0, -TABLE.thickness / 2, 0]}>
@@ -273,64 +385,50 @@ export function Arena() {
         <meshToonMaterial color="#167347" gradientMap={ramp} map={textures.grainApron} />
       </mesh>
 
-      {/* White table lines */}
-      {[-1, 1].map((sign) => (
-        <mesh
-          key={`long-line-${sign}`}
-          position={[sign * (TABLE.halfWidth - 0.0225), lineY, 0]}
-        >
-          <boxGeometry args={[0.045, lineHeight, tableLength]} />
-          <meshBasicMaterial color={LINE_COLOR} />
-        </mesh>
-      ))}
-      {[-1, 1].map((sign) => (
-        <mesh
-          key={`short-line-${sign}`}
-          position={[0, lineY, sign * (TABLE.halfLength - 0.0225)]}
-        >
-          <boxGeometry args={[tableWidth, lineHeight, 0.045]} />
-          <meshBasicMaterial color={LINE_COLOR} />
-        </mesh>
-      ))}
-      <mesh position={[0, lineY, 0]}>
-        <boxGeometry args={[0.028, lineHeight, tableLength]} />
+      {/* White table lines (instanced) */}
+      <instancedMesh
+        ref={lineRef}
+        args={[undefined, undefined, TABLE_LINE_TRANSFORMS.length]}
+        frustumCulled={false}
+      >
+        <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial color={LINE_COLOR} />
-      </mesh>
+      </instancedMesh>
 
-      {/* White net with posts and top tape */}
+      {/* White net: instanced posts, strips, rails + wind-fluttered top tape */}
       <group>
-        {[-1, 1].map((sign) => (
-          <mesh
-            key={`net-post-${sign}`}
-            position={[sign * netPostX, netPostHeight / 2, 0]}
-          >
-            <cylinderGeometry args={[0.024, 0.024, netPostHeight, 10]} />
-            <meshToonMaterial color={PAPER} gradientMap={ramp} />
-          </mesh>
-        ))}
+        <instancedMesh
+          ref={postRef}
+          args={[undefined, undefined, 2]}
+          frustumCulled={false}
+        >
+          <cylinderGeometry args={[0.024, 0.024, netPostHeight, 10]} />
+          <meshToonMaterial color={PAPER} gradientMap={ramp} />
+        </instancedMesh>
         <mesh position={[0, TABLE.netHeight + 0.014, 0]} material={netTapeMaterial}>
           <boxGeometry args={[netWidth + 0.06, 0.032, 0.04, 18, 1, 1]} />
         </mesh>
-        {NET_STRIPS.map((x, index) => (
-          <mesh
-            key={`net-v-${index}`}
-            position={[x, TABLE.netHeight / 2, 0]}
-            material={netStripMaterial}
-          >
-            <boxGeometry args={[0.007, TABLE.netHeight, 0.006, 1, 4, 1]} />
-          </mesh>
-        ))}
-        {[0.28, 0.62].map((ratio) => (
-          <mesh key={`net-h-${ratio}`} position={[0, TABLE.netHeight * ratio, 0]}>
-            <boxGeometry args={[tableWidth + 0.2, 0.007, 0.006]} />
-            <meshBasicMaterial
-              color={PAPER}
-              transparent
-              opacity={0.8}
-              depthWrite={false}
-            />
-          </mesh>
-        ))}
+        <instancedMesh
+          ref={netStripRef}
+          args={[undefined, undefined, NET_STRIPS.length]}
+          material={netStripMaterial}
+          frustumCulled={false}
+        >
+          <boxGeometry args={[0.007, TABLE.netHeight, 0.006, 1, 4, 1]} />
+        </instancedMesh>
+        <instancedMesh
+          ref={netRailRef}
+          args={[undefined, undefined, NET_HORIZONTAL_RATIOS.length]}
+          frustumCulled={false}
+        >
+          <boxGeometry args={[tableWidth + 0.2, 0.007, 0.006]} />
+          <meshBasicMaterial
+            color={PAPER}
+            transparent
+            opacity={0.8}
+            depthWrite={false}
+          />
+        </instancedMesh>
       </group>
     </>
   );

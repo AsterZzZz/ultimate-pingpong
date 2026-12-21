@@ -6,24 +6,25 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 
 | Module | Status | Added | Last Updated | Last Task |
 |---|---|---|---|---|
-| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/ASSETS.md`, `docs/`) | Active | 2026-12-20 | 2026-12-21 | TASK-020F |
-| App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-21 | TASK-020F |
-| Simulation Engine (`src/game/engine.ts`, `physics.ts`, `rules.ts`, `tuning.ts`, `types.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-020F |
+| Docs & Process (`AGENTS.md`, `ROADMAP.md`, `docs/ASSETS.md`, `docs/`) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
+| App Shell & Tooling (`src/app/`, build config) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
+| Simulation Engine (`src/game/engine.ts`, `physics.ts`, `prediction.ts`, `loop.ts`, `rules.ts`, `tuning.ts`, `types.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
 | Racket & Hit Model (`src/game/racket.ts`, `prediction.ts`, `timing.ts`, `shot.ts`, `aim.ts`, `playerController.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
 | Session Orchestration (`src/game/matchSession.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
 | Rival AI (`src/game/ai.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
 | Adaptive AI — metrics + difficulty scalar (`src/game/adaptiveAi.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-009 |
-| Live Input & Debug Loop (`src/app/MatchInput.tsx`, `MatchSimulation.tsx`, `MatchScene.tsx`, `matchStats.ts`, `onboarding.ts`, `debugBridge.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-020C |
-| Post FX, Timing Flash, Bloom & Impact Frame (`src/app/TimingFlash.tsx`, `Effects.tsx`, `useReducedMotion.ts`, `src/render/timingFlashStyle.ts`, `PostFX.tsx`, `postFxEffect.ts`, `impactFrameEffect.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-020C |
-| Toon Scene & Hero Props (`src/render/Arena.tsx`, `GodRays.tsx`, `godRayField.ts`, `Ball.tsx`, `CometTrail.tsx`, `cometTrailStyle.ts`, `PlayerRacket.tsx`, `RivalRacket.tsx`, `AimReticle.tsx`, `PreferredAimMarker.tsx`, `WindAmbient.tsx`, `toon.ts`, `racketPose.ts`, `textures.ts`, `wind.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-020E |
+| Live Input & Debug Loop (`src/app/MatchInput.tsx`, `MatchSimulation.tsx`, `MatchScene.tsx`, `matchStats.ts`, `onboarding.ts`, `debugBridge.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
+| Post FX, Timing Flash, Bloom & Impact Frame (`src/app/TimingFlash.tsx`, `Effects.tsx`, `useReducedMotion.ts`, `src/render/performance.ts`, `src/app/AdaptiveDpr.tsx`, `src/render/timingFlashStyle.ts`, `PostFX.tsx`, `postFxEffect.ts`, `impactFrameEffect.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
+| Toon Scene & Hero Props (`src/render/Arena.tsx`, `GodRays.tsx`, `godRayField.ts`, `Ball.tsx`, `CometTrail.tsx`, `cometTrailStyle.ts`, `PlayerRacket.tsx`, `RivalRacket.tsx`, `AimReticle.tsx`, `PreferredAimMarker.tsx`, `WindAmbient.tsx`, `toon.ts`, `racketPose.ts`, `textures.ts`, `wind.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
 | Graphics & Atmosphere (`src/render/textures.ts`, `wind.ts`, `WindAmbient.tsx`, `godRayField.ts`, `GodRays.tsx`, `postFxEffect.ts`, `PostFX.tsx`, `timingFlashStyle.ts`, `cometTrailStyle.ts` active; render-only) | Active | 2026-12-20 | 2026-12-21 | TASK-020E |
-| Impact Director & FX (`src/app/timeController.ts`, `src/render/ImpactLayer.tsx`, `src/render/impactStyle.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-020B |
-| Dynamic Camera (`src/render/CameraRig.tsx`, `src/render/cameraDirector.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-012 |
+| Impact Director & FX (`src/app/timeController.ts`, `src/render/ImpactLayer.tsx`, `src/render/impactStyle.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
+| Dynamic Camera (`src/render/CameraRig.tsx`, `src/render/cameraDirector.ts`) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
 | Audio Manager (`src/audio/AudioManager.ts`, `src/audio/synth.ts`, `src/app/AudioController.tsx`) | Active | 2026-12-20 | 2026-12-21 | TASK-020F |
 | HUD & Screens (`src/ui/`) | Active | 2026-12-20 | 2026-12-21 | TASK-020F |
 | Timing Gauge (`src/app/timingGauge.ts`, `src/ui/TimingGauge.tsx`) | Active | 2026-12-21 | 2026-12-21 | TASK-020F |
 | Persistence & Records (`src/persistence/storage.ts`) | Active | 2026-12-20 | 2026-12-20 | TASK-011B |
-| Tests & QA (`src/**/*.test.ts`, smoke checks) | Active | 2026-12-20 | 2026-12-21 | TASK-020F |
+| Tests & QA (`src/**/*.test.ts`, smoke checks) | Active | 2026-12-20 | 2026-12-21 | TASK-013 |
+| Performance & Pooling (`src/render/performance.ts`, `src/app/AdaptiveDpr.tsx`, instanced scene pools, Vite chunk groups) | Active | 2026-12-21 | 2026-12-21 | TASK-013 |
 
 Status values: `Planned`, `Scaffold`, `In Progress`, `Active`, `Deferred`.
 
@@ -417,6 +418,18 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - Docs: `AGENTS.md`, `ROADMAP.md`, `docs/SPEC_AND_LAYOUT.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`, `docs/ASSETS.md` updated (one Master-provided bundled audio asset).
 - Verification: `lint`, `typecheck`, `test` (256 passed across 35 files), `build`, browser smoke (gauge + perfect-window + parry sample verified on a fresh dev server).
 
+### TASK-013 — Performance & Pooling
+
+- New `src/render/performance.ts` — unified `QUALITY_PRESETS` (`auto`/`high`: high tier, MSAA 4, DPR 0.75–2 / 1–2, impact scale 0.85; `low`: low tier, MSAA 0, DPR 0.65–1, impact scale 0.75), `capPresetToDevice` (never supersamples above display DPR), `getInitialDpr`, `getEffectiveDpr` (impact scaling, floor 0.5), and deterministic `AdaptiveDprGovernor` (40-frame EMA windows, downshift >19.5 ms, upshift <16.2 ms, cooldown hysteresis, ignores tab/hitch outliers). Existing texture/wind/god-ray/post-FX tier resolvers delegate to `resolvePerformanceTier`.
+- New `src/app/AdaptiveDpr.tsx` — mounts inside the Canvas; applies initial device-capped DPR, samples frame time, only calls `setDpr` on actual changes, and scales DPR down while an impact sequence is active (restoring base DPR afterward). `App.tsx` passes the preset DPR range to the Canvas; `Effects.tsx` uses preset multisampling.
+- Draw-call reduction (`Arena.tsx`, `WindAmbient.tsx`, `Ball.tsx`): static instanced pools replace individual meshes — table lines 5→1, legs 4→1, posts 2→1, net strips 21→1 (+ instance-aware net wind shader), net rails 2→1, hills 6→1, cloud puffs 12→1, flag poles/finials/cloth 6→3, ball trail puffs 5→1 (instanced). Arena draw calls drop from ~61 to ~16.
+- Zero-GC hot loop: `physics.ts` adds allocation-free `findTableBounceInto`/`findNetHitInto`/`findPlaneCrossingInto` variants (public wrappers preserved); `engine.ts` reuses scratch positions/collision buffers and adds `drainEventsInto`; `prediction.ts` reuses per-call loop scratch; `PlayerHitController`/`AiController` reuse per-tick result objects and command scratch; `MatchSession.advance`, `FixedStepAccumulator.advance`, and `ImpactDirector.update` return reused result objects (`MatchSession` clears/reuses its events array); `CameraRig`/`AudioController` reuse frame-input objects; `CometTrail` writes its profile into reusable runtime scratch (`writeCometTrailProfile`).
+- Camera scenery safety (`cameraDirector.ts`/`CameraRig.tsx`): pure `applySceneryClearance` keeps camera height ≥0.55 and lifts it over the padded table/net volume (clearance 0.73); current shots are unchanged, no raycasts.
+- Build: `vite.config.ts` uses Rolldown `output.codeSplitting.groups` for three-core-vendor (382.8 kB), three-vendor (364.4 kB), postprocessing-vendor (305.1 kB), react-vendor (206.4 kB), app (162.3 kB), rolldown-runtime (0.8 kB); the previous single 1.41 MB chunk warning is gone.
+- Tests: new `src/render/performance.test.ts` (8 — presets, initial/device capping, impact DPR scaling, governor downshift/upshift/cooldown/outliers/non-adaptive), new `src/game/hotLoop.test.ts` (4 — `*Into` equivalence/negatives, `drainEventsInto`, reused results in accumulator/session/controllers/impact, comet profile scratch), `cameraDirector.test.ts` +1 (clearance guard), `wind.test.ts` updated (instance-aware net wind shader). Project total **269 tests across 37 files**.
+- Docs: `AGENTS.md`, `ROADMAP.md`, `docs/SPEC_AND_LAYOUT.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md` updated (no external assets).
+- Verification: `lint`, `typecheck`, `test` (269 passed across 37 files), `build` (clean, no chunk warning), browser smoke in the in-app browser (menu + live match render with instanced arena/flags/net intact, Quality Low→1280×720 / Auto→1280×720 capped at display DPR 1, forced SMASH impact scaled canvas 1280×720→1088×612 and restored, no Vite overlay/WebGL2 context OK); live-match rAF sample averaged **6.06 ms (~165 FPS)** at 1280×720.
+
 ### Graphics & Atmosphere — Completed (`TASK-018`–`TASK-020`)
 
 - `TASK-018` surface textures — implemented in `src/render/textures.ts` (procedural only, cached per tier, UV-tiled, contrast-bounded; see the `TASK-018` section above).
@@ -427,6 +440,7 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 ## System Shape
 
 - **Deterministic core:** Pure TypeScript `MatchEngine` stepped at 120 Hz by `FixedStepAccumulator`. It owns all simulation state, consumes no wall clock, uses a seeded PRNG (`rngState`), and queues typed `GameEvent`s drained via `drainEvents()`. No React, Three.js, or DOM imports in `src/game/`.
+- **Performance & pooling (`TASK-013`):** `QUALITY_PRESETS`/`AdaptiveDprGovernor` own DPR and tier selection; `AdaptiveDpr` adapts DPR from frame time and scales resolution during impacts; scene pools are instanced; simulation/controller/session handoff uses reusable results/scratch and `*Into` collision variants for zero per-tick allocations; vendor libraries are split into cacheable chunks.
 - **Match loop (`TASK-002`):** `ready` counts down, auto-serves, then `rally` runs swept ball/table/net/strike-zone physics and rulings. Points enter `point` for a short pause, then either the next `ready` or `matchEnd`.
 - **Racket & hit model (`TASK-003`, revised `TASK-005A`, `TASK-008A`, tuned `TASK-012`):** `PlayerHitController` runs once per fixed tick after `engine.step()`. It owns the player `RacketState`, queues `PlayerCommand`s by tick, predicts intercept/contact/`idealSwingTick`, steers the racket to intercept shifted opposite aim, enforces one attempt per ball, and resolves contact at `contactTick`: valid timing + hitbox reach → `applyHit`; bad/no timing + hitbox reach → `applyMishit`; hitbox miss → ball passes untouched. When no ball is incoming the idle racket target keeps the same counter-steer mapping (`-aim.x × aimCounterSteer`) so it follows the cursor; landing the reticle on the small gold preferred diamond (which relocates deterministically to a random rival-half spot each player turn via `getPreferredMarkerTarget(seed, turn)`) stamps `aimPrecision` (`isAimAligned`/`getPreferredAimPrecision` relative to the current marker) onto the hit. `solveShot`/`solveMishit`/`resolveImpactTier` own shot arcs, seeded timing error (narrowed EARLY/LATE maxima in `TASK-012`), mistimed deflections, tier mapping, and the 10-tick racket follow-through settle.
 - **Session orchestration & rival AI (`TASK-004`, updated `TASK-005A`/`TASK-008A`/`TASK-008B`/`TASK-009`):** `MatchSession` owns engine + player controller + `AiController` + `AdaptiveDifficultyTracker` + accumulator. `advance(frameDeltaMs)` steps all actors deterministically and returns ordered events; drained events feed the adaptive tracker, and a point update remaps the rival profile (`createAdaptiveAiProfile(D)`) only at point end. `AiController` uses reaction delay, noisy perceived-intercept targeting (seeded `predictionNoise`) with true-intercept hitbox checks, `maxSpeed`-capped racket movement, corner/deep aim bias (`cornerAggression`), seeded miss/weak/perfect/smash plans timed against `idealSwingTick`, and hitbox-checked contact (valid hits via `applyHit`, miss plans shank via `applyMishit` when in reach). `getEffectiveAiMissChance(profile.missChance, ball.aimPrecision)` adds a graded absolute 5–10% miss chance when the player's last hit was on the preferred marker. A planned Smash exposes `smashTelegraph`/`smashTelegraphProgress` during windup for the red rival racket aura. Explicit `aiSkill` keeps a fixed non-adaptive baseline profile; adaptive D starts at 0.45, is clamped 0.15–0.95, and is shown on `B-10`.

@@ -59,21 +59,37 @@ function clamp01(value: number): number {
   return Math.min(Math.max(value, 0), 1);
 }
 
-/** Pure speed/power mapping for the comet trail (length, intensity, heat). */
-export function getCometTrailProfile(speed: number, power: number): CometTrailProfile {
+/**
+ * Writes the speed/power profile into `out` (no allocation; used per frame by
+ * `CometTrail` in `TASK-013`).
+ */
+export function writeCometTrailProfile(
+  speed: number,
+  power: number,
+  out: CometTrailProfile,
+): CometTrailProfile {
   const s = Number.isFinite(speed) ? Math.max(speed, 0) : 0;
   const p = clamp01(power);
   const span = Math.max(COMET_TRAIL.fullSpeed - COMET_TRAIL.minSpeed, 1e-3);
   const t = clamp01((s - COMET_TRAIL.minSpeed) / span);
-  return {
-    visible: s >= COMET_TRAIL.minSpeed,
-    length:
-      COMET_TRAIL.lengthMin + (COMET_TRAIL.lengthMax - COMET_TRAIL.lengthMin) * t,
-    intensity:
-      COMET_TRAIL.intensityMin +
-      (COMET_TRAIL.intensityMax - COMET_TRAIL.intensityMin) * p,
-    heat: COMET_TRAIL.heatMin + (COMET_TRAIL.heatMax - COMET_TRAIL.heatMin) * p,
-  };
+  out.visible = s >= COMET_TRAIL.minSpeed;
+  out.length =
+    COMET_TRAIL.lengthMin + (COMET_TRAIL.lengthMax - COMET_TRAIL.lengthMin) * t;
+  out.intensity =
+    COMET_TRAIL.intensityMin +
+    (COMET_TRAIL.intensityMax - COMET_TRAIL.intensityMin) * p;
+  out.heat = COMET_TRAIL.heatMin + (COMET_TRAIL.heatMax - COMET_TRAIL.heatMin) * p;
+  return out;
+}
+
+/** Pure speed/power mapping for the comet trail (length, intensity, heat). */
+export function getCometTrailProfile(speed: number, power: number): CometTrailProfile {
+  return writeCometTrailProfile(speed, power, {
+    visible: false,
+    length: 0,
+    intensity: 0,
+    heat: 0,
+  });
 }
 
 /** Converts the desired world-space trail length to a sampled history span. */

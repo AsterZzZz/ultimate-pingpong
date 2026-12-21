@@ -2,6 +2,7 @@ import { BlendFunction, Effect } from 'postprocessing';
 import { Uniform, Vector2 } from 'three';
 import type { ImpactPhase } from '../app/timeController';
 import type { QualitySetting } from '../persistence/storage';
+import { resolvePerformanceTier } from './performance';
 
 /**
  * [B-06] Post FX (`TASK-020`, render-only).
@@ -152,7 +153,7 @@ function clamp01(value: number): number {
 }
 
 export function resolvePostFxTier(quality: QualitySetting): PostFxTier {
-  return quality === 'low' ? 'low' : 'high';
+  return resolvePerformanceTier(quality);
 }
 
 /** Reduced Motion disables the whole post-FX layer (0 = inert). */
