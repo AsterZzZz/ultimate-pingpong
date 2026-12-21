@@ -1,11 +1,49 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import perfectHitUrl from '../assets/audio/melee_parry_success.mp3';
+import bellScoreUrl from '../assets/audio/bell_score.mp3';
+import floorBounceUrl from '../assets/audio/floor_bounce.mp3';
+import glassSmashUrl from '../assets/audio/glass_smash.mp3';
+import matchLoseUrl from '../assets/audio/match_lose.mp3';
+import matchWinUrl from '../assets/audio/match_win.mp3';
+import netHitUrl from '../assets/audio/net_hit.mp3';
+import paddleHitUrl from '../assets/audio/paddle_hit.mp3';
+import perfectUrl from '../assets/audio/perfect.mp3';
+import perfectCounterUrl from '../assets/audio/perfect_counter.mp3';
+import shankUrl from '../assets/audio/shank.mp3';
+import smashUrl from '../assets/audio/smash.mp3';
+import tableBounceUrl from '../assets/audio/table_bounce.mp3';
+import uiBackUrl from '../assets/audio/ui_back.mp3';
+import uiClickUrl from '../assets/audio/ui_click.mp3';
 import type { AudioFrameState, AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
 import { getSmashChargeRatio } from '../render/racketPose';
 import { useUiStore } from './store';
 import type { ImpactDirector } from './timeController';
+
+/**
+ * Bundled local recordings (`TASK-020G`), imported at build time and decoded
+ * after the first user gesture. Each entry either overrides an `SfxId` recipe
+ * or registers a special sample (`smash`, `perfectHit`, `perfectCounter`);
+ * the synthesized recipes stay as decode-race fallbacks.
+ */
+const BUNDLED_SAMPLES: ReadonlyArray<readonly [string, string]> = [
+  ['smash', smashUrl],
+  ['perfectHit', perfectUrl],
+  ['perfectCounter', perfectCounterUrl],
+  ['paddlePop', paddleHitUrl],
+  ['serve', paddleHitUrl],
+  ['tableBounce', tableBounceUrl],
+  ['floorBounce', floorBounceUrl],
+  ['netHit', netHitUrl],
+  ['shank', shankUrl],
+  ['uiClick', uiClickUrl],
+  ['uiBack', uiBackUrl],
+  ['scorePlayer', bellScoreUrl],
+  ['scoreRival', bellScoreUrl],
+  ['matchWin', matchWinUrl],
+  ['matchLose', matchLoseUrl],
+  ['shatterBurst', glassSmashUrl],
+];
 
 /**
  * DOM-level audio bridge (`TASK-008`), mounted outside the R3F Canvas so the
@@ -38,7 +76,14 @@ export function AudioDomSync({ audio }: { audio: AudioManager }) {
 
   useEffect(() => {
     const handleGesture = () => {
-      void audio.unlock().then(() => audio.loadSample('perfectHit', perfectHitUrl));
+      void audio.unlock().then((unlocked) => {
+        if (!unlocked) {
+          return;
+        }
+        for (const [id, url] of BUNDLED_SAMPLES) {
+          void audio.loadSample(id, url);
+        }
+      });
     };
     const handleClick = (event: MouseEvent) => {
       const target = event.target;

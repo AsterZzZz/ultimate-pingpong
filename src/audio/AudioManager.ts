@@ -32,7 +32,7 @@ export interface AudioDebugState {
   sfxVolume: number;
   musicVolume: number;
   plays: number;
-  lastSfx: SfxId | null;
+  lastSfx: string | null;
   activeVoices: number;
   charging: boolean;
   chargeRatio: number;
@@ -98,8 +98,10 @@ function defaultContextFactory(): AudioContext | null {
  * voices with cached synthesized buffers, freeze ducking, burst layer,
  * Smash charge riser, pause suspend/resume, and volume settings.
  *
- * All audio is procedural; nothing is fetched at runtime. The context is
- * created lazily on the first user gesture via `unlock()`.
+ * Bundled local recordings (same-origin build assets, no runtime network/CDN
+ * calls) decode into reusable buffers via `loadSample` and override their
+ * recipes; the procedural synth remains as a decode-race fallback. The
+ * context is created lazily on the first user gesture via `unlock()`.
  */
 export class AudioManager {
   private readonly contextFactory: () => AudioContext | null;
@@ -113,6 +115,7 @@ export class AudioManager {
   private uiVoices: VoiceSlot[] = [];
   private readonly buffers = new Map<SfxId, AudioBuffer>();
   private readonly sampleBuffers = new Map<string, AudioBuffer>();
+  private readonly sampleLoads = new Map<string, Promise<AudioBuffer | null>>();
   private chargeOscillator: OscillatorNode | null = null;
   private chargeGain: GainNode | null = null;
   private chargeLastRatio = -1;
@@ -132,7 +135,7 @@ export class AudioManager {
   private frameBurstPlayed = false;
 
   private plays = 0;
-  private lastSfx: SfxId | null = null;
+  private lastSfx: string | null = null;
 
   constructor(options: AudioManagerOptions = {}) {
     this.contextFactory = options.contextFactory ?? defaultContextFactory;
@@ -260,7 +263,7 @@ export class AudioManager {
     this.lastSfx = id;
   }
 
-  /** Plays a decoded external sample (e.g. the bundled perfect-hit MP3). */
+  /** Plays a decoded external sample (e.g. the bundled Smash MP3). */
   playSample(id: string, options: PlaySfxOptions = {}): void {
     if (!this.unlocked || !this.context || this.paused) {
       return;
@@ -270,6 +273,7 @@ export class AudioManager {
       return;
     }
     this.playBuffer(buffer, options);
+    this.lastSfx = id;
   }
 
   /** Registers a pre-decoded sample buffer (also used by `loadSample`). */
@@ -291,21 +295,43 @@ export class AudioManager {
     if (this.sampleBuffers.has(id)) {
       return true;
     }
+    const buffer = await this.fetchSample(context, url);
+    if (!buffer) {
+      return false;
+    }
+    this.sampleBuffers.set(id, buffer);
+    return true;
+  }
+
+  /**
+   * Fetches and decodes one local asset, sharing the in-flight/decoded buffer
+   * between aliases (e.g. serve + paddle use the same ping-pong hit recording).
+   */
+  private fetchSample(
+    context: AudioContext,
+    url: string,
+  ): Promise<AudioBuffer | null> {
     if (typeof context.decodeAudioData !== 'function') {
-      return false;
+      return Promise.resolve(null);
     }
-    try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        return false;
+    const cached = this.sampleLoads.get(url);
+    if (cached) {
+      return cached;
+    }
+    const load = (async (): Promise<AudioBuffer | null> => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          return null;
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        return await context.decodeAudioData(arrayBuffer);
+      } catch {
+        return null;
       }
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = await context.decodeAudioData(arrayBuffer);
-      this.sampleBuffers.set(id, buffer);
-      return true;
-    } catch {
-      return false;
-    }
+    })();
+    this.sampleLoads.set(url, load);
+    return load;
   }
 
   private playBuffer(buffer: AudioBuffer, options: PlaySfxOptions): void {
@@ -364,7 +390,7 @@ export class AudioManager {
     switch (event.type) {
       case 'serve':
         this.play('serve', {
-          volume: 0.32,
+          volume: 0.44,
           pan: event.server === 'player' ? 0.18 : -0.18,
         });
         break;
@@ -385,6 +411,7 @@ export class AudioManager {
       case 'point':
         this.play(event.winner === 'player' ? 'scorePlayer' : 'scoreRival', {
           volume: 0.6,
+          rate: event.winner === 'player' ? 1 : 0.78,
           delaySeconds: 0.02,
         });
         break;
@@ -485,6 +512,7 @@ export class AudioManager {
     this.uiVoices = [];
     this.buffers.clear();
     this.sampleBuffers.clear();
+    this.sampleLoads.clear();
     this.masterGain?.disconnect();
     this.sfxGain?.disconnect();
     this.uiGain?.disconnect();
@@ -616,6 +644,12 @@ export class AudioManager {
   }
 
   private getBuffer(context: AudioContext, id: SfxId): AudioBuffer | null {
+    // Bundled recorded assets override the synthesized recipe for this ID;
+    // the synth stays as the decode-race/offline fallback.
+    const sample = this.sampleBuffers.get(id);
+    if (sample) {
+      return sample;
+    }
     const cached = this.buffers.get(id);
     if (cached) {
       return cached;
@@ -688,7 +722,7 @@ export class AudioManager {
     const sideRate = hit.side === 'player' ? 1 : 0.82;
 
     if (hit.grade === 'MISS') {
-      this.play('shank', { volume: 0.55, pan, rate: sideRate });
+      this.play('shank', { volume: 0.55, pan, rate: sideRate * 0.84 });
       return;
     }
 
@@ -703,21 +737,22 @@ export class AudioManager {
 
     switch (hit.tier) {
       case 'PERFECT_RETURN':
-        this.play('paddlePop', { volume: 0.5, rate: 1.15, pan });
-        this.playPerfectParry(0.46, pan * 0.4, 'perfectClash');
+        this.playPerfectSample(
+          'perfectHit',
+          0.72,
+          0.46,
+          pan * 0.5,
+          'perfectClash',
+        );
         break;
       case 'SMASH':
-        this.play('paddlePop', { volume: 0.62, rate: 0.78, pan });
-        this.play('smashCrack', { volume: 0.9, pan });
+        this.playSmash(0.62, pan, false);
         break;
       case 'PERFECT_COUNTER':
-        this.play('paddlePop', { volume: 0.5, rate: 1.28, pan });
-        this.play('smashCrack', { volume: 0.58, rate: 1.08, pan });
-        this.playPerfectParry(0.54, 0, 'counterClash');
+        this.playPerfectSample('perfectCounter', 0.42, 0.54, 0, 'counterClash');
         break;
       case 'RIVAL_SMASH':
-        this.play('rivalSmash', { volume: 0.85, pan: -0.3 });
-        this.play('smashCrack', { volume: 0.55, rate: 0.8, pan: -0.3 });
+        this.playSmash(0.56, -0.3, true);
         break;
       default: {
         let rate = 0.88;
@@ -738,15 +773,39 @@ export class AudioManager {
   }
 
   /**
-   * Perfect hits play the exact bundled parry sample (`TASK-020F`). Until the
-   * sample finishes decoding we fall back to the synthesized metallic clash so
-   * a perfect hit is never silent.
+   * Perfect hits play the Master-provided bundled samples (`TASK-020G`):
+   * `perfectHit` for a normal perfect return and `perfectCounter` for a
+   * Perfect Counter. Until the sample finishes decoding we fall back to the
+   * synthesized metallic clashes so a perfect hit is never silent.
    */
-  private playPerfectParry(volume: number, pan: number, fallback: SfxId): void {
-    if (this.sampleBuffers.has('perfectHit')) {
-      this.playSample('perfectHit', { volume, pan });
+  private playPerfectSample(
+    sampleId: 'perfectHit' | 'perfectCounter',
+    sampleVolume: number,
+    fallbackVolume: number,
+    pan: number,
+    fallback: SfxId,
+  ): void {
+    if (this.sampleBuffers.has(sampleId)) {
+      this.playSample(sampleId, { volume: sampleVolume, pan });
     } else {
-      this.play(fallback, { volume, pan });
+      this.play(fallback, { volume: fallbackVolume, pan });
+    }
+  }
+
+  /**
+   * Player and rival Smashes share the bundled Smash sample (`TASK-020G`),
+   * with the pre-TASK-020G synthesized crack/rival sting kept as fallback.
+   */
+  private playSmash(volume: number, pan: number, rival: boolean): void {
+    if (this.sampleBuffers.has('smash')) {
+      this.playSample('smash', { volume, pan });
+      return;
+    }
+    if (rival) {
+      this.play('rivalSmash', { volume: 0.85, pan });
+      this.play('smashCrack', { volume: 0.55, rate: 0.8, pan });
+    } else {
+      this.play('smashCrack', { volume: 0.9, pan });
     }
   }
 
