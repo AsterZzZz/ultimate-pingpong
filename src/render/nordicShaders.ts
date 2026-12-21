@@ -48,12 +48,11 @@ export const NORDIC_STAR_DENSITY: Record<NordicTier, number> = {
 };
 
 export const NORDIC_PALETTE = {
-  // TASK-022B: dark basalt/granite rock + vibrant alpine moss on the slopes
-  // (reference: rugged dark-stone peaks with green lower slopes).
-  basaltA: [0.06, 0.066, 0.08],
-  basaltB: [0.034, 0.038, 0.048],
-  mossA: [0.14, 0.4, 0.09],
-  mossB: [0.24, 0.54, 0.13],
+  // TASK-022C: the mountain green is the exact terrain grass palette
+  // (nordicLayout's BIOME_GRASS_A/B reference these same entries) fading to
+  // white snow on the upper slopes.
+  grassA: [0.365, 0.64, 0.373],
+  grassB: [0.298, 0.57, 0.322],
   snow: [0.95, 0.97, 0.99],
   wallA: [0.42, 0.3, 0.2],
   wallB: [0.32, 0.23, 0.15],
@@ -230,7 +229,6 @@ attribute vec3 aData;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying float vSeed;
-varying float vMossLine;
 varying float vSnowLine;
 
 void main() {
@@ -247,8 +245,8 @@ void main() {
   vWorldPos = worldPos;
   vWorldNormal = worldNormal;
   vSeed = aData.x;
-  vMossLine = aData.y;
-  vSnowLine = aData.z;
+  // World Y where the green lower slope fades into white snow.
+  vSnowLine = aData.y;
   vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -260,42 +258,42 @@ ${FRAGMENT_PARS}
 #include <fog_pars_fragment>
 ${NOISE_GLSL}
 ${TOON_LIGHT_GLSL}
+uniform vec3 uHemiSky;
+uniform vec3 uHemiGround;
+uniform float uHemiIntensity;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying float vSeed;
-varying float vMossLine;
 varying float vSnowLine;
+
+// Mirrors three's built-in MeshToonMaterial lighting (gradient ramp lookup
+// at dotNL*0.5+0.5, hemisphere + ambient indirect, Lambert 1/PI) so the
+// mountain's grass green renders with the same color as the terrain grass.
+vec3 mountainLight(vec3 baseColor, vec3 normal) {
+  float sunCoord = clamp(dot(normal, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
+  float moonCoord = clamp(dot(normal, uMoonDir) * 0.5 + 0.5, 0.0, 1.0);
+  float sunBand = texture2D(uRamp, vec2(sunCoord, 0.5)).r;
+  float moonBand = texture2D(uRamp, vec2(moonCoord, 0.5)).r;
+  vec3 hemi = mix(uHemiGround, uHemiSky, 0.5 + 0.5 * normal.y) * uHemiIntensity;
+  vec3 light = uAmbientColor * uAmbientIntensity + hemi
+    + uSunColor * uSunIntensity * sunBand
+    + uMoonColor * uMoonIntensity * moonBand;
+  return baseColor * light * 0.31830988618;
+}
 
 void main() {
   vec3 n = normalize(vWorldNormal);
-  // Dark basalt / granite with blocky strata bands (TASK-022B reference).
-  float broad = fbm(vWorldPos.xz * 0.9 + vSeed * 13.7) * 0.6
-    + fbm(vec2(vWorldPos.y * 1.4 + vSeed * 5.0, (vWorldPos.x - vWorldPos.z) * 0.7)) * 0.5;
-  float band = floor(broad * 5.0) / 5.0;
-  vec3 rock = mix(${vec3Glsl(NORDIC_PALETTE.basaltA)}, ${vec3Glsl(NORDIC_PALETTE.basaltB)}, smoothstep(0.28, 0.78, broad));
-  rock *= 0.72 + band * 0.5;
+  float bandNoise = fbm(vWorldPos.xz * 0.85 + vSeed * 9.0);
+  float streak = fbm(vec2((vWorldPos.x + vWorldPos.z) * 1.3 + vSeed * 3.0, vWorldPos.y * 0.3 + vSeed));
+  // Grass green on the lower slopes -> white snow on the upper slopes
+  // (TASK-022C: no dark rock; green to white like the terrain grass).
+  float boundary = vSnowLine + (streak - 0.5) * 1.1;
+  float snowAmount = smoothstep(boundary - 0.55, boundary + 0.75, vWorldPos.y + (bandNoise - 0.5) * 0.6);
+  vec3 grass = mix(${vec3Glsl(NORDIC_PALETTE.grassB)}, ${vec3Glsl(NORDIC_PALETTE.grassA)}, smoothstep(0.25, 0.8, bandNoise));
+  vec3 snow = mix(${vec3Glsl(NORDIC_PALETTE.snow)}, vec3(0.86, 0.9, 0.96), smoothstep(0.55, 0.9, streak) * 0.35);
+  vec3 base = mix(grass, snow, snowAmount);
 
-  // Vibrant alpine moss / grass lining the lower slopes and valley floors,
-  // creeping up gullies and retreating on steep cliff faces.
-  float mossNoise = fbm(vec2(vWorldPos.x * 1.7 + vSeed * 3.1, vWorldPos.z * 1.7 + 5.0));
-  float streak = fbm(vec2((vWorldPos.x + vWorldPos.z) * 2.2, vWorldPos.y * 0.35 + vSeed));
-  float mossReach = vMossLine + (streak - 0.5) * 0.9;
-  float below = 1.0 - smoothstep(mossReach - 0.45, mossReach + 0.3, vWorldPos.y);
-  float gentle = smoothstep(0.3, 0.66, n.y);
-  float mossAmount = clamp(below * (0.42 + 0.58 * gentle) + below * gentle * 0.2, 0.0, 1.0);
-  vec3 moss = mix(${vec3Glsl(NORDIC_PALETTE.mossA)}, ${vec3Glsl(NORDIC_PALETTE.mossB)}, smoothstep(0.22, 0.8, mossNoise));
-  vec3 base = mix(rock, moss, mossAmount);
-
-  // Subtle frost dusting on the tallest backdrop peaks only (snowLine > -500).
-  float snowAmount = 0.0;
-  if (vSnowLine > -500.0) {
-    float s = fbm(vWorldPos.xz * 2.3 + vSeed * 7.0);
-    snowAmount = smoothstep(vSnowLine - 0.5, vSnowLine + 0.3, vWorldPos.y + (s - 0.5) * 0.6)
-      * smoothstep(0.34, 0.7, n.y);
-  }
-  base = mix(base, ${vec3Glsl(NORDIC_PALETTE.snow)}, snowAmount * 0.9);
-
-  vec3 lit = toonLight(base, n);
+  vec3 lit = mountainLight(base, n);
   gl_FragColor = vec4(lit, 1.0);
   #include <fog_fragment>
   ${TONEMAP_TAIL}
@@ -558,6 +556,9 @@ export interface LightUniforms {
   uMoonIntensity: { value: number };
   uAmbientColor: { value: Color };
   uAmbientIntensity: { value: number };
+  uHemiSky: { value: Color };
+  uHemiGround: { value: Color };
+  uHemiIntensity: { value: number };
 }
 
 /**
@@ -589,6 +590,9 @@ export function createLightUniforms(ramp: DataTexture): LightUniforms {
     uMoonIntensity: { value: 0 },
     uAmbientColor: { value: new Color() },
     uAmbientIntensity: { value: 0 },
+    uHemiSky: { value: new Color() },
+    uHemiGround: { value: new Color() },
+    uHemiIntensity: { value: 0 },
   };
 }
 
@@ -607,6 +611,13 @@ export function syncLightUniforms(material: ShaderMaterial, state: DayNightState
     state.ambientColor[2],
   );
   uniforms.uAmbientIntensity.value = state.ambientIntensity;
+  uniforms.uHemiSky.value.setRGB(state.hemiSky[0], state.hemiSky[1], state.hemiSky[2]);
+  uniforms.uHemiGround.value.setRGB(
+    state.hemiGround[0],
+    state.hemiGround[1],
+    state.hemiGround[2],
+  );
+  uniforms.uHemiIntensity.value = state.hemiIntensity;
 }
 
 /**

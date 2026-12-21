@@ -1,7 +1,7 @@
 import { TABLE } from '../game/tuning';
 import { createRngState, nextRandom } from '../game/rng';
 import type { NordicTier } from './nordicShaders';
-import { resolveNordicTier } from './nordicShaders';
+import { NORDIC_PALETTE, resolveNordicTier } from './nordicShaders';
 
 /**
  * [B-01] Nordic miniature world layout (`TASK-021`, reworked `TASK-021B`,
@@ -77,36 +77,36 @@ export const NORDIC_WORLD = {
     edgeFadeEnd: 36,
   },
   mountain: {
-    // TASK-022B: dramatic sharp pyramidal peaks (reference: rugged range,
-    // dark basalt/granite rock, vibrant green alpine moss on lower slopes)
-    // plus one prominent hero peak on the left of the default camera view.
-    minRadius: 9.8,
-    maxRadius: 13.5,
-    backdropRadiusMin: 14.6,
-    backdropRadiusMax: 18.5,
-    heightMin: 4.0,
-    heightMax: 6.4,
-    backdropHeightMin: 7.0,
-    backdropHeightMax: 9.8,
-    widthMin: 3.0,
-    widthMax: 4.8,
-    backdropWidthMin: 4.6,
-    backdropWidthMax: 6.8,
-    /** Fraction of peak height where the green moss fades into bare rock. */
-    mossFractionMin: 0.12,
-    mossFractionMax: 0.22,
-    /** Subtle frost cap on the tallest backdrop peaks only (0 = none). */
-    backdropSnowFractionMin: 0.82,
-    backdropSnowFractionMax: 0.92,
+    // TASK-022C: wide-based jagged pyramidal peaks — mountains may overlap each
+    // other (continuous rugged range) but never trees or structures. Colour is
+    // terrain grass green on the lower slopes fading to white snow above.
+    minRadius: 10.5,
+    maxRadius: 14.5,
+    backdropRadiusMin: 15.0,
+    backdropRadiusMax: 19.5,
+    heightMin: 4.2,
+    heightMax: 6.6,
+    backdropHeightMin: 7.4,
+    backdropHeightMax: 10.2,
+    widthMin: 5.5,
+    widthMax: 8.0,
+    backdropWidthMin: 8.0,
+    backdropWidthMax: 11.5,
+    /** Height fraction where the grass green fades into white snow. */
+    snowFractionMin: 0.2,
+    snowFractionMax: 0.34,
+    /** Keep-out radius around the arena/camera orbit (footprint edge). */
+    orbitKeepOut: 5.8,
+    /** Clearance added beyond half-width for structures / trees. */
+    structureMargin: 1.5,
     heroPeak: {
-      // Fixed prominent dark-stone peak, screen-left of the default view
-      // (the camera looks toward +X, so screen-left is the -Z side).
+      // Fixed prominent peak, screen-left of the default view (the camera
+      // looks toward +X, so screen-left is the -Z side).
       angle: -1.12,
-      radius: 12.4,
-      height: 7.8,
-      width: 5.0,
-      mossFraction: 0.16,
-      snowFraction: 0.86,
+      radius: 12.8,
+      height: 8.4,
+      width: 8.5,
+      snowFraction: 0.26,
     },
     /** Lake azimuth (radians) and the exclusion span kept open for the bay. */
     lakeAzimuth: Math.atan2(2.6, 11.6),
@@ -178,9 +178,7 @@ export interface MountainInstance {
   height: number;
   rotation: number;
   seed: number;
-  /** Fraction of peak height where the green moss fades into bare rock. */
-  mossFraction: number;
-  /** Fraction of peak height where a frost cap begins (0 = no snow). */
+  /** Height fraction where the grass-green lower slope fades to white snow. */
   snowFraction: number;
   /** True for the fixed prominent hero peak on the left of the view. */
   hero: boolean;
@@ -381,8 +379,11 @@ export function sampleTerrainSlope(x: number, z: number): number {
   return Math.hypot(dx, dz) / (2 * step);
 }
 
-const BIOME_GRASS_A: [number, number, number] = [0.365, 0.64, 0.373];
-const BIOME_GRASS_B: [number, number, number] = [0.298, 0.57, 0.322];
+// TASK-022C: the terrain grass palette is the single source of green — the
+// mountain shader picks the same entries (NORDIC_PALETTE.grassA/grassB) so
+// the slopes match the grass floor exactly.
+export const BIOME_GRASS_A: [number, number, number] = [NORDIC_PALETTE.grassA[0], NORDIC_PALETTE.grassA[1], NORDIC_PALETTE.grassA[2]];
+export const BIOME_GRASS_B: [number, number, number] = [NORDIC_PALETTE.grassB[0], NORDIC_PALETTE.grassB[1], NORDIC_PALETTE.grassB[2]];
 const BIOME_GRASS_FOREST: [number, number, number] = [0.24, 0.47, 0.26];
 const BIOME_ROCK_A: [number, number, number] = [0.49, 0.52, 0.57];
 const BIOME_ROCK_B: [number, number, number] = [0.41, 0.44, 0.49];
@@ -486,10 +487,46 @@ function inMountainLakeSector(angle: number): boolean {
 }
 
 /**
- * Jagged pyramidal peaks closing the horizon (TASK-022B): one fixed hero peak
- * on the left of the default view, a front ring of regular peaks, and taller
- * backdrop peaks behind, all kept out of the lake sector and spaced apart so
- * the range reads as separate summits with gaps and ravines.
+ * True when a peak footprint centered at (x, z) with base `width` would clip
+ * the arena orbit, a torch tower, the village, the lake/dock/longship, or the
+ * dirt path (TASK-022C: mountains may overlap EACH OTHER but never structures).
+ */
+function mountainHitsStructure(x: number, z: number, width: number): boolean {
+  const half = width / 2;
+  if (Math.hypot(x, z) - half < NORDIC_WORLD.mountain.orbitKeepOut) {
+    return true;
+  }
+  for (const brazier of NORDIC_WORLD.braziers) {
+    if (
+      Math.hypot(x - brazier.position[0], z - brazier.position[2]) <
+      half + NORDIC_WORLD.mountain.structureMargin
+    ) {
+      return true;
+    }
+  }
+  const village = NORDIC_WORLD.village;
+  if (Math.hypot(x - village.center[0], z - village.center[2]) < half + village.radius + 1.0) {
+    return true;
+  }
+  const lake = NORDIC_WORLD.lake;
+  if (Math.hypot(x - lake.center[0], z - lake.center[2]) < half + lake.radius + 0.6) {
+    return true;
+  }
+  for (const point of createPathPoints()) {
+    if (Math.hypot(x - point.x, z - point.z) < half + 0.5) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Jagged pyramidal peaks closing the horizon (TASK-022B/022C): one fixed hero
+ * peak on the left of the default view, a front ring of wide-based regular
+ * peaks, and taller backdrop peaks behind. Peaks may overlap one another for
+ * a continuous rugged range, but every footprint is kept clear of the lake
+ * sector, the arena orbit, the torch towers, the village, the lake, and the
+ * path.
  */
 export function createMountainInstances(
   tier: NordicTier,
@@ -511,19 +548,16 @@ export function createMountainInstances(
       height: hero.height,
       rotation: next() * Math.PI * 2,
       seed: next(),
-      mossFraction: hero.mossFraction,
       snowFraction: hero.snowFraction,
       hero: true,
     });
   }
 
   const total = counts.mountains + counts.backdropPeaks + counts.heroPeaks;
-  const overlaps = (x: number, z: number, width: number) =>
-    items.some((other) => Math.hypot(x - other.x, z - other.z) < (other.width + width) * 0.34);
 
   const pushPeak = (backdrop: boolean) => {
     let placed = false;
-    for (let attempt = 0; attempt < 32 && !placed; attempt += 1) {
+    for (let attempt = 0; attempt < 64 && !placed; attempt += 1) {
       const angle = next() * Math.PI * 2;
       if (inMountainLakeSector(angle)) {
         continue;
@@ -539,7 +573,8 @@ export function createMountainInstances(
         : span(next, mountain.widthMin, mountain.widthMax);
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
-      if (overlaps(x, z, width)) {
+      // Overlapping other peaks is fine; clipping structures is not.
+      if (mountainHitsStructure(x, z, width)) {
         continue;
       }
       items.push({
@@ -549,10 +584,7 @@ export function createMountainInstances(
         height,
         rotation: next() * Math.PI * 2,
         seed: next(),
-        mossFraction: span(next, mountain.mossFractionMin, mountain.mossFractionMax),
-        snowFraction: backdrop
-          ? span(next, mountain.backdropSnowFractionMin, mountain.backdropSnowFractionMax)
-          : 0,
+        snowFraction: span(next, mountain.snowFractionMin, mountain.snowFractionMax),
         hero: false,
       });
       placed = true;
@@ -621,7 +653,12 @@ export function createTreeInstances(
     const radius = span(next, NORDIC_WORLD.trees.minRadius, NORDIC_WORLD.trees.maxRadius);
     const cx = Math.cos(angle) * radius;
     const cz = Math.sin(angle) * radius;
-    if (inLake(cx, cz, 1.6) || inVillage(cx, cz, 1.2) || inBrazier(cx, cz)) {
+    if (
+      inLake(cx, cz, 1.6) ||
+      inVillage(cx, cz, 1.2) ||
+      inBrazier(cx, cz) ||
+      nearMountain(cx, cz, mountains, 0.9)
+    ) {
       continue;
     }
     const count = span(next, 5, counts.treesPerClusterMax);
@@ -636,7 +673,7 @@ export function createTreeInstances(
 
   // Lone trees scattered for natural breaks.
   guard = 0;
-  while (items.length < counts.forestClusters * 6 + counts.singleTrees && guard < 200) {
+  while (items.length < counts.forestClusters * 6 + counts.singleTrees && guard < 600) {
     guard += 1;
     const angle = next() * Math.PI * 2;
     const radius = span(next, NORDIC_WORLD.trees.minRadius, NORDIC_WORLD.trees.maxRadius);

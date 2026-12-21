@@ -81,6 +81,14 @@ function groundAt(x: number, z: number): number {
   return TABLE.floorY + sampleTerrainHeight(x, z);
 }
 
+/**
+ * TASK-022C: wide mountain bases are sunk slightly into the sloped terrain so
+ * the skirt never floats on the uphill side of the footprint.
+ */
+function mountainBaseY(x: number, z: number, width: number): number {
+  return groundAt(x, z) - (0.2 + width * 0.1);
+}
+
 const BRAZIER_FLAME_Y = 1.5;
 /** Warm point-light height above the tower base. */
 const BRAZIER_LIGHT_Y = 1.65;
@@ -222,13 +230,11 @@ export function NordicWorld() {
     const geometry = createJaggedPeakGeometry();
     const data = new Float32Array(mountainCount * 3);
     layout.mountains.forEach((mountain, index) => {
-      const baseY = groundAt(mountain.x, mountain.z);
+      const baseY = mountainBaseY(mountain.x, mountain.z, mountain.width);
       data[index * 3] = mountain.seed;
-      // Green alpine moss fades into bare rock at the moss line (world Y).
-      data[index * 3 + 1] = baseY + mountain.height * mountain.mossFraction;
-      // Frost cap only on some peaks; -1000 disables it in the shader.
-      data[index * 3 + 2] =
-        mountain.snowFraction > 0 ? baseY + mountain.height * mountain.snowFraction : -1000;
+      // World Y where the grass-green lower slope fades into white snow.
+      data[index * 3 + 1] = baseY + mountain.height * mountain.snowFraction;
+      data[index * 3 + 2] = 0;
     });
     geometry.setAttribute('aData', new InstancedBufferAttribute(data, 3));
     return geometry;
@@ -381,7 +387,7 @@ export function NordicWorld() {
 
     writeInstances(mountainRef.current, mountainCount, (index) => {
       const mountain = layout.mountains[index];
-      const baseY = groundAt(mountain.x, mountain.z);
+      const baseY = mountainBaseY(mountain.x, mountain.z, mountain.width);
       dummy.position.set(mountain.x, baseY + mountain.height / 2, mountain.z);
       dummy.rotation.set(0, mountain.rotation, 0);
       dummy.scale.set(mountain.width, mountain.height, mountain.width);

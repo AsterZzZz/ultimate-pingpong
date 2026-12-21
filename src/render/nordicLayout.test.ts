@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TABLE } from '../game/tuning';
 import {
+  BIOME_GRASS_A,
+  BIOME_GRASS_B,
   CLOUD_CLUSTERS,
   createBrazierLayout,
   createFireflySeeds,
@@ -18,6 +20,7 @@ import {
   sampleTerrainBiome,
   sampleTerrainHeight,
 } from './nordicLayout';
+import { NORDIC_PALETTE } from './nordicShaders';
 
 const ORBIT_SAFE_RADIUS = 5.8;
 
@@ -102,7 +105,7 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(classes.size).toBeGreaterThanOrEqual(3);
   });
 
-  it('builds a jagged mountain range with a hero peak, moss lines, and orbit clearance', () => {
+  it('builds wide-based jagged mountains with a hero peak, snow lines, and orbit clearance', () => {
     for (const tier of ['high', 'low'] as const) {
       const mountains = createMountainInstances(tier);
       const counts = getNordicCounts(tier);
@@ -111,22 +114,69 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
       expect(hero, `${tier} hero peak`).toBeDefined();
       // Hero peak sits on the screen-left (-Z) side of the default view.
       expect(hero!.z).toBeLessThan(-6);
-      expect(hero!.height).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.backdropHeightMin);
       for (const mountain of mountains) {
         const radius = Math.hypot(mountain.x, mountain.z);
         expect(radius - mountain.width / 2, `${tier} mountain orbit clearance`).toBeGreaterThanOrEqual(
           ORBIT_SAFE_RADIUS,
         );
         expect(mountain.height).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.heightMin);
+        // TASK-022C: wide bases.
+        expect(mountain.width).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.widthMin);
         expect(mountain.width).toBeLessThanOrEqual(NORDIC_WORLD.mountain.backdropWidthMax);
-        // Moss line sits on the lower slopes; frost only on some peaks.
-        expect(mountain.mossFraction).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.mossFractionMin);
-        expect(mountain.mossFraction).toBeLessThanOrEqual(NORDIC_WORLD.mountain.mossFractionMax);
-        if (!mountain.hero && mountain.snowFraction === 0) {
-          expect(mountain.height).toBeLessThanOrEqual(NORDIC_WORLD.mountain.heightMax);
+        // Green-to-white snow line sits on the lower slopes of every peak.
+        expect(mountain.snowFraction).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.snowFractionMin);
+        expect(mountain.snowFraction).toBeLessThanOrEqual(NORDIC_WORLD.mountain.snowFractionMax);
+      }
+    }
+  });
+
+  it('lets mountains overlap each other while keeping structures clear (TASK-022C)', () => {
+    for (const tier of ['high', 'low'] as const) {
+      const mountains = createMountainInstances(tier);
+      // Overlap between peaks is allowed: wide bases interlock into a range.
+      let overlappingPairs = 0;
+      for (let i = 0; i < mountains.length; i += 1) {
+        for (let j = i + 1; j < mountains.length; j += 1) {
+          const a = mountains[i];
+          const b = mountains[j];
+          if (Math.hypot(a.x - b.x, a.z - b.z) < (a.width + b.width) / 2) {
+            overlappingPairs += 1;
+          }
+        }
+      }
+      expect(overlappingPairs).toBeGreaterThan(0);
+
+      // No footprint clips the torch towers, the village, the lake, or the path.
+      for (const mountain of mountains) {
+        const half = mountain.width / 2;
+        for (const brazier of NORDIC_WORLD.braziers) {
+          expect(
+            Math.hypot(mountain.x - brazier.position[0], mountain.z - brazier.position[2]),
+            `${tier} torch tower clearance`,
+          ).toBeGreaterThanOrEqual(half + NORDIC_WORLD.mountain.structureMargin - 1e-9);
+        }
+        expect(
+          Math.hypot(
+            mountain.x - NORDIC_WORLD.village.center[0],
+            mountain.z - NORDIC_WORLD.village.center[2],
+          ),
+        ).toBeGreaterThanOrEqual(half + NORDIC_WORLD.village.radius);
+        expect(
+          Math.hypot(
+            mountain.x - NORDIC_WORLD.lake.center[0],
+            mountain.z - NORDIC_WORLD.lake.center[2],
+          ),
+        ).toBeGreaterThanOrEqual(half + NORDIC_WORLD.lake.radius);
+        for (const point of createPathPoints()) {
+          expect(Math.hypot(mountain.x - point.x, mountain.z - point.z)).toBeGreaterThan(half);
         }
       }
     }
+  });
+
+  it('shares the terrain grass colors with the mountain palette (TASK-022C)', () => {
+    expect(BIOME_GRASS_A).toEqual([...NORDIC_PALETTE.grassA]);
+    expect(BIOME_GRASS_B).toEqual([...NORDIC_PALETTE.grassB]);
   });
 
   it('keeps trees and rocks clear of the mountain footprints (TASK-022)', () => {
