@@ -1,7 +1,10 @@
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInitialUiState, useUiStore } from '../app/store';
+import { MatchSession } from '../game/matchSession';
 import { MatchOverlay } from './MatchOverlay';
+
+const session = new MatchSession();
 
 describe('MatchOverlay UX', () => {
   beforeEach(() => {
@@ -13,7 +16,7 @@ describe('MatchOverlay UX', () => {
   afterEach(cleanup);
 
   it('renders Master and SFX volume sliders and updates the store', () => {
-    const { container } = render(<MatchOverlay />);
+    const { container } = render(<MatchOverlay session={session} />);
 
     const master = container.querySelector(
       'input[aria-label="Master Volume"]',
@@ -37,12 +40,12 @@ describe('MatchOverlay UX', () => {
 
   it('keeps volume sliders out of the pause UI when not paused', () => {
     useUiStore.setState({ paused: false });
-    const { container } = render(<MatchOverlay />);
+    const { container } = render(<MatchOverlay session={session} />);
     expect(container.querySelectorAll('input[type="range"]')).toHaveLength(0);
   });
 
   it('renders settings toggles and quality in the pause panel and updates the store', () => {
-    const { container } = render(<MatchOverlay />);
+    const { container } = render(<MatchOverlay session={session} />);
 
     const reduced = container.querySelector(
       'input[aria-label="Reduced Motion"]',
@@ -93,7 +96,7 @@ describe('MatchOverlay UX', () => {
   });
 
   it('resumes, restarts, and quits from the pause panel', () => {
-    const { container } = render(<MatchOverlay />);
+    const { container } = render(<MatchOverlay session={session} />);
 
     const panel = () => {
       const dialog = container.querySelector('.pause-panel');
@@ -121,7 +124,7 @@ describe('MatchOverlay UX', () => {
 
   it('shows the serve hint while ready and hides it while paused', () => {
     useUiStore.setState({ paused: false, phase: 'ready', server: 'rival' });
-    const { container, rerender } = render(<MatchOverlay />);
+    const { container, rerender } = render(<MatchOverlay session={session} />);
     expect(container.querySelector('.serve-hint')?.textContent).toContain(
       'RIVAL SERVE · AUTO-SERVE',
     );
@@ -129,7 +132,7 @@ describe('MatchOverlay UX', () => {
     act(() => {
       useUiStore.setState({ paused: true });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.serve-hint')).toBeNull();
   });
 
@@ -142,7 +145,7 @@ describe('MatchOverlay UX', () => {
       playerScore: 1,
       rivalScore: 0,
     });
-    const { container } = render(<MatchOverlay />);
+    const { container } = render(<MatchOverlay session={session} />);
     const cue = container.querySelector('.ready-cue');
     expect(cue?.textContent).toContain('READY');
     expect(cue?.textContent).toContain('YOUR SERVE · AUTO-SERVE');
@@ -155,62 +158,62 @@ describe('MatchOverlay UX', () => {
 
   it('shows first-rally coach hints and advances as skills are demonstrated', () => {
     useUiStore.setState({ paused: false, phase: 'rally', impactActive: false });
-    const { container, rerender } = render(<MatchOverlay />);
+    const { container, rerender } = render(<MatchOverlay session={session} />);
 
     expect(container.querySelector('.coach-hint--timing')?.textContent).toContain('gold cross');
 
     act(() => {
       useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 0, smashes: 0 } });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint--marker')?.textContent).toContain('gold diamond');
 
     act(() => {
       useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 1, smashes: 0 } });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint--smash')?.textContent).toContain('RMB / Shift');
 
     act(() => {
       useUiStore.setState({ onboarding: { playerReturns: 2, markerHits: 1, smashes: 1 } });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).toBeNull();
   });
 
   it('hides the coach hint during impact, pause, and non-rally phases', () => {
     useUiStore.setState({ paused: false, phase: 'rally', impactActive: false });
-    const { container, rerender } = render(<MatchOverlay />);
+    const { container, rerender } = render(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).not.toBeNull();
 
     act(() => {
       useUiStore.setState({ impactActive: true });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).toBeNull();
 
     act(() => {
       useUiStore.setState({ impactActive: false, phase: 'ready' });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).toBeNull();
 
     act(() => {
       useUiStore.setState({ phase: 'rally', paused: true });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).toBeNull();
   });
 
   it('hides the coach hint when coach hints are disabled in settings', () => {
     useUiStore.setState({ paused: false, phase: 'rally', impactActive: false });
-    const { container, rerender } = render(<MatchOverlay />);
+    const { container, rerender } = render(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).not.toBeNull();
 
     act(() => {
       useUiStore.setState({ coachHints: false });
     });
-    rerender(<MatchOverlay />);
+    rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).toBeNull();
   });
 
@@ -228,7 +231,7 @@ describe('MatchOverlay UX', () => {
       bestStreak: 4,
       newBestStreak: true,
     });
-    const { container } = render(<MatchOverlay />);
+    const { container } = render(<MatchOverlay session={session} />);
     expect(container.textContent).toContain('VICTORY!');
     expect(container.textContent).toContain('7 — 4');
     expect(container.textContent).toContain('Perfect Counters 3 · Smashes 8');
@@ -250,7 +253,7 @@ describe('MatchOverlay UX', () => {
       bestStreak: 4,
       newBestStreak: false,
     });
-    const { container } = render(<MatchOverlay />);
+    const { container } = render(<MatchOverlay session={session} />);
     expect(container.textContent).toContain('RIVAL WINS');
     expect(container.textContent).toContain('BEST STREAK: 4');
     expect(container.textContent).not.toContain('NEW BEST STREAK');
@@ -264,7 +267,7 @@ describe('MatchOverlay UX', () => {
       playerScore: 7,
       rivalScore: 4,
     });
-    const { getByText } = render(<MatchOverlay />);
+    const { getByText } = render(<MatchOverlay session={session} />);
 
     fireEvent.click(getByText('Rematch'));
     expect(useUiStore.getState().paused).toBe(false);

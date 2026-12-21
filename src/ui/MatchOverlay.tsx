@@ -1,4 +1,5 @@
 import { useUiStore } from '../app/store';
+import type { MatchSession } from '../game/matchSession';
 import { AiIntensityMeter } from './AiIntensityMeter';
 import { CoachHint } from './CoachHint';
 import { ControlsHint } from './ControlsHint';
@@ -7,12 +8,13 @@ import { MatchResult } from './MatchResult';
 import { PausePanel } from './PausePanel';
 import { ReadyCue } from './ReadyCue';
 import { ScoreHud } from './ScoreHud';
+import { TimingGauge } from './TimingGauge';
 
 /**
  * [B-07] In-match HUD shell composing the live HUD, the B-09 impact callout,
  * the B-11 pause & settings panel, and the B-13 match result screen.
  */
-export function MatchOverlay() {
+export function MatchOverlay({ session }: { session: MatchSession }) {
   const phase = useUiStore((state) => state.phase);
   const paused = useUiStore((state) => state.paused);
   const playerScore = useUiStore((state) => state.playerScore);
@@ -49,6 +51,7 @@ export function MatchOverlay() {
       <ReadyCue />
       <CoachHint />
       <ImpactCallout />
+      <TimingGauge session={session} />
 
       <div className="match-shell__spacer" />
 

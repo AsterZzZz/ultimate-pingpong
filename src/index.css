@@ -1057,3 +1057,49 @@ button {
     border-color: var(--paper);
   }
 }
+
+/* TASK-020F: bottom timing gauge (B-07) — gold centre → cyan edges. */
+.timing-gauge {
+  position: fixed;
+  left: 50%;
+  bottom: 5rem;
+  transform: translateX(-50%);
+  width: min(21rem, 54vw);
+  z-index: 2;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 120ms ease;
+}
+
+.timing-gauge--hidden {
+  opacity: 0;
+}
+
+.timing-gauge__track {
+  position: relative;
+  height: 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan) 0%, var(--gold) 50%, var(--cyan) 100%);
+  box-shadow: 0 0 14px rgba(46, 230, 214, 0.28);
+}
+
+.timing-gauge__slider {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.55rem;
+  height: 1.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px rgba(245, 241, 230, 0.5);
+}
+
+.timing-gauge--perfect .timing-gauge__slider {
+  background: var(--gold);
+  box-shadow:
+    0 0 12px rgba(255, 212, 71, 0.95),
+    0 0 26px rgba(255, 212, 71, 0.5);
+}
