@@ -98,13 +98,14 @@ export function Ball({ session }: { session: MatchSession }) {
       </instancedMesh>
 
       <group ref={ballRef}>
-        <mesh scale={1.12}>
+        <mesh scale={1.14}>
           <sphereGeometry args={[0.074, 20, 20]} />
           <meshBasicMaterial color={INK} side={BackSide} />
         </mesh>
         <mesh>
           <sphereGeometry args={[0.074, 24, 24]} />
-          <meshToonMaterial color="#ffffff" gradientMap={ramp} map={textures.sheenBall} />
+          {/* TASK-021: warm paper-white keeps the ball popping on stone/night. */}
+          <meshToonMaterial color="#fffdf2" gradientMap={ramp} map={textures.sheenBall} />
         </mesh>
       </group>
     </>

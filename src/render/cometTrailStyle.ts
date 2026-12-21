@@ -267,6 +267,7 @@ export function createCometTrailMaterial(): ShaderMaterial {
     depthWrite: false,
     side: DoubleSide,
     toneMapped: false,
+    fog: false,
   });
 }
 
@@ -285,5 +286,6 @@ export function createCometHeadMaterial(): ShaderMaterial {
     depthWrite: false,
     side: DoubleSide,
     toneMapped: false,
+    fog: false,
   });
 }

@@ -5,6 +5,7 @@ import {
   generateGrainPixels,
   generateGrassPixels,
   generateSheenPixels,
+  generateStonePixels,
   getSurfaceTextures,
   resolveTextureTier,
   SURFACE_CONTRAST_BOUNDS,
@@ -12,13 +13,14 @@ import {
   TEXTURE_TIERS,
 } from './textures';
 
-type PatternKey = 'felt' | 'grass' | 'grain' | 'sheen';
+type PatternKey = 'felt' | 'grass' | 'grain' | 'sheen' | 'stone';
 
 const GENERATORS: Record<PatternKey, (size: number) => Uint8Array> = {
   felt: generateFeltPixels,
   grass: generateGrassPixels,
   grain: generateGrainPixels,
   sheen: generateSheenPixels,
+  stone: generateStonePixels,
 };
 
 function stats(data: Uint8Array) {

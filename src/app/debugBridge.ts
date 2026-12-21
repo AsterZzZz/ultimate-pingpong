@@ -12,6 +12,19 @@ declare global {
       cameraDirector: CameraDirector;
       audio: AudioManager;
     };
+    /** DEV-only day-night seek hook (TASK-021, registered by `NordicWorld`). */
+    __ultimatePingpongDayNight?: {
+      seek: (phase: number) => void;
+      state: () => {
+        elapsed: number;
+        phaseOffset: number;
+        night: number;
+        day: number;
+        dusk: number;
+        sunIntensity: number;
+        fog: number[];
+      };
+    };
   }
 }
 

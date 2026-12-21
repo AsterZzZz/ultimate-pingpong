@@ -295,5 +295,6 @@ export function createTimingFlashMaterial(
     depthWrite: false,
     side: DoubleSide,
     toneMapped: false,
+    fog: false,
   });
 }
