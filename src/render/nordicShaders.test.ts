@@ -3,7 +3,6 @@ import { AdditiveBlending, BackSide } from 'three';
 import { computeDayNightInto, createDayNightState, DAY_NIGHT } from './dayNight';
 import {
   createFireMaterial,
-  createGlowMaterial,
   createHouseMaterial,
   createLightUniforms,
   createMountainMaterial,
@@ -22,7 +21,7 @@ import {
 import { getToonRamp } from './toon';
 import { getWindUniforms } from './wind';
 
-describe('Nordic world shaders (TASK-021)', () => {
+describe('Nordic world shaders (TASK-021/021B)', () => {
   const ramp = getToonRamp();
   const windUniforms = getWindUniforms();
 
@@ -46,8 +45,7 @@ describe('Nordic world shaders (TASK-021)', () => {
     for (const material of [
       createMountainMaterial(ramp),
       createWaterMaterial(ramp, windUniforms),
-      createHouseMaterial(ramp, 'wall'),
-      createHouseMaterial(ramp, 'roof'),
+      createHouseMaterial(ramp),
     ]) {
       expect(material.fog).toBe(true);
       expect(material.uniforms.uRamp.value).toBe(ramp);
@@ -65,7 +63,15 @@ describe('Nordic world shaders (TASK-021)', () => {
     smoke.dispose();
   });
 
-  it('builds raw additive emissive materials (no tone-mapping chunk)', () => {
+  it('carries the merged-house roof/wall split uniforms (TASK-021B)', () => {
+    const house = createHouseMaterial(ramp);
+    expect(house.uniforms.uWallHalf.value).toBe(0.17);
+    expect(house.uniforms.uRoofApex.value).toBe(0.47);
+    expect(house.uniforms.uWarmWindow).toBeDefined();
+    house.dispose();
+  });
+
+  it('builds a raw additive fire material (no tone-mapping chunk)', () => {
     const fire = createFireMaterial(windUniforms);
     expect(fire.blending).toBe(AdditiveBlending);
     expect(fire.toneMapped).toBe(false);
@@ -73,12 +79,6 @@ describe('Nordic world shaders (TASK-021)', () => {
     expect(FIRE_FRAGMENT_SHADER).not.toContain('tonemapping_fragment');
     expect(fire.uniforms.uWindTime).toBe(windUniforms.uWindTime);
     fire.dispose();
-
-    const glow = createGlowMaterial(windUniforms);
-    expect(glow.blending).toBe(AdditiveBlending);
-    expect(glow.toneMapped).toBe(false);
-    expect(glow.fog).toBe(false);
-    glow.dispose();
   });
 
   it('tone-maps the scene shaders so they can never cross the bloom cut', () => {
