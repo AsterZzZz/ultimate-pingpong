@@ -60,7 +60,6 @@ export const NORDIC_PALETTE = {
   flameCore: [1.0, 0.86, 0.45],
   flameMid: [1.0, 0.5, 0.14],
   flameTip: [0.9, 0.2, 0.06],
-  glowWarm: '#ff9a3c',
   star: [0.85, 0.92, 1.0],
   auroraA: [0.25, 0.85, 0.65],
   auroraB: [0.55, 0.4, 0.95],
@@ -370,6 +369,8 @@ ${FRAGMENT_PARS}
 ${TOON_LIGHT_GLSL}
 uniform float uNight;
 uniform vec3 uWarmWindow;
+uniform float uWallHalf;
+uniform float uRoofApex;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec3 vLocal;
@@ -378,47 +379,34 @@ varying float vWindows;
 
 void main() {
   vec3 n = normalize(vWorldNormal);
-  vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.wallA)}, ${vec3Glsl(NORDIC_PALETTE.wallB)}, fract(vSeed * 7.31));
-  base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 6.0 + vSeed));
-  vec3 lit = toonLight(base, n);
+  vec3 lit;
 
-  // Warm door/window glow at night (fire-lit village).
-  float glowMask = 0.0;
-  if (vWindows > 0.5) {
-    float nz = abs(n.z);
-    float nx = abs(n.x);
-    float door = step(0.5, nz) * step(abs(vLocal.x), 0.13)
-      * step(vLocal.y, -0.02) * step(-0.17, vLocal.y);
-    float winZ = fract(vSeed * 13.7) * 0.3 - 0.15;
-    float win = step(0.5, nx) * step(0.02, vLocal.y) * step(vLocal.y, 0.12)
-      * (1.0 - smoothstep(0.015, 0.045, abs(vLocal.z - winZ)));
-    glowMask = door + win;
+  if (vLocal.y > uWallHalf - 0.004) {
+    // Roof: banded thatch with snow clinging to the ridge (TASK-021B merged).
+    vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.roofA)}, ${vec3Glsl(NORDIC_PALETTE.roofB)}, fract(vSeed * 5.17));
+    base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 7.0 + vSeed * 3.0));
+    lit = toonLight(base, n);
+    float snow = smoothstep(uRoofApex - 0.09, uRoofApex, vLocal.y) * smoothstep(0.45, 0.85, n.y);
+    lit = mix(lit, toonLight(${vec3Glsl(NORDIC_PALETTE.snow)}, n), snow);
+  } else {
+    // Walls: timber planks with warm door/window glow at night.
+    vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.wallA)}, ${vec3Glsl(NORDIC_PALETTE.wallB)}, fract(vSeed * 7.31));
+    base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 6.0 + vSeed));
+    lit = toonLight(base, n);
+
+    float glowMask = 0.0;
+    if (vWindows > 0.5) {
+      float nz = abs(n.z);
+      float nx = abs(n.x);
+      float door = step(0.5, nz) * step(abs(vLocal.x), 0.13)
+        * step(vLocal.y, -0.02) * step(-uWallHalf, vLocal.y);
+      float winZ = fract(vSeed * 13.7) * 0.3 - 0.15;
+      float win = step(0.5, nx) * step(0.02, vLocal.y) * step(vLocal.y, 0.12)
+        * (1.0 - smoothstep(0.015, 0.045, abs(vLocal.z - winZ)));
+      glowMask = door + win;
+    }
+    lit = mix(lit, uWarmWindow, glowMask * uNight * 0.92);
   }
-  lit = mix(lit, uWarmWindow, glowMask * uNight * 0.92);
-
-  gl_FragColor = vec4(lit, 1.0);
-  #include <fog_fragment>
-  ${TONEMAP_TAIL}
-}
-`;
-
-export const HOUSE_ROOF_FRAGMENT_SHADER = /* glsl */ `
-${FRAGMENT_PARS}
-#include <fog_pars_fragment>
-${TOON_LIGHT_GLSL}
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-varying vec3 vLocal;
-varying float vSeed;
-
-void main() {
-  vec3 n = normalize(vWorldNormal);
-  vec3 base = mix(${vec3Glsl(NORDIC_PALETTE.roofA)}, ${vec3Glsl(NORDIC_PALETTE.roofB)}, fract(vSeed * 5.17));
-  base *= 0.9 + 0.1 * step(0.5, fract(vLocal.y * 7.0 + vSeed * 3.0));
-  vec3 lit = toonLight(base, n);
-  // Snow clings to the ridge line.
-  float snow = smoothstep(0.62, 0.95, vLocal.y) * smoothstep(0.5, 0.85, n.y);
-  lit = mix(lit, toonLight(${vec3Glsl(NORDIC_PALETTE.snow)}, n), snow);
 
   gl_FragColor = vec4(lit, 1.0);
   #include <fog_fragment>
@@ -466,29 +454,6 @@ void main() {
   float flick = 0.82 + 0.18 * sin(uWindTime * 8.3 + vSeed * 29.0) * uWindStrength;
   float alpha = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.5, 0.92, t)) * flick * 0.95;
   gl_FragColor = vec4(col * alpha, alpha);
-}
-`;
-
-export const GLOW_VERTEX_SHADER = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`;
-
-export const GLOW_FRAGMENT_SHADER = /* glsl */ `
-uniform vec3 uColor;
-uniform float uNight;
-uniform float uWindTime;
-uniform float uWindStrength;
-varying vec2 vUv;
-
-void main() {
-  float r = length(vUv - 0.5) * 2.0;
-  float flick = 0.88 + 0.12 * sin(uWindTime * 7.3) * uWindStrength;
-  float alpha = (1.0 - smoothstep(0.0, 1.0, r)) * uNight * flick * 0.55;
-  gl_FragColor = vec4(uColor * alpha, alpha);
 }
 `;
 
@@ -658,19 +623,18 @@ export function createWaterMaterial(ramp: DataTexture, windUniforms: WindUniform
   });
 }
 
-export function createHouseMaterial(
-  ramp: DataTexture,
-  mode: 'wall' | 'roof',
-): ShaderMaterial {
+export function createHouseMaterial(ramp: DataTexture): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: {
       ...createLightUniforms(ramp),
       ...createFogUniforms(),
       uNight: { value: 0 },
       uWarmWindow: { value: new Color(NORDIC_PALETTE.windowWarm) },
+      uWallHalf: { value: 0.17 },
+      uRoofApex: { value: 0.47 },
     },
     vertexShader: HOUSE_VERTEX_SHADER,
-    fragmentShader: mode === 'wall' ? HOUSE_WALL_FRAGMENT_SHADER : HOUSE_ROOF_FRAGMENT_SHADER,
+    fragmentShader: HOUSE_WALL_FRAGMENT_SHADER,
     fog: true,
   });
 }
@@ -683,25 +647,6 @@ export function createFireMaterial(windUniforms: WindUniforms): ShaderMaterial {
     },
     vertexShader: FIRE_VERTEX_SHADER,
     fragmentShader: FIRE_FRAGMENT_SHADER,
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    blending: AdditiveBlending,
-    toneMapped: false,
-    fog: false,
-  });
-}
-
-export function createGlowMaterial(windUniforms: WindUniforms): ShaderMaterial {
-  return new ShaderMaterial({
-    uniforms: {
-      uColor: { value: new Color(NORDIC_PALETTE.glowWarm) },
-      uNight: { value: 0 },
-      uWindTime: windUniforms.uWindTime,
-      uWindStrength: windUniforms.uWindStrength,
-    },
-    vertexShader: GLOW_VERTEX_SHADER,
-    fragmentShader: GLOW_FRAGMENT_SHADER,
     transparent: true,
     depthWrite: false,
     side: DoubleSide,

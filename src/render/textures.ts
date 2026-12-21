@@ -38,7 +38,7 @@ export const TEXTURE_TIERS: Record<TextureQualityTier, TextureTierConfig> = {
 
 /** Allowed luminance multiplier range per pattern (readability guardrail). */
 export const SURFACE_CONTRAST_BOUNDS: Record<
-  'felt' | 'grass' | 'grain' | 'sheen' | 'stone',
+  'felt' | 'grass' | 'grain' | 'sheen',
   readonly [number, number]
 > = {
   // Table felt must stay bright enough for the white ball and lines to pop.
@@ -49,8 +49,6 @@ export const SURFACE_CONTRAST_BOUNDS: Record<
   grain: [0.78, 1.0],
   // Ball/racket sheen keeps a high floor so hero props stay bright.
   sheen: [0.86, 1.0],
-  // Stone plateau stays light enough for the white ball to pop.
-  stone: [0.72, 1.0],
 };
 
 /** UV tiling per surface. */
@@ -61,7 +59,6 @@ export const SURFACE_REPEATS = {
   grainLeg: [1, 3],
   grainApron: [6, 1],
   sheen: [1, 1],
-  stoneField: [10, 10],
 } as const;
 
 export interface SurfaceTextureSet {
@@ -80,8 +77,6 @@ export interface SurfaceTextureSet {
   sheenBall: DataTexture;
   /** Racket blade sheen band. */
   sheenRacket: DataTexture;
-  /** Stone plateau blotches + cracks (TASK-021). */
-  stoneField: DataTexture;
 }
 
 /** Deterministic periodic hash in [0, 1) for texel coordinates. */
@@ -217,30 +212,6 @@ export function generateSheenPixels(size: number): Uint8Array {
   return data;
 }
 
-/**
- * Stone plateau (TASK-021): soft blotchy rock patches with hairline cracks.
- * Deterministic like every other surface generator.
- */
-export function generateStonePixels(size: number): Uint8Array {
-  const data = new Uint8Array(size * size * 4);
-  const blobScale = Math.max(2, size / 24);
-
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const bx = Math.floor(x / blobScale);
-      const by = Math.floor(y / blobScale);
-      const blob = hash2D(bx, by, 417) * 0.5 + hash2D(bx + 3, by + 7, 911) * 0.5;
-      const speckle = (hash2D(x, y, 53) - 0.5) * 0.08;
-      const crackY = hash2D(Math.floor(x / 5), 0, 29);
-      const crack = Math.max(0, 1 - Math.abs(y / size - crackY) / 0.015) * 0.42;
-      const luminance = 0.9 + (blob - 0.5) * 0.14 + speckle - crack;
-      writeGrayPixel(data, (y * size + x) * 4, luminance, SURFACE_CONTRAST_BOUNDS.stone);
-    }
-  }
-
-  return data;
-}
-
 function createTexture(
   data: Uint8Array,
   size: number,
@@ -300,12 +271,6 @@ function createTextureSet(tier: TextureQualityTier): SurfaceTextureSet {
       sheenData,
       config.sheenSize,
       SURFACE_REPEATS.sheen,
-      config.anisotropy,
-    ),
-    stoneField: createTexture(
-      generateStonePixels(config.grassSize),
-      config.grassSize,
-      SURFACE_REPEATS.stoneField,
       config.anisotropy,
     ),
   };

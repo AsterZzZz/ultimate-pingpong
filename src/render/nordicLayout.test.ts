@@ -5,6 +5,7 @@ import {
   createBrazierLayout,
   createFireflySeeds,
   createMountainInstances,
+  createPathPoints,
   createRockInstances,
   createSmokeSeeds,
   createTreeInstances,
@@ -13,39 +14,107 @@ import {
   getNordicCounts,
   NORDIC_WORLD,
   sampleFireflyPosition,
+  sampleTerrainBiome,
+  sampleTerrainHeight,
 } from './nordicLayout';
 
 const ORBIT_SAFE_RADIUS = 5.8;
 
-describe('Nordic world layout (TASK-021)', () => {
-  it('keeps every tier count within its own table', () => {
-    expect(getNordicCounts('high').mountains).toBeGreaterThan(getNordicCounts('low').mountains);
-    expect(getNordicCounts('high').trees).toBeGreaterThan(getNordicCounts('low').trees);
-    expect(getNordicCounts('low').fireflies).toBeGreaterThan(0);
+describe('Nordic terrain + layout (TASK-021/021B)', () => {
+  it('keeps the arena plateau flat for gameplay', () => {
+    expect(sampleTerrainHeight(0, 0)).toBe(0);
+    for (const [x, z] of [
+      [2, 1],
+      [-1.5, -2],
+      [0, 4.4],
+      [3.1, 3.1],
+    ] as const) {
+      expect(sampleTerrainHeight(x, z)).toBe(0);
+    }
   });
 
-  it('is deterministic: the same tier and seed yield identical worlds', () => {
-    expect(createMountainInstances('high', 7)).toEqual(createMountainInstances('high', 7));
-    expect(createTreeInstances('low', 9)).toEqual(createTreeInstances('low', 9));
-    expect(createVillageLayout('high', 3)).toEqual(createVillageLayout('high', 3));
+  it('presses the lake basin below the water level (no clipping)', () => {
+    const [cx, , cz] = NORDIC_WORLD.lake.center;
+    const bed = sampleTerrainHeight(cx, cz);
+    expect(bed).toBeLessThan(NORDIC_WORLD.lake.waterY - TABLE.floorY - 0.02);
   });
 
-  it('places every mountain outside the menu camera orbit', () => {
+  it('raises the world with distance (elevation fix)', () => {
+    const near = sampleTerrainHeight(6.5, 0);
+    const mid = sampleTerrainHeight(16, 0);
+    const far = sampleTerrainHeight(24, 0);
+    expect(near).toBeLessThan(1.4);
+    expect(mid).toBeGreaterThan(1.0);
+    expect(far).toBeGreaterThan(1.4);
+    expect(far).toBeGreaterThan(near);
+  });
+
+  it('flattens the village plateau', () => {
+    const [vx, , vz] = NORDIC_WORLD.village.center;
+    const center = sampleTerrainHeight(vx, vz);
+    const edge = sampleTerrainHeight(vx + 1.2, vz);
+    expect(Math.abs(edge - center)).toBeLessThan(0.05);
+  });
+
+  it('is deterministic', () => {
+    for (let i = 0; i < 8; i += 1) {
+      const x = -20 + i * 5.7;
+      const z = -17 + i * 3.1;
+      expect(sampleTerrainHeight(x, z)).toBe(sampleTerrainHeight(x, z));
+      const a: [number, number, number] = [0, 0, 0];
+      const b: [number, number, number] = [0, 0, 0];
+      sampleTerrainBiome(x, z, a);
+      sampleTerrainBiome(x, z, b);
+      expect(a).toEqual(b);
+    }
+  });
+
+  it('paints grass on the play area and water colors on the lakebed', () => {
+    const play: [number, number, number] = [0, 0, 0];
+    sampleTerrainBiome(1, 1, play);
+    expect(play[1]).toBeGreaterThan(play[0]);
+    expect(play[1]).toBeGreaterThan(play[2]);
+
+    const [cx, , cz] = NORDIC_WORLD.lake.center;
+    const bed: [number, number, number] = [0, 0, 0];
+    sampleTerrainBiome(cx, cz, bed);
+    expect(bed[2]).toBeGreaterThan(bed[1]);
+  });
+
+  it('distributes several distinct biomes across the world', () => {
+    const classes = new Set<string>();
+    const sample: [number, number, number] = [0, 0, 0];
+    for (let iy = 0; iy < 16; iy += 1) {
+      for (let ix = 0; ix < 16; ix += 1) {
+        const x = -30 + ix * 4;
+        const z = -30 + iy * 4;
+        sampleTerrainBiome(x, z, sample);
+        const lum = 0.2126 * sample[0] + 0.7152 * sample[1] + 0.0722 * sample[2];
+        let kind: string;
+        if (sample[1] > sample[0] && sample[1] > sample[2]) kind = 'grass';
+        else if (sample[2] >= sample[1]) {
+          kind = lum > 0.8 ? 'snowish' : lum < 0.42 ? 'lakebed' : 'rockish';
+        } else kind = 'other';
+        classes.add(kind);
+      }
+    }
+    expect(classes.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps stepped mountains wide-based and outside the camera orbit', () => {
     for (const tier of ['high', 'low'] as const) {
       const mountains = createMountainInstances(tier);
       expect(mountains.length).toBe(
         getNordicCounts(tier).mountains + getNordicCounts(tier).backdropPeaks,
       );
       for (const mountain of mountains) {
-        const radius = Math.hypot(mountain.position[0], mountain.position[2]);
-        const halfWidth = mountain.scale[0] * 0.5;
-        expect(radius - halfWidth, `${tier} mountain orbit clearance`).toBeGreaterThanOrEqual(
+        const radius = Math.hypot(mountain.x, mountain.z);
+        expect(radius - mountain.width / 2, `${tier} mountain orbit clearance`).toBeGreaterThanOrEqual(
           ORBIT_SAFE_RADIUS,
         );
-        // Peaks stand on the ground plane and rise upward.
-        expect(mountain.position[1]).toBeGreaterThan(TABLE.floorY);
-        expect(mountain.snowLine).toBeGreaterThan(TABLE.floorY);
-        expect(mountain.snowLine).toBeLessThan(mountain.position[1] + mountain.scale[1]);
+        expect(mountain.height).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.heightMin);
+        expect(mountain.width).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.widthMin);
+        expect(mountain.snowFraction).toBeGreaterThan(0.5);
       }
     }
   });
@@ -55,24 +124,25 @@ describe('Nordic world layout (TASK-021)', () => {
     const azimuth = NORDIC_WORLD.mountain.lakeAzimuth;
     const halfSpan = NORDIC_WORLD.mountain.lakeExclusionSpan / 2;
     const blocked = mountains.filter((mountain) => {
-      const angle = Math.atan2(mountain.position[2], mountain.position[0]);
+      const angle = Math.atan2(mountain.z, mountain.x);
       let delta = Math.abs(angle - azimuth) % (Math.PI * 2);
       if (delta > Math.PI) {
         delta = Math.PI * 2 - delta;
       }
       return delta < halfSpan;
     });
-    // The retry guard allows at most one straggler; in practice it is zero.
     expect(blocked.length).toBeLessThanOrEqual(1);
   });
 
-  it('keeps trees and rocks clear of the table, lake, and village', () => {
+  it('clusters the forest and keeps trees clear of the table, lake, and village', () => {
     for (const tier of ['high', 'low'] as const) {
-      for (const tree of createTreeInstances(tier)) {
+      const trees = createTreeInstances(tier);
+      expect(trees.length).toBeGreaterThan(10);
+      for (const tree of trees) {
         expect(Math.abs(tree.x) < 2.4 && Math.abs(tree.z) < 3.1).toBe(false);
         const lakeDx = tree.x - NORDIC_WORLD.lake.center[0];
         const lakeDz = tree.z - NORDIC_WORLD.lake.center[2];
-        expect(Math.hypot(lakeDx, lakeDz)).toBeGreaterThan(NORDIC_WORLD.lake.radius);
+        expect(Math.hypot(lakeDx, lakeDz)).toBeGreaterThan(NORDIC_WORLD.lake.radius + 0.6);
         const villageDx = tree.x - NORDIC_WORLD.village.center[0];
         const villageDz = tree.z - NORDIC_WORLD.village.center[2];
         expect(Math.hypot(villageDx, villageDz)).toBeGreaterThan(NORDIC_WORLD.village.radius);
@@ -98,7 +168,6 @@ describe('Nordic world layout (TASK-021)', () => {
       expect(Math.hypot(dx, dz)).toBeLessThanOrEqual(NORDIC_WORLD.village.radius + 0.3);
     }
 
-    // The ship floats inside the lake.
     const shipDx = village.ship.x - NORDIC_WORLD.lake.center[0];
     const shipDz = village.ship.z - NORDIC_WORLD.lake.center[2];
     expect(Math.hypot(shipDx, shipDz)).toBeLessThan(NORDIC_WORLD.lake.radius - 0.4);
@@ -113,7 +182,7 @@ describe('Nordic world layout (TASK-021)', () => {
       for (let index = 0; index < smoke.count; index += 1) {
         expect(smoke.phase[index]).toBeGreaterThanOrEqual(0);
         expect(smoke.phase[index]).toBeLessThan(1);
-        expect(smoke.y[index]).toBeGreaterThan(TABLE.floorY);
+        expect(smoke.rise[index]).toBeGreaterThan(0);
       }
     }
   });
@@ -123,9 +192,23 @@ describe('Nordic world layout (TASK-021)', () => {
     expect(seeds.count).toBe(getNordicCounts('high').fireflies);
     const positions = new Float32Array(seeds.count * 3);
     for (let index = 0; index < seeds.count; index += 1) {
-      sampleFireflyPosition(4.2, seeds, index, positions, index * 3);
+      sampleFireflyPosition(4.2, seeds, index, positions, index * 3, -0.3);
       const dx = positions[index * 3] - seeds.x0[index];
       expect(Math.abs(dx)).toBeLessThanOrEqual(seeds.amp[index] + 1e-6);
+    }
+  });
+
+  it('runs the dirt path from the village toward the arena on the terrain', () => {
+    const points = createPathPoints();
+    expect(points.length).toBeGreaterThan(20);
+    const first = points[0];
+    const last = points[points.length - 1];
+    const vx = NORDIC_WORLD.village.center[0];
+    const vz = NORDIC_WORLD.village.center[2];
+    expect(Math.hypot(first.x - vx, first.z - vz)).toBeLessThan(2.2);
+    expect(Math.hypot(last.x - 3.6, last.z - -0.55)).toBeLessThan(0.6);
+    for (const point of points) {
+      expect(Math.abs(point.y - (sampleTerrainHeight(point.x, point.z) + 0.03))).toBeLessThan(1e-9);
     }
   });
 

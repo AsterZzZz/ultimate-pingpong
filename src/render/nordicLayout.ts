@@ -4,35 +4,43 @@ import type { NordicTier } from './nordicShaders';
 import { resolveNordicTier } from './nordicShaders';
 
 /**
- * [B-01] Nordic miniature world layout (`TASK-021`, render-only).
+ * [B-01] Nordic miniature world layout (`TASK-021`, reworked `TASK-021B`,
+ * render-only).
  *
  * Deterministic, seeded placement data for the toy-scale Nordic diorama that
- * surrounds the giant's table: snow-capped fjord mountains, a lake with a
- * longship, a viking village (longhouses, palisade, dock), pine forests,
- * boulders, corner braziers, chimney-smoke and firefly seeds. Pure math and
- * typed arrays only — no Three.js, React, or DOM — and the same seed always
- * yields the same world. Everything stays outside the 5.55-unit menu camera
- * orbit and clear of the table sightlines; the lake keeps its mountain sector
- * open so the village/lake bay reads from the default side-isometric camera.
+ * surrounds the giant's table. `TASK-021B` reworks the flat stone floor into
+ * an **elevated biome terrain**: pure samplers (`sampleTerrainHeight`,
+ * `sampleTerrainBiome`) derive height and surface color from seeded value
+ * noise — flat only under the arena, rolling grass/rock/forest/snow zones
+ * beyond, rising toward the mountain ring that closes the horizon, with the
+ * lake pressed into a depression (so the water surface can never clip) and a
+ * flattened village plateau. Every placement function reports horizontal
+ * positions only; `NordicWorld.tsx` samples terrain height per object. Pure
+ * math and typed arrays only — no Three.js, React, or DOM — and the same seed
+ * always yields the same world.
  */
 
 export const NORDIC_WORLD = {
   seed: 20261221,
   tiers: {
     high: {
-      mountains: 14,
-      backdropPeaks: 2,
-      trees: 44,
-      rocks: 26,
-      palisade: 20,
+      mountains: 16,
+      backdropPeaks: 4,
+      forestClusters: 5,
+      treesPerClusterMax: 10,
+      singleTrees: 8,
+      rocks: 22,
+      palisade: 22,
       fireflies: 24,
       smokeStreams: 3,
       smokePerStream: 14,
     },
     low: {
-      mountains: 9,
-      backdropPeaks: 1,
-      trees: 20,
+      mountains: 10,
+      backdropPeaks: 2,
+      forestClusters: 3,
+      treesPerClusterMax: 8,
+      singleTrees: 4,
       rocks: 12,
       palisade: 12,
       fireflies: 8,
@@ -40,25 +48,42 @@ export const NORDIC_WORLD = {
       smokePerStream: 10,
     },
   } as Readonly<Record<NordicTier, NordicCounts>>,
+  /** Terrain shaping (heights are relative to the flat play level). */
+  terrain: {
+    /** Radius of the guaranteed-flat arena plateau under the table. */
+    flatRadius: 4.5,
+    /** Radius at which the outer rim reaches its full height. */
+    rimRadius: 24,
+    /** Outer rim elevation (the mountains stand on this). */
+    rimHeight: 2.4,
+    /** Rolling hill amplitude between the arena and the rim. */
+    hillHeight: 1.6,
+    /** Hill noise spatial scale. */
+    hillScale: 0.1,
+    /** How far the lakebed is pressed below the play level. */
+    lakeDepth: 0.14,
+    /** Terrain fades to play level between these radii (no edge cliff). */
+    edgeFadeStart: 32,
+    edgeFadeEnd: 36,
+  },
   mountain: {
-    minRadius: 9.4,
-    maxRadius: 15.2,
-    backdropRadiusMin: 15.6,
-    backdropRadiusMax: 17.4,
-    heightMin: 1.7,
-    heightMax: 3.3,
-    backdropHeightMin: 4.3,
-    backdropHeightMax: 5.4,
-    widthMin: 1.3,
-    widthMax: 2.3,
-    backdropWidthMin: 2.0,
-    backdropWidthMax: 3.0,
-    /** Snow line as a fraction of peak height above the ground plane. */
-    snowFractionMin: 0.55,
-    snowFractionMax: 0.8,
+    minRadius: 9.6,
+    maxRadius: 13.5,
+    backdropRadiusMin: 14.2,
+    backdropRadiusMax: 18.0,
+    heightMin: 5.0,
+    heightMax: 8.5,
+    backdropHeightMin: 8.5,
+    backdropHeightMax: 12.5,
+    widthMin: 3.4,
+    widthMax: 5.8,
+    backdropWidthMin: 5.5,
+    backdropWidthMax: 8.5,
+    snowFractionMin: 0.6,
+    snowFractionMax: 0.82,
     /** Lake azimuth (radians) and the exclusion span kept open for the bay. */
     lakeAzimuth: Math.atan2(2.6, 11.6),
-    lakeExclusionSpan: 0.9,
+    lakeExclusionSpan: 0.7,
   },
   lake: {
     center: [11.6, 0, 2.6] as const,
@@ -68,20 +93,24 @@ export const NORDIC_WORLD = {
   village: {
     center: [8.0, 0, -1.2] as const,
     radius: 1.7,
+    /** Village plateau flattening radii (full inside, none outside). */
+    flattenInner: 1.9,
+    flattenOuter: 2.9,
     /** House base wall box (scaled per house). */
     wallBox: [0.95, 0.34, 0.44] as const,
-    roofCone: [0.5, 0.3] as const,
-    roofScale: [1.06, 0.8, 0.62] as const,
+    /** Roof height above the wall top. */
+    roofHeight: 0.3,
+    roofOverhang: 0.055,
     /** Direction from village center to the lake (radians). */
     lakeDirection: Math.atan2(2.6 - -1.2, 11.6 - 8.0),
   },
-  trees: { minRadius: 6.2, maxRadius: 13.2 },
-  rocks: { minRadius: 4.6, maxRadius: 12.4 },
+  trees: { minRadius: 5.5, maxRadius: 12.5, clusterMin: 1.3, clusterMax: 2.2 },
+  rocks: { minRadius: 4.8, maxRadius: 13.0 },
   fireflies: {
     center: [9.8, 0, 0.7] as const,
     radius: 3.2,
-    minY: TABLE.floorY + 0.15,
-    maxY: TABLE.floorY + 1.5,
+    minY: 0.15,
+    maxY: 1.5,
     driftMin: 0.5,
     driftMax: 1.5,
     freqMin: 0.35,
@@ -98,7 +127,9 @@ export const NORDIC_WORLD = {
 export interface NordicCounts {
   mountains: number;
   backdropPeaks: number;
-  trees: number;
+  forestClusters: number;
+  treesPerClusterMax: number;
+  singleTrees: number;
   rocks: number;
   palisade: number;
   fireflies: number;
@@ -107,12 +138,16 @@ export interface NordicCounts {
 }
 
 export interface MountainInstance {
-  position: [number, number, number];
-  scale: [number, number, number];
+  x: number;
+  z: number;
+  /** Peak width at the base (world units). */
+  width: number;
+  /** Peak height above its terrain base (world units). */
+  height: number;
   rotation: number;
   seed: number;
-  /** World-space snow line for the per-instance cap blend. */
-  snowLine: number;
+  /** Snow line as a fraction of peak height above the terrain base. */
+  snowFraction: number;
 }
 
 export interface ScatterInstance {
@@ -153,8 +188,9 @@ export interface VillageLayout {
 export interface SmokeSeeds {
   count: number;
   x: Float32Array;
-  y: Float32Array;
   z: Float32Array;
+  /** Chimney-top rise above the house's terrain base. */
+  rise: Float32Array;
   phase: Float32Array;
   seed: Float32Array;
 }
@@ -169,18 +205,61 @@ export interface FireflySeeds {
   amp: Float32Array;
 }
 
-function createSampler(seed: number): () => number {
-  let state = createRngState(seed);
-  return () => {
-    const step = nextRandom(state);
-    state = step.state;
-    return step.value;
-  };
+export interface PathPoint {
+  x: number;
+  z: number;
+  y: number;
 }
 
-function span(next: () => number, min: number, max: number): number {
-  return min + next() * (max - min);
+// ---------------------------------------------------------------------------
+// Deterministic value noise (self-contained; mirrors the texture hash style).
+// ---------------------------------------------------------------------------
+
+function hash2(x: number, y: number): number {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
 }
+
+function smooth01(value: number): number {
+  return value * value * (3 - 2 * value);
+}
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return smooth01(t);
+}
+
+function valueNoise(x: number, z: number): number {
+  const xi = Math.floor(x);
+  const zi = Math.floor(z);
+  const xf = smooth01(x - xi);
+  const zf = smooth01(z - zi);
+  const a = hash2(xi, zi);
+  const b = hash2(xi + 1, zi);
+  const c = hash2(xi, zi + 1);
+  const d = hash2(xi + 1, zi + 1);
+  return a + (b - a) * xf + (c - a) * zf + (a - b - c + d) * xf * zf;
+}
+
+function fbm2(x: number, z: number, octaves: number): number {
+  let value = 0;
+  let amplitude = 0.5;
+  let fx = x;
+  let fz = z;
+  for (let i = 0; i < octaves; i += 1) {
+    value += amplitude * valueNoise(fx, fz);
+    fx = fx * 2.03 + 17.1;
+    fz = fz * 2.03 + 9.2;
+    amplitude *= 0.5;
+  }
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// Terrain: elevation + biomes (the TASK-021B "world is too flat" fix).
+// ---------------------------------------------------------------------------
 
 function inLake(x: number, z: number, margin: number): boolean {
   const dx = x - NORDIC_WORLD.lake.center[0];
@@ -204,6 +283,151 @@ function inBrazier(x: number, z: number): boolean {
   );
 }
 
+/** Raw elevation (rim + hills − lake) before the village flattening. */
+function rawTerrainHeight(x: number, z: number, r: number): number {
+  const terrain = NORDIC_WORLD.terrain;
+  const rim = smoothstep(terrain.flatRadius, terrain.rimRadius, r) * terrain.rimHeight;
+  const hillMask = smoothstep(terrain.flatRadius, terrain.flatRadius + 5, r);
+  const hills =
+    fbm2(x * terrain.hillScale + 7.3, z * terrain.hillScale + 2.9, 3) *
+    terrain.hillHeight *
+    hillMask;
+  const lakeD = Math.hypot(x - NORDIC_WORLD.lake.center[0], z - NORDIC_WORLD.lake.center[2]);
+  // The lake is a true basin: its drop cancels the surrounding terrain and
+  // presses the bed below the water level so the surface can never clip.
+  const cancel = smoothstep(NORDIC_WORLD.lake.radius + 1.8, NORDIC_WORLD.lake.radius, lakeD);
+  const drop = (rim + hills + terrain.lakeDepth) * cancel;
+  let height = rim + hills - drop;
+  height *= 1 - smoothstep(terrain.edgeFadeStart, terrain.edgeFadeEnd, r);
+  return height;
+}
+
+/** Village plateau level (fixed at module init; the village always sits flat). */
+const VILLAGE_GROUND = rawTerrainHeight(
+  NORDIC_WORLD.village.center[0],
+  NORDIC_WORLD.village.center[2],
+  Math.hypot(NORDIC_WORLD.village.center[0], NORDIC_WORLD.village.center[2]),
+);
+
+/**
+ * Terrain elevation relative to the flat play level: 0 under the arena,
+ * rolling hills beyond, rising rim toward the mountains, a depressed lakebed,
+ * and a flattened village plateau. World Y is `TABLE.floorY + height`.
+ */
+export function sampleTerrainHeight(x: number, z: number): number {
+  const r = Math.hypot(x, z);
+  if (r <= NORDIC_WORLD.terrain.flatRadius) {
+    return 0;
+  }
+  const raw = rawTerrainHeight(x, z, r);
+  const village = NORDIC_WORLD.village;
+  const vd = Math.hypot(x - village.center[0], z - village.center[2]);
+  const flatten = 1 - smoothstep(village.flattenInner, village.flattenOuter, vd);
+  return raw + (VILLAGE_GROUND - raw) * flatten;
+}
+
+/** Approximate slope magnitude (for the rocky-steepness biome rule). */
+function sampleTerrainSlope(x: number, z: number): number {
+  const step = 0.35;
+  const dx = sampleTerrainHeight(x + step, z) - sampleTerrainHeight(x - step, z);
+  const dz = sampleTerrainHeight(x, z + step) - sampleTerrainHeight(x, z - step);
+  return Math.hypot(dx, dz) / (2 * step);
+}
+
+const BIOME_GRASS_A: [number, number, number] = [0.365, 0.64, 0.373];
+const BIOME_GRASS_B: [number, number, number] = [0.298, 0.57, 0.322];
+const BIOME_GRASS_FOREST: [number, number, number] = [0.24, 0.47, 0.26];
+const BIOME_ROCK_A: [number, number, number] = [0.49, 0.52, 0.57];
+const BIOME_ROCK_B: [number, number, number] = [0.41, 0.44, 0.49];
+const BIOME_SNOW: [number, number, number] = [0.92, 0.94, 0.97];
+const BIOME_SAND: [number, number, number] = [0.78, 0.71, 0.54];
+const BIOME_LAKEBED_A: [number, number, number] = [0.18, 0.42, 0.45];
+const BIOME_LAKEBED_B: [number, number, number] = [0.13, 0.3, 0.34];
+
+function lerpColor(
+  out: [number, number, number],
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  t: number,
+): void {
+  out[0] = a[0] + (b[0] - a[0]) * t;
+  out[1] = a[1] + (b[1] - a[1]) * t;
+  out[2] = a[2] + (b[2] - a[2]) * t;
+}
+
+/**
+ * Surface color for the terrain at (x, z): grass lowlands with forest-tinted
+ * patches, rock outcrops on slopes/ridgelines, snow on the highest ground,
+ * sand ringing the lake shore, and a water-colored lakebed. Writes into `out`
+ * (0..1 RGB, pre-lighting base colors).
+ */
+export function sampleTerrainBiome(
+  x: number,
+  z: number,
+  out: [number, number, number],
+): void {
+  const lake = NORDIC_WORLD.lake;
+  const lakeD = Math.hypot(x - lake.center[0], z - lake.center[2]);
+  if (lakeD <= lake.radius + 0.05) {
+    // Depressed lakebed, painted water-colored so nothing can ever clip.
+    const depth = lakeD / lake.radius;
+    lerpColor(out, BIOME_LAKEBED_A, BIOME_LAKEBED_B, depth);
+    return;
+  }
+
+  const height = sampleTerrainHeight(x, z);
+  const slope = sampleTerrainSlope(x, z);
+  const n1 = fbm2(x * 0.31 + 1.7, z * 0.31 + 4.1, 2);
+  const outcrop = fbm2(x * 0.17 + 9.9, z * 0.17 + 3.3, 2);
+  const forest = fbm2(x * 0.22 + 21.0, z * 0.22 + 7.0, 2);
+
+  if (height > 3.2) {
+    // High country: rock blending into snow with elevation.
+    const snow = smoothstep(3.2, 4.6, height);
+    const rock: [number, number, number] = [0, 0, 0];
+    lerpColor(rock, BIOME_ROCK_A, BIOME_ROCK_B, n1);
+    lerpColor(out, rock, BIOME_SNOW, snow);
+    return;
+  }
+  if (height > 1.8 || slope > 0.5 || (outcrop > 0.63 && height > 0.35)) {
+    lerpColor(out, BIOME_ROCK_A, BIOME_ROCK_B, n1);
+    return;
+  }
+
+  // Lowland: grass, with darker forest-floor patches and light variation.
+  lerpColor(out, BIOME_GRASS_A, BIOME_GRASS_B, n1);
+  if (forest > 0.55) {
+    lerpColor(out, out, BIOME_GRASS_FOREST, smoothstep(0.55, 0.8, forest) * 0.7);
+  }
+
+  // Sand ring hugging the lake shore.
+  const sand = 1 - smoothstep(lake.radius + 0.25, lake.radius + 1.15, lakeD);
+  if (sand > 0) {
+    lerpColor(out, out, BIOME_SAND, sand);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Layout generators
+// ---------------------------------------------------------------------------
+
+export function getNordicCounts(tier: NordicTier): NordicCounts {
+  return NORDIC_WORLD.tiers[tier];
+}
+
+function createSampler(seed: number): () => number {
+  let state = createRngState(seed);
+  return () => {
+    const step = nextRandom(state);
+    state = step.state;
+    return step.value;
+  };
+}
+
+function span(next: () => number, min: number, max: number): number {
+  return min + next() * (max - min);
+}
+
 function inMountainLakeSector(angle: number): boolean {
   const azimuth = NORDIC_WORLD.mountain.lakeAzimuth;
   const halfSpan = NORDIC_WORLD.mountain.lakeExclusionSpan / 2;
@@ -214,14 +438,10 @@ function inMountainLakeSector(angle: number): boolean {
   return delta < halfSpan;
 }
 
-export function getNordicCounts(tier: NordicTier): NordicCounts {
-  return NORDIC_WORLD.tiers[tier];
-}
-
 /**
- * Snow-capped mountain ring: cone peaks around the arena with two taller
- * backdrop peaks, excluding the lake sector. Cone base geometry is radius
- * 0.5 × height 1, so `scale` is [width, height, width].
+ * Big stepped mountains: wide-based peaks closing the horizon, with taller
+ * backdrop peaks behind, excluding the lake sector. The component samples the
+ * terrain height at each position and stands the peak on it.
  */
 export function createMountainInstances(
   tier: NordicTier,
@@ -248,19 +468,18 @@ export function createMountainInstances(
     const width = backdrop
       ? span(next, NORDIC_WORLD.mountain.backdropWidthMin, NORDIC_WORLD.mountain.backdropWidthMax)
       : span(next, NORDIC_WORLD.mountain.widthMin, NORDIC_WORLD.mountain.widthMax);
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius;
-    const snowFraction = span(
-      next,
-      NORDIC_WORLD.mountain.snowFractionMin,
-      NORDIC_WORLD.mountain.snowFractionMax,
-    );
     items.push({
-      position: [x, TABLE.floorY + height / 2, z],
-      scale: [width, height, width],
+      x: Math.cos(angle) * radius,
+      z: Math.sin(angle) * radius,
+      width,
+      height,
       rotation: next() * Math.PI * 2,
       seed: next(),
-      snowLine: TABLE.floorY + height * snowFraction,
+      snowFraction: span(
+        next,
+        NORDIC_WORLD.mountain.snowFractionMin,
+        NORDIC_WORLD.mountain.snowFractionMax,
+      ),
     });
   };
 
@@ -271,7 +490,10 @@ export function createMountainInstances(
   return items;
 }
 
-/** Pine trees scattered in a ring, kept clear of the table, lake, and village. */
+/**
+ * Forest zones: trees cluster around seeded grove centers (plus a few lone
+ * trees), kept clear of the table, lake, village, and braziers.
+ */
 export function createTreeInstances(
   tier: NordicTier,
   seed: number = NORDIC_WORLD.seed,
@@ -281,22 +503,47 @@ export function createTreeInstances(
   const items: ScatterInstance[] = [];
   let guard = 0;
 
-  while (items.length < counts.trees && guard < counts.trees * 30) {
-    guard += 1;
-    const angle = next() * Math.PI * 2;
-    const radius = span(next, NORDIC_WORLD.trees.minRadius, NORDIC_WORLD.trees.maxRadius);
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius;
-    if (inTable(x, z) || inLake(x, z, 0.7) || inVillage(x, z, 0.5) || inBrazier(x, z)) {
-      continue;
+  const pushTree = (x: number, z: number) => {
+    if (inTable(x, z) || inLake(x, z, 0.9) || inVillage(x, z, 0.6) || inBrazier(x, z)) {
+      return;
     }
     items.push({
       x,
       z,
-      scale: span(next, 0.6, 1.35),
+      scale: span(next, 0.6, 1.5),
       rotation: next() * Math.PI * 2,
       seed: next(),
     });
+  };
+
+  // Grove clusters.
+  let clusters = 0;
+  while (clusters < counts.forestClusters && guard < counts.forestClusters * 30) {
+    guard += 1;
+    const angle = next() * Math.PI * 2;
+    const radius = span(next, NORDIC_WORLD.trees.minRadius, NORDIC_WORLD.trees.maxRadius);
+    const cx = Math.cos(angle) * radius;
+    const cz = Math.sin(angle) * radius;
+    if (inLake(cx, cz, 1.6) || inVillage(cx, cz, 1.2) || inBrazier(cx, cz)) {
+      continue;
+    }
+    const count = span(next, 5, counts.treesPerClusterMax);
+    for (let i = 0; i < count; i += 1) {
+      const treeAngle = next() * Math.PI * 2;
+      const treeDist =
+        Math.sqrt(next()) * span(next, NORDIC_WORLD.trees.clusterMin, NORDIC_WORLD.trees.clusterMax);
+      pushTree(cx + Math.cos(treeAngle) * treeDist, cz + Math.sin(treeAngle) * treeDist);
+    }
+    clusters += 1;
+  }
+
+  // Lone trees scattered for natural breaks.
+  guard = 0;
+  while (items.length < counts.forestClusters * 6 + counts.singleTrees && guard < 200) {
+    guard += 1;
+    const angle = next() * Math.PI * 2;
+    const radius = span(next, NORDIC_WORLD.trees.minRadius, NORDIC_WORLD.trees.maxRadius);
+    pushTree(Math.cos(angle) * radius, Math.sin(angle) * radius);
   }
   return items;
 }
@@ -336,7 +583,8 @@ export function createRockInstances(
 /**
  * Viking village at the lake shore: one great hall + three longhouses + two
  * huts facing the center, a palisade arc open toward the lake, a plank dock,
- * and a moored longship.
+ * and a moored longship. Horizontal positions only — the component samples
+ * the terrain height under every house/post.
  */
 export function createVillageLayout(
   tier: NordicTier,
@@ -431,7 +679,8 @@ export function createBrazierLayout(): ReadonlyArray<{
 
 /**
  * Chimney-smoke seeds: `smokeStreams` chimneys (the largest houses) each
- * emitting `smokePerStream` puffs. Per-puff base position is the chimney top.
+ * emitting `smokePerStream` puffs. `rise` is the chimney height above the
+ * house's terrain base (the component adds the sampled terrain height).
  */
 export function createSmokeSeeds(
   tier: NordicTier,
@@ -441,8 +690,7 @@ export function createSmokeSeeds(
   const counts = getNordicCounts(tier);
   const next = createSampler(seed + 5);
   const [, wallH] = NORDIC_WORLD.village.wallBox;
-  const [, roofH] = NORDIC_WORLD.village.roofCone;
-  const roofScaleY = NORDIC_WORLD.village.roofScale[1];
+  const chimneyRise = wallH + NORDIC_WORLD.village.roofHeight;
   const chimneys = [...village.houses]
     .sort((a, b) => b.scale - a.scale)
     .slice(0, counts.smokeStreams);
@@ -450,20 +698,19 @@ export function createSmokeSeeds(
   const seeds: SmokeSeeds = {
     count,
     x: new Float32Array(count),
-    y: new Float32Array(count),
     z: new Float32Array(count),
+    rise: new Float32Array(count),
     phase: new Float32Array(count),
     seed: new Float32Array(count),
   };
 
   for (let stream = 0; stream < chimneys.length; stream += 1) {
     const house = chimneys[stream];
-    const apexY = TABLE.floorY + (wallH + roofH * roofScaleY) * house.scale;
     for (let puff = 0; puff < counts.smokePerStream; puff += 1) {
       const index = stream * counts.smokePerStream + puff;
       seeds.x[index] = house.x;
-      seeds.y[index] = apexY;
       seeds.z[index] = house.z;
+      seeds.rise[index] = chimneyRise * house.scale;
       seeds.phase[index] = puff / counts.smokePerStream;
       seeds.seed[index] = next();
     }
@@ -504,7 +751,7 @@ export function createFireflySeeds(
 /**
  * Writes firefly `index`'s position for `elapsedSeconds` of wind time into
  * `positions` at `offset` (allocation-free; `positions` is the live points
- * geometry attribute array).
+ * geometry attribute array). `baseY` is the terrain level under the swarm.
  */
 export function sampleFireflyPosition(
   elapsedSeconds: number,
@@ -512,14 +759,42 @@ export function sampleFireflyPosition(
   index: number,
   positions: Float32Array,
   offset: number,
+  baseY: number,
 ): void {
   const phase = seeds.phase[index];
   const freq = seeds.freq[index];
   const amp = seeds.amp[index];
   positions[offset] = seeds.x0[index] + Math.sin(elapsedSeconds * freq + phase) * amp;
   positions[offset + 1] =
-    seeds.y0[index] + Math.sin(elapsedSeconds * freq * 0.55 + phase * 1.7) * amp * 0.55;
+    baseY + seeds.y0[index] + Math.sin(elapsedSeconds * freq * 0.55 + phase * 1.7) * amp * 0.55;
   positions[offset + 2] = seeds.z0[index] + Math.cos(elapsedSeconds * freq * 0.8 + phase) * amp;
+}
+
+/**
+ * Dirt path from the village gate toward the arena edge, sampled along the
+ * terrain (the component builds a ribbon from these points).
+ */
+export function createPathPoints(): PathPoint[] {
+  const center = NORDIC_WORLD.village.center;
+  const end: [number, number] = [3.6, -0.55];
+  const dirX = end[0] - center[0];
+  const dirZ = end[1] - center[2];
+  const length = Math.hypot(dirX, dirZ);
+  const points: PathPoint[] = [];
+  const segments = 26;
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    const startT = 1.75 / length;
+    const along = startT + t * (1 - startT);
+    // Slight seeded wiggle for a worn-trail feel.
+    const wiggle = (i === 0 || i === segments ? 0 : valueNoise(3.1 + t * 9.0, 7.7) - 0.5) * 0.22;
+    const nx = -dirZ / length;
+    const nz = dirX / length;
+    const x = center[0] + dirX * along + nx * wiggle;
+    const z = center[2] + dirZ * along + nz * wiggle;
+    points.push({ x, z, y: sampleTerrainHeight(x, z) + 0.03 });
+  }
+  return points;
 }
 
 export const CLOUD_PUFFS: { offset: [number, number, number]; radius: number }[] = [
@@ -529,10 +804,10 @@ export const CLOUD_PUFFS: { offset: [number, number, number]; radius: number }[]
 ];
 
 export const CLOUD_CLUSTERS: { position: [number, number, number]; scale: number }[] = [
-  { position: [17, 7.5, -11], scale: 1 },
-  { position: [23, 8.6, 5], scale: 1.25 },
-  { position: [11, 8.2, 13], scale: 0.9 },
-  { position: [31, 9.4, -3], scale: 1.4 },
+  { position: [17, 9.5, -11], scale: 1 },
+  { position: [23, 10.6, 5], scale: 1.25 },
+  { position: [11, 10.2, 13], scale: 0.9 },
+  { position: [31, 11.4, -3], scale: 1.4 },
 ];
 
 export function getCloudClusterCount(tier: NordicTier): number {

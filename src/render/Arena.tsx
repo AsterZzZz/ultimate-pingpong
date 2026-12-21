@@ -1,12 +1,13 @@
+import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, MeshBasicMaterial, MeshToonMaterial, Object3D } from 'three';
-import type { InstancedMesh } from 'three';
+import type { InstancedMesh, Mesh } from 'three';
 import { useUiStore } from '../app/store';
-import { createRngState, nextRandom } from '../game/rng';
 import { TABLE } from '../game/tuning';
+import { getDayNightSnapshot } from './dayNight';
 import { getSurfaceTextures } from './textures';
-import { getToonRamp, INK, PAPER } from './toon';
-import { applyGrassWindShader, applyNetWindShader, getWindUniforms } from './wind';
+import { getToonRamp, PAPER } from './toon';
+import { applyNetWindShader, getWindUniforms } from './wind';
 
 const tableWidth = TABLE.halfWidth * 2;
 const tableLength = TABLE.halfLength * 2;
@@ -17,72 +18,17 @@ const netWidth = tableWidth + 0.22;
 const netPostX = tableWidth / 2 + 0.11;
 const netPostHeight = TABLE.netHeight + 0.08;
 const legHeight = Math.abs(groundY) - TABLE.thickness;
-const TUFT_HEIGHT = 0.34;
-const FLOWER_HEIGHT = 0.16;
 
 const LINE_COLOR = '#fbf7ea';
-const GRASS_TONES = ['#4f8f52', '#5f9e5c', '#6fae6a'];
 const TRIM_COLOR = '#d9b36a';
 
-interface FieldInstance {
-  x: number;
-  z: number;
-  scale: number;
-  rotation: number;
-  tone: number;
-}
+/** Unlit paper elements dim toward this tone at night (TASK-021B: no glow). */
+const NIGHT_DIM = new Color('#5d6274');
+const PAPER_COLOR = new Color(PAPER);
 
-function createFieldInstances(
-  count: number,
-  seed: number,
-  minRadius: number,
-  maxRadius: number,
-): FieldInstance[] {
-  let rngState = createRngState(seed);
-  const items: FieldInstance[] = [];
-  let guard = 0;
-
-  while (items.length < count && guard < count * 20) {
-    guard += 1;
-    const a = nextRandom(rngState);
-    rngState = a.state;
-    const b = nextRandom(rngState);
-    rngState = b.state;
-    const c = nextRandom(rngState);
-    rngState = c.state;
-
-    const angle = a.value * Math.PI * 2;
-    const radius = minRadius + b.value * (maxRadius - minRadius);
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius * 0.95;
-
-    // Keep the table, legs, and strike-plane rackets clear.
-    if (Math.abs(x) < 2.1 && Math.abs(z) < 2.8) {
-      continue;
-    }
-
-    items.push({
-      x,
-      z,
-      scale: 0.72 + c.value * 0.85,
-      rotation: a.value * Math.PI * 2,
-      tone: Math.min(2, Math.floor(b.value * 3)),
-    });
-  }
-
-  return items;
-}
-
-const NET_STRIPS = Array.from({ length: 21 }, (_, index) => {
-  const span = tableWidth + 0.2;
-  return -span / 2 + (index / 20) * span;
-});
-
-const NET_HORIZONTAL_RATIOS = [0.28, 0.62] as const;
-
-// TASK-013: table lines, legs, posts, net strips, net rails, hills, and cloud
-// puffs are instanced into one draw call per geometry/material group. All
-// matrices are static and written once on mount.
+// TASK-013: table lines, legs, posts, net strips, and net rails are instanced
+// into one draw call per geometry/material group. All matrices are static and
+// written once on mount.
 const TABLE_LINE_TRANSFORMS: {
   position: [number, number, number];
   scale: [number, number, number];
@@ -128,14 +74,24 @@ const TABLE_TRIM_TRANSFORMS: {
   })),
 ];
 
-/** [B-01] Stone-plateau arena, green table, white lines, white net, toon lighting. */
+const NET_STRIPS = Array.from({ length: 21 }, (_, index) => {
+  const span = tableWidth + 0.2;
+  return -span / 2 + (index / 20) * span;
+});
+
+const NET_HORIZONTAL_RATIOS = [0.28, 0.62] as const;
+
+/**
+ * [B-01] The giant's table: green felt, carved stone legs, dark timber apron
+ * with gold trim, white lines, and a white net. The surrounding terrain and
+ * world live in `NordicWorld` (TASK-021/021B). Unlit net strips/rails/lines
+ * dim toward `NIGHT_DIM` at night so they stop glowing against the dark scene.
+ */
 export function Arena() {
   const ramp = getToonRamp();
   // TASK-018: cached procedural surface textures, tiered by quality setting.
   const quality = useUiStore((state) => state.quality);
   const textures = getSurfaceTextures(quality);
-  const tuftRef = useRef<InstancedMesh>(null);
-  const flowerRef = useRef<InstancedMesh>(null);
   const lineRef = useRef<InstancedMesh>(null);
   const legRef = useRef<InstancedMesh>(null);
   const postRef = useRef<InstancedMesh>(null);
@@ -143,22 +99,11 @@ export function Arena() {
   const trimRef = useRef<InstancedMesh>(null);
   const netStripRef = useRef<InstancedMesh>(null);
   const netRailRef = useRef<InstancedMesh>(null);
-  const tufts = useMemo(() => createFieldInstances(170, 20261220, 2.2, 12.5), []);
-  const flowers = useMemo(() => createFieldInstances(46, 77123, 2.5, 9.5), []);
+  const netTapeRef = useRef<Mesh>(null);
 
-  // TASK-019: wind-shader grass/foliage sway and subtle net flutter, driven by
-  // the shared wind uniforms updated once per frame in WindAmbient.
+  // TASK-019: wind-shader subtle net flutter, driven by the shared wind
+  // uniforms updated once per frame in WindAmbient.
   const windUniforms = getWindUniforms();
-  const tuftMaterial = useMemo(() => {
-    const material = new MeshToonMaterial({ color: '#ffffff', gradientMap: ramp });
-    applyGrassWindShader(material, windUniforms, TUFT_HEIGHT);
-    return material;
-  }, [ramp, windUniforms]);
-  const flowerMaterial = useMemo(() => {
-    const material = new MeshToonMaterial({ color: '#ffffff', gradientMap: ramp });
-    applyGrassWindShader(material, windUniforms, FLOWER_HEIGHT);
-    return material;
-  }, [ramp, windUniforms]);
   const netStripMaterial = useMemo(() => {
     const material = new MeshBasicMaterial({
       color: PAPER,
@@ -177,7 +122,6 @@ export function Arena() {
 
   useLayoutEffect(() => {
     const dummy = new Object3D();
-    const color = new Color();
 
     const writeInstances = (
       mesh: InstancedMesh | null,
@@ -192,9 +136,6 @@ export function Arena() {
         write(index);
       }
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) {
-        mesh.instanceColor.needsUpdate = true;
-      }
     };
 
     writeInstances(lineRef.current, TABLE_LINE_TRANSFORMS.length, (index) => {
@@ -257,67 +198,34 @@ export function Arena() {
       dummy.updateMatrix();
       netRailRef.current?.setMatrixAt(index, dummy.matrix);
     });
+  }, []);
 
-    writeInstances(tuftRef.current, tufts.length, (index) => {
-      const tuft = tufts[index];
-      dummy.position.set(tuft.x, groundY + 0.15 * tuft.scale, tuft.z);
-      dummy.rotation.set(0, tuft.rotation, Math.sin(tuft.rotation) * 0.18);
-      dummy.scale.set(tuft.scale, tuft.scale, tuft.scale);
-      dummy.updateMatrix();
-      tuftRef.current?.setMatrixAt(index, dummy.matrix);
-      tuftRef.current?.setColorAt(index, color.set(GRASS_TONES[tuft.tone]));
-    });
-
-    writeInstances(flowerRef.current, flowers.length, (index) => {
-      const flower = flowers[index];
-      dummy.position.set(flower.x, groundY + 0.1, flower.z);
-      dummy.rotation.set(0, flower.rotation, 0);
-      dummy.scale.setScalar(0.75 + flower.scale * 0.45);
-      dummy.updateMatrix();
-      flowerRef.current?.setMatrixAt(index, dummy.matrix);
-      flowerRef.current?.setColorAt(
-        index,
-        color.set(
-          flower.tone === 0 ? '#fff6d8' : flower.tone === 1 ? '#ffd447' : '#ffb8c8',
-        ),
-      );
-    });
-  }, [flowers, tufts]);
+  // TASK-021B: unlit white net strips/rails/lines glow against the night
+  // scene, so they dim with the day-night cycle (materials via mesh refs).
+  useFrame(() => {
+    const night = getDayNightSnapshot().night;
+    const strip = netStripRef.current?.material as MeshBasicMaterial | undefined;
+    if (strip) {
+      strip.color.lerpColors(PAPER_COLOR, NIGHT_DIM, night);
+    }
+    const rail = netRailRef.current?.material as MeshBasicMaterial | undefined;
+    if (rail) {
+      rail.color.lerpColors(PAPER_COLOR, NIGHT_DIM, night);
+    }
+    const lines = lineRef.current?.material as MeshBasicMaterial | undefined;
+    if (lines) {
+      lines.color.lerpColors(PAPER_COLOR, NIGHT_DIM, night);
+    }
+    // The lit tape gets a partial dim so it stops reading as a glow band too.
+    const tape = netTapeRef.current?.material as MeshToonMaterial | undefined;
+    if (tape) {
+      tape.color.lerpColors(PAPER_COLOR, NIGHT_DIM, night * 0.6);
+    }
+  });
 
   return (
     <>
-      {/* Sky, fog, and the sun/moon day-night rig live in `NordicWorld` (TASK-021). */}
-
-      {/* Stone plateau under the giant's table (TASK-021) with mossy patches */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY, 0]}>
-        <circleGeometry args={[36, 48]} />
-        <meshToonMaterial color="#7e8a99" gradientMap={ramp} map={textures.stoneField} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-2.6, groundY + 0.003, 2.8]}>
-        <circleGeometry args={[4.4, 32]} />
-        <meshToonMaterial color="#5d8f5d" gradientMap={ramp} map={textures.grassPatch} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.4, groundY + 0.004, -2.4]}>
-        <circleGeometry args={[5.0, 32]} />
-        <meshToonMaterial color="#4e8f57" gradientMap={ramp} map={textures.grassPatch} />
-      </mesh>
-
-      <instancedMesh
-        ref={tuftRef}
-        args={[undefined, undefined, tufts.length]}
-        material={tuftMaterial}
-        frustumCulled={false}
-      >
-        <coneGeometry args={[0.075, TUFT_HEIGHT, 4]} />
-      </instancedMesh>
-      <instancedMesh
-        ref={flowerRef}
-        args={[undefined, undefined, flowers.length]}
-        material={flowerMaterial}
-        frustumCulled={false}
-      >
-        <coneGeometry args={[0.05, FLOWER_HEIGHT, 5]} />
-      </instancedMesh>
+      {/* Sky, fog, terrain, and the sun/moon day-night rig live in `NordicWorld`. */}
 
       {/* Table ground shadow */}
       <mesh
@@ -326,7 +234,7 @@ export function Arena() {
         scale={[1.25, 1.8, 1]}
       >
         <circleGeometry args={[1.35, 36]} />
-        <meshBasicMaterial color={INK} transparent opacity={0.22} depthWrite={false} />
+        <meshBasicMaterial color="#0c2a19" transparent opacity={0.22} depthWrite={false} />
       </mesh>
 
       {/* Carved stone table legs (instanced) */}
@@ -383,7 +291,7 @@ export function Arena() {
           <sphereGeometry args={[0.035, 8, 6]} />
           <meshBasicMaterial color={TRIM_COLOR} />
         </instancedMesh>
-        <mesh position={[0, TABLE.netHeight + 0.014, 0]} material={netTapeMaterial}>
+        <mesh ref={netTapeRef} position={[0, TABLE.netHeight + 0.014, 0]} material={netTapeMaterial}>
           <boxGeometry args={[netWidth + 0.06, 0.032, 0.04, 18, 1, 1]} />
         </mesh>
         <instancedMesh
