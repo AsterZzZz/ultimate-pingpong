@@ -38,7 +38,9 @@ export const TABLE = {
   topY: 0,
   thickness: 0.08,
   netHeight: 0.18,
-  floorY: -0.75,
+  // TASK-022: the world drops ~1.8 units below the floating giant's table;
+  // the floor-bounce rule follows this level (rules unchanged).
+  floorY: -2.55,
   ballRadius: 0.05,
   strikeZoneZ: 1.95,
   strikeZoneMinY: 0,

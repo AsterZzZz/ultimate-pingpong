@@ -64,6 +64,7 @@ import {
   createRockInstances,
   createSmokeSeeds,
   createTreeInstances,
+  createVegetationInstances,
   createVillageLayout,
   getCloudClusterCount,
   getNordicCounts,
@@ -120,6 +121,7 @@ export function NordicWorld() {
       mountains: createMountainInstances(tier),
       trees: createTreeInstances(tier),
       rocks: createRockInstances(tier),
+      vegetation: createVegetationInstances(tier),
       village: createVillageLayout(tier),
       braziers: createBrazierLayout(),
       path: createPathPoints(),
@@ -176,6 +178,21 @@ export function NordicWorld() {
   const foliageMaterial = useMemo(() => {
     const material = new MeshToonMaterial({ color: '#2f6b46', gradientMap: ramp });
     applyGrassWindShader(material, windUniforms, 0.55);
+    return material;
+  }, [ramp, windUniforms]);
+  const tuftMaterial = useMemo(() => {
+    const material = new MeshToonMaterial({ color: '#ffffff', gradientMap: ramp });
+    applyGrassWindShader(material, windUniforms, 0.34);
+    return material;
+  }, [ramp, windUniforms]);
+  const flowerMaterial = useMemo(() => {
+    const material = new MeshToonMaterial({ color: '#ffffff', gradientMap: ramp });
+    applyGrassWindShader(material, windUniforms, 0.16);
+    return material;
+  }, [ramp, windUniforms]);
+  const bushMaterial = useMemo(() => {
+    const material = new MeshToonMaterial({ color: '#3f7a46', gradientMap: ramp });
+    applyGrassWindShader(material, windUniforms, 0.3);
     return material;
   }, [ramp, windUniforms]);
   const sailMaterial = useMemo(() => {
@@ -285,6 +302,10 @@ export function NordicWorld() {
   const shieldRef = useRef<InstancedMesh>(null);
   const trunkRef = useRef<InstancedMesh>(null);
   const foliageRef = useRef<InstancedMesh>(null);
+  const tuftRef = useRef<InstancedMesh>(null);
+  const flowerRef = useRef<InstancedMesh>(null);
+  const bushRef = useRef<InstancedMesh>(null);
+  const vegRockRef = useRef<InstancedMesh>(null);
   const rockRef = useRef<InstancedMesh>(null);
   const cloudRef = useRef<InstancedMesh>(null);
   const towerRef = useRef<InstancedMesh>(null);
@@ -418,6 +439,49 @@ export function NordicWorld() {
       rockRef.current?.setMatrixAt(index, dummy.matrix);
     });
 
+    // TASK-022: biome-aware ground clutter (grass, flowers, bushes, stones).
+    const color = new Color();
+    writeInstances(tuftRef.current, layout.vegetation.tufts.length, (index) => {
+      const tuft = layout.vegetation.tufts[index];
+      dummy.position.set(tuft.x, groundAt(tuft.x, tuft.z) + 0.17 * tuft.scale, tuft.z);
+      dummy.rotation.set(0, tuft.rotation, Math.sin(tuft.rotation) * 0.18);
+      dummy.scale.setScalar(tuft.scale);
+      dummy.updateMatrix();
+      tuftRef.current?.setMatrixAt(index, dummy.matrix);
+      tuftRef.current?.setColorAt(
+        index,
+        color.set(['#4f8f52', '#5f9e5c', '#6fae6a'][Math.trunc(tuft.seed * 3) % 3]),
+      );
+    });
+    writeInstances(flowerRef.current, layout.vegetation.flowers.length, (index) => {
+      const flower = layout.vegetation.flowers[index];
+      dummy.position.set(flower.x, groundAt(flower.x, flower.z) + 0.09, flower.z);
+      dummy.rotation.set(0, flower.rotation, 0);
+      dummy.scale.setScalar(0.75 + flower.scale * 0.4);
+      dummy.updateMatrix();
+      flowerRef.current?.setMatrixAt(index, dummy.matrix);
+      flowerRef.current?.setColorAt(
+        index,
+        color.set(['#fff6d8', '#ffd447', '#ffb8c8'][Math.trunc(flower.seed * 3) % 3]),
+      );
+    });
+    writeInstances(bushRef.current, layout.vegetation.bushes.length, (index) => {
+      const bush = layout.vegetation.bushes[index];
+      dummy.position.set(bush.x, groundAt(bush.x, bush.z) + 0.14 * bush.scale, bush.z);
+      dummy.rotation.set(0, bush.rotation, 0);
+      dummy.scale.set(bush.scale, bush.scale * 0.8, bush.scale);
+      dummy.updateMatrix();
+      bushRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+    writeInstances(vegRockRef.current, layout.vegetation.rocks.length, (index) => {
+      const stone = layout.vegetation.rocks[index];
+      dummy.position.set(stone.x, groundAt(stone.x, stone.z) + stone.scaleY * 0.3, stone.z);
+      dummy.rotation.set(stone.rotation, stone.rotation * 0.7, stone.rotation * 0.4);
+      dummy.scale.set(stone.scaleX, stone.scaleY, stone.scaleZ);
+      dummy.updateMatrix();
+      vegRockRef.current?.setMatrixAt(index, dummy.matrix);
+    });
+
     writeInstances(cloudRef.current, cloudPuffCount, (index) => {
       const cluster = cloudClusters[Math.floor(index / CLOUD_PUFFS.length)];
       const puff = CLOUD_PUFFS[index % CLOUD_PUFFS.length];
@@ -509,6 +573,9 @@ export function NordicWorld() {
       pathMaterial.dispose();
       terrainMaterial.dispose();
       foliageMaterial.dispose();
+      tuftMaterial.dispose();
+      flowerMaterial.dispose();
+      bushMaterial.dispose();
       sailMaterial.dispose();
       fireflyMaterial.dispose();
       terrainGeometry.dispose();
@@ -539,6 +606,9 @@ export function NordicWorld() {
     pathMaterial,
     terrainMaterial,
     foliageMaterial,
+    tuftMaterial,
+    flowerMaterial,
+    bushMaterial,
     sailMaterial,
     fireflyMaterial,
     terrainGeometry,
@@ -848,6 +918,40 @@ export function NordicWorld() {
       <instancedMesh
         ref={rockRef}
         args={[undefined, undefined, layout.rocks.length]}
+        material={stoneMaterial}
+        frustumCulled={false}
+      >
+        <icosahedronGeometry args={[0.5, 0]} />
+      </instancedMesh>
+
+      {/* Biome ground clutter (TASK-022): grass, flowers, bushes, stones */}
+      <instancedMesh
+        ref={tuftRef}
+        args={[undefined, undefined, layout.vegetation.tufts.length]}
+        material={tuftMaterial}
+        frustumCulled={false}
+      >
+        <coneGeometry args={[0.075, 0.34, 4]} />
+      </instancedMesh>
+      <instancedMesh
+        ref={flowerRef}
+        args={[undefined, undefined, layout.vegetation.flowers.length]}
+        material={flowerMaterial}
+        frustumCulled={false}
+      >
+        <coneGeometry args={[0.05, 0.16, 5]} />
+      </instancedMesh>
+      <instancedMesh
+        ref={bushRef}
+        args={[undefined, undefined, layout.vegetation.bushes.length]}
+        material={bushMaterial}
+        frustumCulled={false}
+      >
+        <icosahedronGeometry args={[0.16, 0]} />
+      </instancedMesh>
+      <instancedMesh
+        ref={vegRockRef}
+        args={[undefined, undefined, layout.vegetation.rocks.length]}
         material={stoneMaterial}
         frustumCulled={false}
       >
