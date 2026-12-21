@@ -79,7 +79,7 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
         </div>
         <div>
           <dt>Perfect Counter</dt>
-          <dd>Watch for the rival's glowing red hex aura before a Smash, then return that RIVAL SMASH with PERFECT timing.</dd>
+          <dd>Watch for the rival's red aura before a Smash, then return that RIVAL SMASH with PERFECT timing.</dd>
         </div>
         <div>
           <dt>Esc / P</dt>
