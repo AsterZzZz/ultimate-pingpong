@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Euler, PerspectiveCamera, Vector3 } from 'three';
 import type { Camera } from 'three';
 import { useUiStore } from '../app/store';
 import type { ImpactDirector } from '../app/timeController';
@@ -13,6 +13,7 @@ import {
   pullPoseTowardBase,
 } from './cameraDirector';
 import type { CameraFrameInput } from './cameraDirector';
+import type { FreeFlyCamera } from './freeFlyCamera';
 
 /**
  * [B-05] Camera Rig. Applies the pure Camera Director's shot pose to the R3F
@@ -20,21 +21,29 @@ import type { CameraFrameInput } from './cameraDirector';
  * the pose back toward SIDE_ISO whenever the live ball approaches the safe
  * NDC boundary. Hard cuts (IMPACT_CLOSE) happen only while the monochrome
  * impact frame covers the render; all other transitions are smooth.
+ *
+ * TASK-023: while debug free-fly is active the rig bypasses shot selection,
+ * ball-safety, and scenery clearance, and applies the FreeFlyCamera pose
+ * (yaw/pitch first person) instead. The director resumes untouched on exit.
  */
 export function CameraRig({
   session,
   impact,
   director,
+  fly,
 }: {
   session: MatchSession;
   impact: ImpactDirector;
   director: CameraDirector;
+  fly: FreeFlyCamera;
 }) {
   const camera = useThree((state) => state.camera);
   const reducedMotion = useEffectiveReducedMotion();
   const position = useMemo(() => new Vector3(), []);
   const target = useMemo(() => new Vector3(), []);
   const ballNdc = useMemo(() => new Vector3(), []);
+  const viewDirection = useMemo(() => new Vector3(), []);
+  const flyEuler = useMemo(() => new Euler(0, 0, 0, 'YXZ'), []);
   // TASK-013: reusable frame input (no per-frame object allocation).
   const frameInputRef = useRef<CameraFrameInput>({
     screen: 'menu',
@@ -50,6 +59,20 @@ export function CameraRig({
 
   useFrame((_, delta) => {
     const ui = useUiStore.getState();
+
+    if (ui.debugFly) {
+      if (!fly.active) {
+        camera.getWorldDirection(viewDirection);
+        fly.enter(camera.position, viewDirection);
+      }
+      fly.update(delta);
+      applyFlyPose(camera, fly, flyEuler);
+      return;
+    }
+    if (fly.active) {
+      fly.exit();
+    }
+
     const state = session.engine.state;
     const frameInput = frameInputRef.current;
 
@@ -82,6 +105,18 @@ export function CameraRig({
   });
 
   return null;
+}
+
+function applyFlyPose(camera: Camera, fly: FreeFlyCamera, euler: Euler): void {
+  camera.position.set(fly.position.x, fly.position.y, fly.position.z);
+  euler.set(fly.pitch, fly.yaw, 0, 'YXZ');
+  camera.quaternion.setFromEuler(euler);
+
+  const perspective = camera as PerspectiveCamera;
+  if (perspective.isPerspectiveCamera && perspective.fov !== fly.fov) {
+    perspective.fov = fly.fov;
+    perspective.updateProjectionMatrix();
+  }
 }
 
 function applyPose(

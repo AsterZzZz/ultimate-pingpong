@@ -270,6 +270,22 @@ export const CAMERA = {
     rivalSmash: 0.04,
     shank: 0.014,
   },
+  /**
+   * TASK-023: developer free-fly camera (F3). Detaches from the shot
+   * director for map inspection; presentation-only, never mutates physics.
+   */
+  debugFly: {
+    moveSpeed: 7.5,
+    boostMultiplier: 3,
+    lookSensitivity: 0.0022,
+    maxPitchRad: 1.45,
+    fov: 55,
+    bounds: {
+      radius: 48,
+      minY: -2.35,
+      maxY: 40,
+    },
+  },
 } as const;
 
 /**

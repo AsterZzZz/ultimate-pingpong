@@ -1103,3 +1103,191 @@ button {
     0 0 12px rgba(255, 212, 71, 0.95),
     0 0 26px rgba(255, 212, 71, 0.5);
 }
+
+/* TASK-023: debug free-fly overlay (B-15) — free camera survey HUD. */
+.debug-fly {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(0.9rem, 2.4vw, 1.8rem);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.debug-fly__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+
+.debug-fly__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+  color: var(--cyan);
+  background: rgba(7, 9, 18, 0.82);
+  border: 1px solid rgba(46, 230, 214, 0.55);
+  font-family: 'Arial Black', 'Segoe UI', Impact, system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.debug-fly__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+}
+
+.debug-fly__badge-sub {
+  padding-left: 0.55rem;
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+}
+
+.debug-fly__status {
+  margin: 0;
+  padding: 0.42rem 0.7rem;
+  color: var(--paper);
+  background: rgba(7, 9, 18, 0.72);
+  border: 1px solid var(--line);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(6px);
+}
+
+.debug-fly__crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.35rem;
+  height: 1.35rem;
+  transform: translate(-50%, -50%);
+  opacity: 0.88;
+}
+
+.debug-fly__crosshair::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) center / 100% 2px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) center / 2px 100% no-repeat;
+  filter: drop-shadow(0 0 1.5px var(--ink)) drop-shadow(0 0 1.5px var(--ink));
+}
+
+.debug-fly__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.8rem 1.2rem;
+}
+
+.debug-fly__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  color: var(--muted);
+  background: rgba(7, 9, 18, 0.8);
+  border: 1px solid var(--line);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  list-style: none;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+.debug-fly__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.debug-fly__legend li span {
+  margin-left: 0.2rem;
+  color: var(--paper);
+}
+
+.debug-fly kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45rem;
+  padding: 0.16rem 0.38rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-bottom-width: 3px;
+  border-radius: 3px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.debug-fly__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.debug-fly__exit-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.46rem 0.65rem;
+  color: var(--muted);
+  background: rgba(7, 9, 18, 0.8);
+  border: 1px solid var(--line);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+.debug-fly__exit {
+  pointer-events: auto;
+  padding: 0.65rem 1rem;
+  background: rgba(7, 9, 18, 0.85);
+  font-size: 0.7rem;
+}
+
+.debug-fly__exit:hover {
+  color: var(--ink);
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.app-shell--reduced-motion .debug-fly__dot {
+  box-shadow: none;
+}
+
+@media (prefers-contrast: more) {
+  .debug-fly__badge,
+  .debug-fly__status,
+  .debug-fly__legend,
+  .debug-fly__exit-hint {
+    background: #050710;
+    border-color: var(--paper);
+  }
+}
