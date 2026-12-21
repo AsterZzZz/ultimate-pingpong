@@ -42,6 +42,7 @@ Vertical-slice first. Status legend: `[ ]` Todo · `[~]` In Progress · `[x]` Do
 | [x] | TASK-020B | Playtest feedback (Master-assigned): dramatic soft-additive golden timing flare (ink bars removed, tapered HDR beams + central halo, stronger bloom), pooled golden sparks on perfect hits, metallic crisp perfect-hit SFX (`perfectClash`/`counterClash`) with lowered volumes, tighter timing windows (`PERFECT ±35 ms`, `GOOD ±95 ms`, `EARLY/LATE ±200 ms`) | 2026-12-20 |
 | [x] | TASK-020C | Playtest feedback (Master-assigned): anticipatory timing flash peaking 200 ms before the ideal press, red flash for incoming rival Smash, fiery procedural comet trail on Smash/heavy balls, glowing fire-shader rival Smash telegraph aura (no hex rings/ink), updated coach/controls copy | 2026-12-20 |
 | [x] | TASK-020D | Playtest feedback (Master-assigned): restore rival Smash hex-ring aura style with extra HDR additive glow layers + radial bloom halo, rework comet trail into a dimmer history-sampled ribbon that flows/bends through direction changes | 2026-12-20 |
+| [x] | TASK-020E | Playtest feedback (Master-assigned): revert only the rival red Smash aura to its exact pre-TASK-020 original (red core + counter-rotating hex rings + ink backing, no added glow layers/halo); keep flash, comet trail, audio, timing, and other TASK-020 work unchanged | 2026-12-21 |
 
 ## Phase 3 — Secondary Features & Optimization
 
