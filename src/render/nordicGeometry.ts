@@ -2,50 +2,88 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CatmullRomCurve3,
   ConeGeometry,
   CylinderGeometry,
-  ExtrudeGeometry,
-  Shape,
   SphereGeometry,
   TorusGeometry,
+  TubeGeometry,
+  Vector3,
 } from 'three';
 import { TABLE } from '../game/tuning';
-import { NORDIC_WORLD, sampleTerrainBiome, sampleTerrainHeight } from './nordicLayout';
+import {
+  NORDIC_WORLD,
+  TERRAIN_MESH,
+  sampleTerrainBiome,
+  sampleTerrainHeight,
+} from './nordicLayout';
+
+/** Vertex part tags for the merged longhouse (TASK-024). */
+export const HOUSE_PARTS = {
+  wall: 0,
+  roof: 1,
+  chimney: 2,
+  trim: 3,
+} as const;
+
+/** Tags a geometry's vertices with a house part id before merging. */
+function tagPart(geometry: BufferGeometry, part: number): BufferGeometry {
+  const count = geometry.attributes.position.count;
+  const values = new Float32Array(count);
+  values.fill(part);
+  geometry.setAttribute('aPart', new BufferAttribute(values, 1));
+  return geometry;
+}
 
 /**
- * Tolerant geometry merge (de-indexes and concatenates position/normal/uv).
- * `BufferGeometryUtils.mergeGeometries` returns null when parts disagree on
- * indexing (BoxGeometry is indexed, hand-built prisms are not), so the
- * one-off composite models use this instead.
+ * Tolerant geometry merge (de-indexes and concatenates position/normal/uv,
+ * plus the optional house `aPart` tag). `BufferGeometryUtils.mergeGeometries`
+ * returns null when parts disagree on indexing (BoxGeometry is indexed,
+ * hand-built prisms are not), so the one-off composite models use this.
  */
 export function mergeBufferGeometries(geometries: BufferGeometry[]): BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
+  const parts: number[] = [];
+  const hasNormals = geometries.some((geometry) => geometry.attributes.normal);
+  const hasUvs = geometries.some((geometry) => geometry.attributes.uv);
+  const hasParts = geometries.some((geometry) => geometry.attributes.aPart);
   for (const geometry of geometries) {
     const position = geometry.attributes.position;
     const normal = geometry.attributes.normal;
     const uv = geometry.attributes.uv;
+    const part = geometry.attributes.aPart;
     const index = geometry.index;
     const count = index ? index.count : position.count;
     for (let i = 0; i < count; i += 1) {
       const vi = index ? index.getX(i) : i;
       positions.push(position.getX(vi), position.getY(vi), position.getZ(vi));
-      if (normal) {
-        normals.push(normal.getX(vi), normal.getY(vi), normal.getZ(vi));
+      if (hasNormals) {
+        normals.push(
+          normal ? normal.getX(vi) : 0,
+          normal ? normal.getY(vi) : 1,
+          normal ? normal.getZ(vi) : 0,
+        );
       }
-      if (uv) {
-        uvs.push(uv.getX(vi), uv.getY(vi));
+      if (hasUvs) {
+        uvs.push(uv ? uv.getX(vi) : 0, uv ? uv.getY(vi) : 0);
+      }
+      if (hasParts) {
+        parts.push(part ? part.getX(vi) : 0);
       }
     }
   }
   const merged = new BufferGeometry();
   merged.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-  if (normals.length > 0) {
+  if (hasNormals) {
     merged.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
   }
-  if (uvs.length > 0) {
+  if (hasUvs) {
     merged.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
+  }
+  if (hasParts) {
+    merged.setAttribute('aPart', new BufferAttribute(new Float32Array(parts), 1));
   }
   return merged;
 }
@@ -247,35 +285,79 @@ export function createRoofPrismGeometry(
 }
 
 /**
- * Viking longhouse (TASK-021B): plank walls, overhanging gabled roof with a
- * ridge beam, eave beams, framed doors on both gables, and a stone chimney.
+ * Viking longhouse (TASK-021B, reworked TASK-024): plank walls, overhanging
+ * gabled roof with a snow-capped ridge, correctly oriented eave beams, framed
+ * doors on the long sides, and a prominent stone chimney with a cap.
+ *
+ * Every vertex carries an `aPart` tag (wall / roof / chimney / trim) so the
+ * house shader can address each material without brittle bounding-box masks.
  * Walls are centered at the origin so the house shader's window masks match.
  */
 export function createLonghouseGeometry(): BufferGeometry {
-  const wallHalf = 0.17;
-  const roofApex = 0.47;
-  const halfWidth = 0.475 + NORDIC_WORLD.village.roofOverhang;
-  const halfDepth = 0.22 + 0.03;
-  const roof = createRoofPrismGeometry(halfWidth, halfDepth, wallHalf, roofApex);
-  const ridge = new BoxGeometry(0.06, 0.05, 0.46);
-  ridge.translate(0, roofApex - 0.01, 0);
-  const eaves = new BoxGeometry(1.0, 0.035, 0.05);
-  eaves.translate(0, wallHalf - 0.045, 0);
-  const chimney = new BoxGeometry(0.09, 0.2, 0.09);
-  chimney.translate(0.17, 0.36, 0.06);
-  const doorJambs = new BoxGeometry(0.02, 0.3, 0.02);
-  doorJambs.translate(0, -0.02, 0);
-  const doorLintel = new BoxGeometry(0.26, 0.025, 0.02);
-  doorLintel.translate(0, 0.12, 0);
-  const geoms = [
-    new BoxGeometry(0.95, wallHalf * 2, 0.44),
-    roof,
-    ridge,
-    eaves,
-    chimney,
-    doorJambs,
-    doorLintel,
-  ];
+  const village = NORDIC_WORLD.village;
+  const [wallWidth, wallHeight, wallDepth] = village.wallBox;
+  const wallHalf = wallHeight / 2;
+  const roofApex = wallHalf + village.roofHeight;
+  const halfWidth = wallWidth / 2 + village.roofOverhang;
+  const halfDepth = wallDepth / 2 + 0.03;
+  const { chimney } = village;
+
+  const geoms: BufferGeometry[] = [];
+
+  // Walls.
+  geoms.push(tagPart(new BoxGeometry(wallWidth, wallHeight, wallDepth), HOUSE_PARTS.wall));
+
+  // Roof prism + ridge beam running along the ridge (local X).
+  geoms.push(
+    tagPart(
+      createRoofPrismGeometry(halfWidth, halfDepth, wallHalf, roofApex),
+      HOUSE_PARTS.roof,
+    ),
+  );
+  const ridge = new BoxGeometry(halfWidth * 2 - 0.06, 0.045, 0.07);
+  ridge.translate(0, roofApex + 0.004, 0);
+  geoms.push(tagPart(ridge, HOUSE_PARTS.trim));
+
+  // Eave beams under both long overhangs (also along local X).
+  for (const side of [-1, 1]) {
+    const eave = new BoxGeometry(wallWidth + 0.05, 0.04, 0.045);
+    eave.translate(0, wallHalf - 0.012, side * (halfDepth - 0.02));
+    geoms.push(tagPart(eave, HOUSE_PARTS.trim));
+  }
+
+  // Stone chimney body + overhanging cap, tall enough to clear the ridge.
+  const chimneyBody = new BoxGeometry(chimney.width, chimney.height, chimney.depth);
+  chimneyBody.translate(
+    chimney.x,
+    chimney.baseY + chimney.height / 2,
+    chimney.z,
+  );
+  geoms.push(tagPart(chimneyBody, HOUSE_PARTS.chimney));
+  const chimneyCap = new BoxGeometry(
+    chimney.width + chimney.capOverhang * 2,
+    chimney.capHeight,
+    chimney.depth + chimney.capOverhang * 2,
+  );
+  chimneyCap.translate(
+    chimney.x,
+    chimney.baseY + chimney.height + chimney.capHeight / 2,
+    chimney.z,
+  );
+  geoms.push(tagPart(chimneyCap, HOUSE_PARTS.chimney));
+
+  // Framed doors on both long sides (±Z), matching the shader's door glow mask.
+  const frameZ = wallDepth / 2 + 0.007;
+  for (const side of [-1, 1]) {
+    for (const jambSide of [-1, 1]) {
+      const jamb = new BoxGeometry(0.028, 0.3, 0.022);
+      jamb.translate(jambSide * 0.135, -0.02, side * frameZ);
+      geoms.push(tagPart(jamb, HOUSE_PARTS.trim));
+    }
+    const lintel = new BoxGeometry(0.298, 0.036, 0.022);
+    lintel.translate(0, 0.142, side * frameZ);
+    geoms.push(tagPart(lintel, HOUSE_PARTS.trim));
+  }
+
   const merged = mergeBufferGeometries(geoms);
   for (const geometry of geoms) {
     geometry.dispose();
@@ -327,23 +409,212 @@ export function createBrazierTowerGeometry(): BufferGeometry {
   return merged;
 }
 
-/** Longship hull: extruded V-cross-section with raised gunwales. */
-export function createLongshipHullGeometry(): BufferGeometry {
-  const shape = new Shape();
-  shape.moveTo(0.45, 0.36);
-  shape.lineTo(0.44, 0.26);
-  shape.lineTo(0.38, 0.16);
-  shape.lineTo(0.24, 0.06);
-  shape.lineTo(0, 0.0);
-  shape.lineTo(-0.24, 0.06);
-  shape.lineTo(-0.38, 0.16);
-  shape.lineTo(-0.44, 0.26);
-  shape.lineTo(-0.45, 0.36);
-  shape.lineTo(0.45, 0.36);
-  const geometry = new ExtrudeGeometry(shape, { depth: 0.95, bevelEnabled: false });
-  geometry.rotateY(Math.PI / 2);
-  geometry.translate(-0.475, 0, 0);
+const LONGSHIP = {
+  halfLength: 0.52,
+  halfBeam: 0.2,
+  // TASK-024: dry interior sole sits above the lake surface (local y ≈ -0.02
+  // once mounted) and the taller gunwales give the hull real freeboard.
+  midshipGunwaleY: 0.16,
+  endGunwaleY: 0.32,
+  midshipKeelY: -0.1,
+  endKeelY: -0.035,
+  deckY: 0.045,
+  stations: 12,
+} as const;
+
+/** Bilge profile: [beam fraction, depth fraction] from keel to gunwale. */
+const LONGSHIP_BILGE: ReadonlyArray<readonly [number, number]> = [
+  [0, 0],
+  [0.55, 0.34],
+  [0.88, 0.7],
+  [1, 1],
+];
+
+function longshipHalfBeam(x: number): number {
+  const t = Math.min(1, Math.abs(x) / LONGSHIP.halfLength);
+  return Math.max(
+    0.008,
+    LONGSHIP.halfBeam * Math.pow(Math.max(0, 1 - Math.pow(t, 2.2)), 0.72),
+  );
+}
+
+function longshipGunwaleY(x: number): number {
+  const t = Math.min(1, Math.abs(x) / LONGSHIP.halfLength);
+  return LONGSHIP.midshipGunwaleY + (LONGSHIP.endGunwaleY - LONGSHIP.midshipGunwaleY) * Math.pow(t, 2.2);
+}
+
+function longshipKeelY(x: number): number {
+  const t = Math.min(1, Math.abs(x) / LONGSHIP.halfLength);
+  return LONGSHIP.midshipKeelY + (LONGSHIP.endKeelY - LONGSHIP.midshipKeelY) * Math.pow(t, 2);
+}
+
+/**
+ * Shield slots along both gunwales: five per side, from stern to bow. Shared
+ * with `NordicWorld` so the instanced shields follow the TASK-024 hull.
+ */
+export const LONGSHIP_SHIELD_SLOTS: ReadonlyArray<{ x: number; y: number; z: number }> = (() => {
+  const slots: { x: number; y: number; z: number }[] = [];
+  for (const side of [-1, 1]) {
+    for (const x of [-0.34, -0.17, 0, 0.17, 0.34]) {
+      slots.push({
+        x,
+        y: longshipGunwaleY(x) - 0.05,
+        z: side * (longshipHalfBeam(x) + 0.018),
+      });
+    }
+  }
+  return slots;
+})();
+
+type Point3 = [number, number, number];
+
+/** Open-top clinker hull shell (outer + inner faces + gunwale rails). */
+function createLongshipShellGeometry(): BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+
+  const pushTriangle = (a: Point3, b: Point3, c: Point3) => {
+    const ux = b[0] - a[0];
+    const uy = b[1] - a[1];
+    const uz = b[2] - a[2];
+    const vx = c[0] - a[0];
+    const vy = c[1] - a[1];
+    const vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    nx /= length;
+    ny /= length;
+    nz /= length;
+    positions.push(...a, ...b, ...c);
+    normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    uvs.push(0, 0, 0, 0, 0, 0);
+  };
+
+  const pushQuad = (a: Point3, b: Point3, c: Point3, d: Point3, flip: boolean) => {
+    if (flip) {
+      pushTriangle(a, c, b);
+      pushTriangle(a, d, c);
+    } else {
+      pushTriangle(a, b, c);
+      pushTriangle(a, c, d);
+    }
+  };
+
+  const outer: Point3[][][] = [];
+  const inner: Point3[][][] = [];
+  for (let i = 0; i <= LONGSHIP.stations; i += 1) {
+    const x = -LONGSHIP.halfLength + (2 * LONGSHIP.halfLength * i) / LONGSHIP.stations;
+    const beam = longshipHalfBeam(x);
+    const keel = longshipKeelY(x);
+    const gunwale = longshipGunwaleY(x);
+    const outerSides: Point3[][] = [];
+    const innerSides: Point3[][] = [];
+    for (const side of [-1, 1]) {
+      outerSides.push(
+        LONGSHIP_BILGE.map(([beamFraction, depthFraction]) => [
+          x,
+          keel + (gunwale - keel) * depthFraction,
+          side * beam * beamFraction,
+        ]),
+      );
+      innerSides.push(
+        LONGSHIP_BILGE.map(([beamFraction, depthFraction]) => [
+          x,
+          LONGSHIP.deckY + (gunwale - LONGSHIP.deckY) * depthFraction,
+          side * beam * 0.84 * beamFraction,
+        ]),
+      );
+    }
+    outer.push(outerSides);
+    inner.push(innerSides);
+  }
+
+  for (let i = 0; i < LONGSHIP.stations; i += 1) {
+    for (let s = 0; s < 2; s += 1) {
+      const flipOuter = s === 1; // left side (-Z) reverses winding
+      for (let k = 0; k < LONGSHIP_BILGE.length - 1; k += 1) {
+        pushQuad(
+          outer[i][s][k],
+          outer[i + 1][s][k],
+          outer[i + 1][s][k + 1],
+          outer[i][s][k + 1],
+          flipOuter,
+        );
+        pushQuad(
+          inner[i][s][k],
+          inner[i + 1][s][k],
+          inner[i + 1][s][k + 1],
+          inner[i][s][k + 1],
+          !flipOuter,
+        );
+      }
+      // Gunwale rail joining the outer and inner top edges.
+      const top = LONGSHIP_BILGE.length - 1;
+      pushQuad(
+        outer[i][s][top],
+        outer[i + 1][s][top],
+        inner[i + 1][s][top],
+        inner[i][s][top],
+        flipOuter,
+      );
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
   return geometry;
+}
+
+/**
+ * Longship (TASK-024): slender open-top clinker hull with curved gunwales,
+ * raised dragon-head prow, curled stern tail, and a proper waterline.
+ * Shields, mast, yard, sail, and steering oar are mounted by `NordicWorld`.
+ */
+export function createLongshipHullGeometry(): BufferGeometry {
+  const shell = createLongshipShellGeometry();
+
+  const prow = new TubeGeometry(
+    new CatmullRomCurve3([
+      new Vector3(0.47, 0.18, 0),
+      new Vector3(0.56, 0.29, 0),
+      new Vector3(0.65, 0.42, 0),
+      new Vector3(0.76, 0.48, 0),
+    ]),
+    14,
+    0.024,
+    6,
+    false,
+  );
+  const head = new ConeGeometry(0.06, 0.18, 5);
+  head.rotateZ(-Math.PI / 2);
+  head.translate(0.83, 0.49, 0);
+
+  const tail = new TubeGeometry(
+    new CatmullRomCurve3([
+      new Vector3(-0.47, 0.18, 0),
+      new Vector3(-0.56, 0.3, 0),
+      new Vector3(-0.66, 0.43, 0),
+      new Vector3(-0.7, 0.53, 0),
+      new Vector3(-0.64, 0.59, 0),
+      new Vector3(-0.58, 0.55, 0),
+    ]),
+    16,
+    0.024,
+    6,
+    false,
+  );
+
+  const geoms = [shell, prow, head, tail];
+  const merged = mergeBufferGeometries(geoms);
+  for (const geometry of geoms) {
+    geometry.dispose();
+  }
+  return merged;
 }
 
 /**
@@ -353,8 +624,7 @@ export function createLongshipHullGeometry(): BufferGeometry {
  * beyond, rising rim under the mountains, lake basin pressed below water.
  */
 export function createTerrainGeometry(): BufferGeometry {
-  const size = 36;
-  const step = 1.5;
+  const { size, step } = TERRAIN_MESH;
   const cells = Math.round((size * 2) / step);
   const positions: number[] = [];
   const normals: number[] = [];
@@ -409,5 +679,3 @@ export function createTerrainGeometry(): BufferGeometry {
   geometry.setIndex(indices);
   return geometry;
 }
-
-/** Fired-bowl flame height above the tower base. */

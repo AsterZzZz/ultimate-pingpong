@@ -29,6 +29,7 @@ import type {
 } from 'three';
 import { useUiStore } from '../app/store';
 import {
+  LONGSHIP_SHIELD_SLOTS,
   createBrazierTowerGeometry,
   createJaggedPeakGeometry,
   createLonghouseGeometry,
@@ -89,19 +90,20 @@ function mountainBaseY(x: number, z: number, width: number): number {
   return groundAt(x, z) - (0.2 + width * 0.1);
 }
 
-const BRAZIER_FLAME_Y = 1.5;
+// TASK-024: the flame cone (height 0.5) now sits fully above the bowl rim
+// (top at 1.535) instead of being half-buried inside the dome.
+const BRAZIER_FLAME_Y = 1.8;
 /** Warm point-light height above the tower base. */
-const BRAZIER_LIGHT_Y = 1.65;
+const BRAZIER_LIGHT_Y = 1.95;
 
 /**
  * [B-01] Nordic miniature world + sun/moon day-night rig (`TASK-021`,
  * reworked `TASK-021B`, render-only).
  *
- * The giant's table stands on a flat grassy plateau inside an elevated biome
- * terrain: rolling grass lowlands with forest groves and rock outcrops,
- * high-country snow blends, a lake basin pressed below the water, a flattened
- * village plateau, and a ring of huge stepped snow-capped mountains closing
- * the horizon. The village is a detailed viking settlement (gabled
+ * The giant's table stands on a flat grassy plateau inside an elevated
+ * terrain: rolling grass (subtle forest variation) stretching to the horizon,
+ * a lake basin pressed below the water, a flattened village plateau, and a
+ * ring of jagged grass-to-snow mountains closing the horizon. The village is a detailed viking settlement (gabled
  * longhouses with glowing windows, pointed-log palisade, plank dock, a
  * longship with shields and dragon head, and a dirt path toward the arena),
  * lit at night by carved stone torch towers with cel flames.
@@ -174,7 +176,11 @@ export function NordicWorld() {
     [ramp],
   );
   const hullMaterial = useMemo(
-    () => new MeshToonMaterial({ color: '#4a3626', gradientMap: ramp }),
+    () => new MeshToonMaterial({ color: '#5b402b', gradientMap: ramp }),
+    [ramp],
+  );
+  const shieldMaterial = useMemo(
+    () => new MeshToonMaterial({ color: '#ffffff', gradientMap: ramp }),
     [ramp],
   );
   const pathMaterial = useMemo(
@@ -207,7 +213,7 @@ export function NordicWorld() {
   }, [ramp, windUniforms]);
   const sailMaterial = useMemo(() => {
     const material = new MeshToonMaterial({ color: PAPER, gradientMap: ramp, side: DoubleSide });
-    applyFlagWindShader(material, windUniforms, 0.36);
+    applyFlagWindShader(material, windUniforms, 0.5);
     return material;
   }, [ramp, windUniforms]);
   const fireflyMaterial = useMemo(
@@ -259,21 +265,30 @@ export function NordicWorld() {
     const positions: number[] = [];
     const normals: number[] = [];
     const indices: number[] = [];
-    const width = 0.11;
-    for (let i = 0; i < points.length - 1; i += 1) {
-      const a = points[i];
-      const b = points[i + 1];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
+    const width = 0.14;
+    // Shared left/right vertices per path point (averaged tangents) keep the
+    // raised ribbon continuous through bends with no sawtooth edge gaps.
+    for (let i = 0; i < points.length; i += 1) {
+      const point = points[i];
+      const prev = points[Math.max(0, i - 1)];
+      const next = points[Math.min(points.length - 1, i + 1)];
+      const dx = next.x - prev.x;
+      const dz = next.z - prev.z;
       const length = Math.hypot(dx, dz) || 1;
       const nx = -dz / length;
       const nz = dx / length;
-      const base = positions.length / 3;
-      positions.push(a.x + nx * width, TABLE.floorY + a.y, a.z + nz * width);
-      positions.push(a.x - nx * width, TABLE.floorY + a.y, a.z - nz * width);
-      positions.push(b.x + nx * width, TABLE.floorY + b.y, b.z + nz * width);
-      positions.push(b.x - nx * width, TABLE.floorY + b.y, b.z - nz * width);
-      normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+      positions.push(
+        point.x + nx * width,
+        TABLE.floorY + point.y,
+        point.z + nz * width,
+        point.x - nx * width,
+        TABLE.floorY + point.y,
+        point.z - nz * width,
+      );
+      normals.push(0, 1, 0, 0, 1, 0);
+    }
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const base = i * 2;
       indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
     const geometry = new BufferGeometry();
@@ -554,11 +569,11 @@ export function NordicWorld() {
       smokeRef.current?.setMatrixAt(index, dummy.matrix);
     });
 
-    writeInstances(shieldRef.current, 10, (index) => {
-      const side = index % 2 === 0 ? 1 : -1;
-      const t = (Math.floor(index / 2) - 2) * 0.16;
-      dummy.position.set(t, 0.24, side * 0.445);
-      dummy.rotation.set(-side * 1.35, 0, 0);
+    writeInstances(shieldRef.current, LONGSHIP_SHIELD_SLOTS.length, (index) => {
+      const slot = LONGSHIP_SHIELD_SLOTS[index];
+      dummy.position.set(slot.x, slot.y, slot.z);
+      // Cylinder axis Y -> Z so the shield face lies flat on the hull side.
+      dummy.rotation.set(Math.PI / 2, 0, 0);
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       shieldRef.current?.setMatrixAt(index, dummy.matrix);
@@ -581,6 +596,7 @@ export function NordicWorld() {
       timberMaterial.dispose();
       trunkMaterial.dispose();
       hullMaterial.dispose();
+      shieldMaterial.dispose();
       pathMaterial.dispose();
       terrainMaterial.dispose();
       foliageMaterial.dispose();
@@ -614,6 +630,7 @@ export function NordicWorld() {
     timberMaterial,
     trunkMaterial,
     hullMaterial,
+    shieldMaterial,
     pathMaterial,
     terrainMaterial,
     foliageMaterial,
@@ -819,7 +836,7 @@ export function NordicWorld() {
       {/* Elevated biome terrain (TASK-021B) */}
       <mesh geometry={terrainGeometry} material={terrainMaterial} frustumCulled={false} />
 
-      {/* Stepped snow-capped mountains closing the horizon */}
+      {/* Jagged grass-to-snow mountains closing the horizon */}
       <instancedMesh
         ref={mountainRef}
         args={[undefined, undefined, mountainCount]}
@@ -867,45 +884,36 @@ export function NordicWorld() {
       </instancedMesh>
       <mesh geometry={pathGeometry} material={pathMaterial} frustumCulled={false} />
 
-      {/* Moored longship with shields, dragon head, and wind-fluttered sail */}
+      {/* Moored longship: open hull + dragon prow, shields, mast, sail, oar */}
       <group
         ref={shipRef}
         position={[ship.x, NORDIC_WORLD.lake.waterY + 0.02, ship.z]}
         rotation={[0, ship.rotation, 0]}
       >
-        <mesh geometry={hullGeometry} material={hullMaterial} position={[0, -0.06, 0]} />
+        <mesh geometry={hullGeometry} material={hullMaterial} />
         <instancedMesh
           ref={shieldRef}
-          args={[undefined, undefined, 10]}
+          args={[undefined, undefined, LONGSHIP_SHIELD_SLOTS.length]}
           geometry={shieldGeometry}
-          material={timberMaterial}
+          material={shieldMaterial}
           frustumCulled={false}
         />
-        {/* Dragon-head prow */}
-        <mesh position={[0.42, 0.28, 0]} material={hullMaterial}>
-          <torusGeometry args={[0.16, 0.05, 8, 12, Math.PI / 2]} />
+        {/* Mast, yard, and broadside sail (visible face from the shore) */}
+        <mesh position={[0.04, 0.42, 0]} material={timberMaterial}>
+          <cylinderGeometry args={[0.017, 0.02, 0.72, 7]} />
         </mesh>
-        <mesh position={[0.5, 0.45, 0]} rotation={[0, 0, -Math.PI / 2 + 0.22]} material={hullMaterial}>
-          <coneGeometry args={[0.07, 0.34, 6]} />
+        <mesh position={[0.08, 0.66, 0]} rotation={[0, 0, Math.PI / 2]} material={timberMaterial}>
+          <cylinderGeometry args={[0.012, 0.012, 0.56, 6]} />
         </mesh>
-        {/* Curled stern tail */}
-        <mesh position={[-0.42, 0.3, 0]} rotation={[0, 0, Math.PI / 2]} material={hullMaterial}>
-          <torusGeometry args={[0.16, 0.05, 8, 12, Math.PI / 2]} />
+        <mesh position={[0.06, 0.44, 0]} material={sailMaterial}>
+          <planeGeometry args={[0.5, 0.42]} />
         </mesh>
-        <mesh position={[0.05, 0.55, 0]} material={timberMaterial}>
-          <cylinderGeometry args={[0.022, 0.022, 0.52, 8]} />
+        {/* Steering oar on the starboard quarter */}
+        <mesh position={[-0.42, 0.1, 0.19]} rotation={[0, 0, 0.34]} material={timberMaterial}>
+          <cylinderGeometry args={[0.012, 0.014, 0.48, 6]} />
         </mesh>
-        <mesh position={[0.05, 0.72, 0]} rotation={[0, 0, Math.PI / 2]} material={timberMaterial}>
-          <cylinderGeometry args={[0.016, 0.016, 0.46, 6]} />
-        </mesh>
-        <mesh position={[0.16, 0.5, 0]} material={sailMaterial}>
-          <planeGeometry args={[0.36, 0.32]} />
-        </mesh>
-        <mesh position={[-0.05, 0.3, 0.44]} rotation={[0.5, 0, 0]} material={timberMaterial}>
-          <boxGeometry args={[0.02, 0.02, 0.34]} />
-        </mesh>
-        <mesh position={[-0.05, 0.1, 0.55]} rotation={[0.9, 0, 0]} material={timberMaterial}>
-          <boxGeometry args={[0.03, 0.14, 0.06]} />
+        <mesh position={[-0.47, -0.04, 0.19]} rotation={[0, 0, 0.34]} material={timberMaterial}>
+          <boxGeometry args={[0.035, 0.16, 0.09]} />
         </mesh>
       </group>
 

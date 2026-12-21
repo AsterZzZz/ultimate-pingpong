@@ -11,14 +11,21 @@ import { NORDIC_PALETTE, resolveNordicTier } from './nordicShaders';
  * surrounds the giant's table. `TASK-021B` reworks the flat stone floor into
  * an **elevated biome terrain**: pure samplers (`sampleTerrainHeight`,
  * `sampleTerrainBiome`) derive height and surface color from seeded value
- * noise — flat only under the arena, rolling grass/rock/forest/snow zones
- * beyond, rising toward the mountain ring that closes the horizon, with the
+ * noise — flat only under the arena, rolling grass (subtle forest/sand
+ * variation) all the way to the horizon, with the
  * lake pressed into a depression (so the water surface can never clip) and a
  * flattened village plateau. Every placement function reports horizontal
  * positions only; `NordicWorld.tsx` samples terrain height per object. Pure
  * math and typed arrays only — no Three.js, React, or DOM — and the same seed
  * always yields the same world.
  */
+
+export const TERRAIN_MESH = {
+  /** Terrain grid size (square, centered on the origin). */
+  size: 36,
+  /** Spacing between terrain vertices; shared by mesh + path sampling. */
+  step: 1.5,
+} as const;
 
 export const NORDIC_WORLD = {
   seed: 20261221,
@@ -128,6 +135,17 @@ export const NORDIC_WORLD = {
     /** Roof height above the wall top. */
     roofHeight: 0.3,
     roofOverhang: 0.055,
+    /** Stone chimney (house-local coords; shared by geometry + shader + smoke). */
+    chimney: {
+      x: 0.27,
+      z: 0.1,
+      baseY: 0.21,
+      width: 0.13,
+      depth: 0.13,
+      height: 0.34,
+      capHeight: 0.04,
+      capOverhang: 0.025,
+    },
     /** Direction from village center to the lake (radians). */
     lakeDirection: Math.atan2(2.6 - -1.2, 11.6 - 8.0),
   },
@@ -252,7 +270,7 @@ export interface VegetationLayout {
   flowers: ScatterInstance[];
   /** Low bushes (grass/forest zones). */
   bushes: ScatterInstance[];
-  /** Small scattered stones (rock zones + grass accents). */
+  /** Small scattered stones (grass accents). */
   rocks: RockInstance[];
 }
 
@@ -371,7 +389,38 @@ export function sampleTerrainHeight(x: number, z: number): number {
   return raw + (VILLAGE_GROUND - raw) * flatten;
 }
 
-/** Approximate slope magnitude (for the rocky-steepness biome rule). */
+/**
+ * Height of the rendered terrain mesh at (x, z): interpolation over the same
+ * grid triangles as `createTerrainGeometry`. TASK-024: the dirt path samples
+ * this (not the analytic field) so the coarser terrain mesh can never rise
+ * above the ribbon and swallow it.
+ */
+export function sampleTerrainMeshHeight(x: number, z: number): number {
+  const { size, step } = TERRAIN_MESH;
+  const cells = Math.round((size * 2) / step);
+  const gx = Math.min(cells - 1e-6, Math.max(0, (x + size) / step));
+  const gz = Math.min(cells - 1e-6, Math.max(0, (z + size) / step));
+  const ix = Math.floor(gx);
+  const iz = Math.floor(gz);
+  const fx = gx - ix;
+  const fz = gz - iz;
+  const x0 = -size + ix * step;
+  const z0 = -size + iz * step;
+  const x1 = Math.min(size, x0 + step);
+  const z1 = Math.min(size, z0 + step);
+  const h00 = sampleTerrainHeight(x0, z0);
+  const h10 = sampleTerrainHeight(x1, z0);
+  const h01 = sampleTerrainHeight(x0, z1);
+  const h11 = sampleTerrainHeight(x1, z1);
+  // createTerrainGeometry splits cells along the (x1, z1) diagonal:
+  // triangle (a, c, b) covers fx + fz <= 1, triangle (b, c, d) the rest.
+  if (fx + fz <= 1) {
+    return h00 + (h10 - h00) * fx + (h01 - h00) * fz;
+  }
+  return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+}
+
+/** Approximate slope magnitude (for ground-clutter placement). */
 export function sampleTerrainSlope(x: number, z: number): number {
   const step = 0.35;
   const dx = sampleTerrainHeight(x + step, z) - sampleTerrainHeight(x - step, z);
@@ -385,9 +434,6 @@ export function sampleTerrainSlope(x: number, z: number): number {
 export const BIOME_GRASS_A: [number, number, number] = [NORDIC_PALETTE.grassA[0], NORDIC_PALETTE.grassA[1], NORDIC_PALETTE.grassA[2]];
 export const BIOME_GRASS_B: [number, number, number] = [NORDIC_PALETTE.grassB[0], NORDIC_PALETTE.grassB[1], NORDIC_PALETTE.grassB[2]];
 const BIOME_GRASS_FOREST: [number, number, number] = [0.24, 0.47, 0.26];
-const BIOME_ROCK_A: [number, number, number] = [0.49, 0.52, 0.57];
-const BIOME_ROCK_B: [number, number, number] = [0.41, 0.44, 0.49];
-const BIOME_SNOW: [number, number, number] = [0.92, 0.94, 0.97];
 const BIOME_SAND: [number, number, number] = [0.78, 0.71, 0.54];
 const BIOME_LAKEBED_A: [number, number, number] = [0.18, 0.42, 0.45];
 const BIOME_LAKEBED_B: [number, number, number] = [0.13, 0.3, 0.34];
@@ -404,10 +450,10 @@ function lerpColor(
 }
 
 /**
- * Surface color for the terrain at (x, z): grass lowlands with forest-tinted
- * patches, rock outcrops on slopes/ridgelines, snow on the highest ground,
- * sand ringing the lake shore, and a water-colored lakebed. Writes into `out`
- * (0..1 RGB, pre-lighting base colors).
+ * Surface color for the terrain at (x, z): normal grass to the horizon
+ * (TASK-024: no elevation/slope rock or snow gradient), with subtle grass-tone
+ * and forest-floor variation, sand ringing the lake shore, and a water-colored
+ * lakebed. Writes into `out` (0..1 RGB, pre-lighting base colors).
  */
 export function sampleTerrainBiome(
   x: number,
@@ -423,26 +469,10 @@ export function sampleTerrainBiome(
     return;
   }
 
-  const height = sampleTerrainHeight(x, z);
-  const slope = sampleTerrainSlope(x, z);
   const n1 = fbm2(x * 0.31 + 1.7, z * 0.31 + 4.1, 2);
-  const outcrop = fbm2(x * 0.17 + 9.9, z * 0.17 + 3.3, 2);
   const forest = fbm2(x * 0.22 + 21.0, z * 0.22 + 7.0, 2);
 
-  if (height > 3.2) {
-    // High country: rock blending into snow with elevation.
-    const snow = smoothstep(3.2, 4.6, height);
-    const rock: [number, number, number] = [0, 0, 0];
-    lerpColor(rock, BIOME_ROCK_A, BIOME_ROCK_B, n1);
-    lerpColor(out, rock, BIOME_SNOW, snow);
-    return;
-  }
-  if (height > 1.8 || slope > 0.5 || (outcrop > 0.63 && height > 0.35)) {
-    lerpColor(out, BIOME_ROCK_A, BIOME_ROCK_B, n1);
-    return;
-  }
-
-  // Lowland: grass, with darker forest-floor patches and light variation.
+  // Grass everywhere (lowlands, hills, and the outer rim alike).
   lerpColor(out, BIOME_GRASS_A, BIOME_GRASS_B, n1);
   if (forest > 0.55) {
     lerpColor(out, out, BIOME_GRASS_FOREST, smoothstep(0.55, 0.8, forest) * 0.7);
@@ -611,10 +641,20 @@ function nearMountain(
   );
 }
 
+/** True when (x, z) lies inside the dirt-path corridor (TASK-024). */
+function nearPath(
+  x: number,
+  z: number,
+  path: readonly PathPoint[],
+  margin: number,
+): boolean {
+  return path.some((point) => Math.hypot(x - point.x, z - point.z) < margin);
+}
+
 /**
  * Forest zones: trees cluster around seeded grove centers (plus a few lone
- * trees), kept clear of the table, lake, village, braziers, and the mountain
- * footprints (TASK-022: no more trees swallowed by rock).
+ * trees), kept clear of the table, lake, village, braziers, the path corridor,
+ * and the mountain footprints (TASK-022: no more trees swallowed by rock).
  */
 export function createTreeInstances(
   tier: NordicTier,
@@ -622,6 +662,7 @@ export function createTreeInstances(
 ): ScatterInstance[] {
   const counts = getNordicCounts(tier);
   const mountains = createMountainInstances(tier, seed);
+  const path = createPathPoints();
   const next = createSampler(seed + 2);
   const items: ScatterInstance[] = [];
   let guard = 0;
@@ -632,6 +673,7 @@ export function createTreeInstances(
       inLake(x, z, 0.9) ||
       inVillage(x, z, 0.6) ||
       inBrazier(x, z) ||
+      nearPath(x, z, path, 0.55) ||
       nearMountain(x, z, mountains, 0.6)
     ) {
       return;
@@ -657,6 +699,7 @@ export function createTreeInstances(
       inLake(cx, cz, 1.6) ||
       inVillage(cx, cz, 1.2) ||
       inBrazier(cx, cz) ||
+      nearPath(cx, cz, path, 0.8) ||
       nearMountain(cx, cz, mountains, 0.9)
     ) {
       continue;
@@ -689,6 +732,7 @@ export function createRockInstances(
 ): RockInstance[] {
   const counts = getNordicCounts(tier);
   const mountains = createMountainInstances(tier, seed);
+  const path = createPathPoints();
   const next = createSampler(seed + 3);
   const items: RockInstance[] = [];
   let guard = 0;
@@ -704,6 +748,7 @@ export function createRockInstances(
       inLake(x, z, 0.6) ||
       inVillage(x, z, 0.4) ||
       inBrazier(x, z) ||
+      nearPath(x, z, path, 0.35) ||
       nearMountain(x, z, mountains, 0.5)
     ) {
       continue;
@@ -723,9 +768,9 @@ export function createRockInstances(
 
 /**
  * Biome-aware ground clutter (TASK-022): grass tufts and alpine flowers on
- * the grass lowlands, low bushes in grass/forest zones, and small stones on
- * rocky ground — everything terrain-sampled by the component and kept clear
- * of the lake, village, table, braziers, and mountain footprints.
+ * the grass lowlands, low bushes in grass/forest zones, and small accent
+ * stones — everything terrain-sampled by the component and kept clear of the
+ * lake, village, table, braziers, path corridor, and mountain footprints.
  */
 export function createVegetationInstances(
   tier: NordicTier,
@@ -733,6 +778,7 @@ export function createVegetationInstances(
 ): VegetationLayout {
   const counts = getNordicCounts(tier);
   const mountains = createMountainInstances(tier, seed);
+  const path = createPathPoints();
   const next = createSampler(seed + 7);
   const layout: VegetationLayout = { tufts: [], flowers: [], bushes: [], rocks: [] };
   const biome: [number, number, number] = [0, 0, 0];
@@ -751,6 +797,7 @@ export function createVegetationInstances(
       inLake(x, z, 0.7) ||
       inVillage(x, z, 0.7) ||
       inBrazier(x, z) ||
+      nearPath(x, z, path, 0.32) ||
       nearMountain(x, z, mountains, 0.5)
     ) {
       return null;
@@ -899,10 +946,13 @@ export function createVillageLayout(
     dock.push({
       x: center[0] + Math.cos(toLake) * radius,
       z: center[2] + Math.sin(toLake) * radius,
-      rotation: toLake,
+      // Y rotation: local +X must point along the radial `toLake` vector.
+      rotation: -toLake,
     });
   }
 
+  // Moored broadside at the end of the dock: local +X runs along the shore
+  // tangent, local +Z faces the village/dock.
   const shipRadius = 2.95;
   return {
     houses,
@@ -911,7 +961,7 @@ export function createVillageLayout(
     ship: {
       x: center[0] + Math.cos(toLake) * shipRadius,
       z: center[2] + Math.sin(toLake) * shipRadius,
-      rotation: toLake + Math.PI,
+      rotation: (3 * Math.PI) / 2 - toLake,
     },
   };
 }
@@ -936,7 +986,10 @@ export function createSmokeSeeds(
   const counts = getNordicCounts(tier);
   const next = createSampler(seed + 5);
   const [, wallH] = NORDIC_WORLD.village.wallBox;
-  const chimneyRise = wallH + NORDIC_WORLD.village.roofHeight;
+  const chimney = NORDIC_WORLD.village.chimney;
+  // House instances sit at ground + wallH/2, so the chimney top above ground
+  // is (wallH/2 + local top) scaled; puffs start at the actual chimney.
+  const chimneyTopAboveGround = wallH / 2 + chimney.baseY + chimney.height + chimney.capHeight;
   const chimneys = [...village.houses]
     .sort((a, b) => b.scale - a.scale)
     .slice(0, counts.smokeStreams);
@@ -952,11 +1005,15 @@ export function createSmokeSeeds(
 
   for (let stream = 0; stream < chimneys.length; stream += 1) {
     const house = chimneys[stream];
+    const cos = Math.cos(house.rotation);
+    const sin = Math.sin(house.rotation);
+    const offsetX = chimney.x * house.scale;
+    const offsetZ = chimney.z * house.scale;
     for (let puff = 0; puff < counts.smokePerStream; puff += 1) {
       const index = stream * counts.smokePerStream + puff;
-      seeds.x[index] = house.x;
-      seeds.z[index] = house.z;
-      seeds.rise[index] = chimneyRise * house.scale;
+      seeds.x[index] = house.x + offsetX * cos + offsetZ * sin;
+      seeds.z[index] = house.z - offsetX * sin + offsetZ * cos;
+      seeds.rise[index] = chimneyTopAboveGround * house.scale;
       seeds.phase[index] = puff / counts.smokePerStream;
       seeds.seed[index] = next();
     }
@@ -1038,7 +1095,9 @@ export function createPathPoints(): PathPoint[] {
     const nz = dirX / length;
     const x = center[0] + dirX * along + nx * wiggle;
     const z = center[2] + dirZ * along + nz * wiggle;
-    points.push({ x, z, y: sampleTerrainHeight(x, z) + 0.03 });
+    // TASK-024: follow the rendered terrain triangles and sit clearly above
+    // them (the old analytic +0.03 was buried up to ~0.4 under the mesh).
+    points.push({ x, z, y: sampleTerrainMeshHeight(x, z) + 0.08 });
   }
   return points;
 }

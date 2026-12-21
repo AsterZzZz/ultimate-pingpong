@@ -16,9 +16,11 @@ import {
   getCloudClusterCount,
   getNordicCounts,
   NORDIC_WORLD,
+  TERRAIN_MESH,
   sampleFireflyPosition,
   sampleTerrainBiome,
   sampleTerrainHeight,
+  sampleTerrainMeshHeight,
 } from './nordicLayout';
 import { NORDIC_PALETTE } from './nordicShaders';
 
@@ -85,24 +87,40 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(bed[2]).toBeGreaterThan(bed[1]);
   });
 
-  it('distributes several distinct biomes across the world', () => {
-    const classes = new Set<string>();
+  it('keeps dry terrain grass-colored out to the horizon (TASK-024)', () => {
     const sample: [number, number, number] = [0, 0, 0];
-    for (let iy = 0; iy < 16; iy += 1) {
-      for (let ix = 0; ix < 16; ix += 1) {
-        const x = -30 + ix * 4;
-        const z = -30 + iy * 4;
+    const [lakeX, , lakeZ] = NORDIC_WORLD.lake.center;
+    let drySamples = 0;
+    let grassSamples = 0;
+    let highSamples = 0;
+    let highGrassSamples = 0;
+    for (let iy = 0; iy < 24; iy += 1) {
+      for (let ix = 0; ix < 24; ix += 1) {
+        const x = -32 + ix * (64 / 23);
+        const z = -32 + iy * (64 / 23);
+        if (Math.hypot(x, z) > TERRAIN_MESH.size - 0.5) {
+          continue;
+        }
+        const lakeD = Math.hypot(x - lakeX, z - lakeZ);
+        if (lakeD <= NORDIC_WORLD.lake.radius + 1.2) {
+          continue; // lakebed / sand shore
+        }
         sampleTerrainBiome(x, z, sample);
-        const lum = 0.2126 * sample[0] + 0.7152 * sample[1] + 0.0722 * sample[2];
-        let kind: string;
-        if (sample[1] > sample[0] && sample[1] > sample[2]) kind = 'grass';
-        else if (sample[2] >= sample[1]) {
-          kind = lum > 0.8 ? 'snowish' : lum < 0.42 ? 'lakebed' : 'rockish';
-        } else kind = 'other';
-        classes.add(kind);
+        const grassy = sample[1] > sample[0] && sample[1] > sample[2];
+        drySamples += 1;
+        if (grassy) grassSamples += 1;
+        // Outer hills/rim used to turn grey rock/snow; they must stay grass.
+        if (sampleTerrainHeight(x, z) > 1.8) {
+          highSamples += 1;
+          if (grassy) highGrassSamples += 1;
+        }
       }
     }
-    expect(classes.size).toBeGreaterThanOrEqual(3);
+    expect(drySamples).toBeGreaterThan(200);
+    expect(grassSamples).toBe(drySamples);
+    // TASK-024: no green -> grey/snow gradient on the outer/high ground.
+    expect(highSamples).toBeGreaterThan(20);
+    expect(highGrassSamples).toBe(highSamples);
   });
 
   it('builds wide-based jagged mountains with a hero peak, snow lines, and orbit clearance', () => {
@@ -239,6 +257,16 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(village.houses.some((house) => house.windows === 0)).toBe(true);
     expect(village.palisade.length).toBe(getNordicCounts('high').palisade);
     expect(village.dock.length).toBe(3);
+    // TASK-024: dock planks lie along the radial to the lake, and the hull is
+    // moored broadside at the dock end (local +X along the shore tangent).
+    const toLake = NORDIC_WORLD.village.lakeDirection;
+    for (const plank of village.dock) {
+      expect(plank.rotation).toBeCloseTo(-toLake, 9);
+    }
+    expect(Math.atan2(village.ship.z - NORDIC_WORLD.village.center[2], village.ship.x - NORDIC_WORLD.village.center[0])).toBeCloseTo(
+      toLake,
+      6,
+    );
 
     for (const house of village.houses) {
       const dx = house.x - NORDIC_WORLD.village.center[0];
@@ -251,13 +279,25 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(Math.hypot(shipDx, shipDz)).toBeLessThan(NORDIC_WORLD.lake.radius - 0.4);
   });
 
-  it('emits smoke from the largest houses with wrapped phases', () => {
+  it('emits smoke from the actual chimney tops with wrapped phases', () => {
+    const chimney = NORDIC_WORLD.village.chimney;
+    const [, wallHeight] = NORDIC_WORLD.village.wallBox;
+    const chimneyTop = wallHeight / 2 + chimney.baseY + chimney.height + chimney.capHeight;
     for (const tier of ['high', 'low'] as const) {
       const village = createVillageLayout(tier);
       const smoke = createSmokeSeeds(tier, village);
       const counts = getNordicCounts(tier);
       expect(smoke.count).toBe(counts.smokeStreams * counts.smokePerStream);
+      const houses = [...village.houses].sort((a, b) => b.scale - a.scale);
       for (let index = 0; index < smoke.count; index += 1) {
+        const house = houses[Math.floor(index / counts.smokePerStream)];
+        const offsetX = chimney.x * house.scale;
+        const offsetZ = chimney.z * house.scale;
+        const expectedX = house.x + offsetX * Math.cos(house.rotation) + offsetZ * Math.sin(house.rotation);
+        const expectedZ = house.z - offsetX * Math.sin(house.rotation) + offsetZ * Math.cos(house.rotation);
+        expect(smoke.x[index]).toBeCloseTo(expectedX, 6);
+        expect(smoke.z[index]).toBeCloseTo(expectedZ, 6);
+        expect(smoke.rise[index]).toBeCloseTo(chimneyTop * house.scale, 6);
         expect(smoke.phase[index]).toBeGreaterThanOrEqual(0);
         expect(smoke.phase[index]).toBeLessThan(1);
         expect(smoke.rise[index]).toBeGreaterThan(0);
@@ -276,7 +316,7 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     }
   });
 
-  it('runs the dirt path from the village toward the arena on the terrain', () => {
+  it('runs the dirt path above the rendered terrain mesh (TASK-024)', () => {
     const points = createPathPoints();
     expect(points.length).toBeGreaterThan(20);
     const first = points[0];
@@ -286,7 +326,33 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(Math.hypot(first.x - vx, first.z - vz)).toBeLessThan(2.2);
     expect(Math.hypot(last.x - 3.6, last.z - -0.55)).toBeLessThan(0.6);
     for (const point of points) {
-      expect(Math.abs(point.y - (sampleTerrainHeight(point.x, point.z) + 0.03))).toBeLessThan(1e-9);
+      // Samples the rendered mesh triangles + a clear 8 cm lift, never the
+      // analytic field that used to sit up to ~0.4 under the mesh.
+      expect(point.y).toBeCloseTo(sampleTerrainMeshHeight(point.x, point.z) + 0.08, 9);
+      expect(point.y).toBeGreaterThan(sampleTerrainMeshHeight(point.x, point.z) + 0.05);
+    }
+  });
+
+  it('keeps trees, rocks, and ground clutter out of the dirt-path corridor (TASK-024)', () => {
+    const path = createPathPoints();
+    const distanceToPath = (x: number, z: number) =>
+      Math.min(...path.map((point) => Math.hypot(x - point.x, z - point.z)));
+    for (const tier of ['high', 'low'] as const) {
+      for (const tree of createTreeInstances(tier)) {
+        expect(distanceToPath(tree.x, tree.z)).toBeGreaterThanOrEqual(0.55 - 1e-9);
+      }
+      for (const rock of createRockInstances(tier)) {
+        expect(distanceToPath(rock.x, rock.z)).toBeGreaterThanOrEqual(0.35 - 1e-9);
+      }
+      const vegetation = createVegetationInstances(tier);
+      for (const item of [
+        ...vegetation.tufts,
+        ...vegetation.flowers,
+        ...vegetation.bushes,
+        ...vegetation.rocks,
+      ]) {
+        expect(distanceToPath(item.x, item.z)).toBeGreaterThanOrEqual(0.32 - 1e-9);
+      }
     }
   });
 

@@ -10,6 +10,8 @@ import {
   createSmokeMaterial,
   createWaterMaterial,
   FIRE_FRAGMENT_SHADER,
+  HOUSE_VERTEX_SHADER,
+  HOUSE_WALL_FRAGMENT_SHADER,
   MOUNTAIN_FRAGMENT_SHADER,
   NORDIC_CAPS,
   NORDIC_PALETTE,
@@ -69,6 +71,20 @@ describe('Nordic world shaders (TASK-021/021B)', () => {
     expect(house.uniforms.uRoofApex.value).toBe(0.47);
     expect(house.uniforms.uWarmWindow).toBeDefined();
     house.dispose();
+  });
+
+  it('uses explicit aPart tags for the stone chimney instead of a bbox mask (TASK-024)', () => {
+    expect(HOUSE_VERTEX_SHADER).toContain('attribute float aPart');
+    expect(HOUSE_WALL_FRAGMENT_SHADER).toContain('varying float vPart');
+    expect(HOUSE_WALL_FRAGMENT_SHADER).toContain('vPart > 2.5');
+    expect(HOUSE_WALL_FRAGMENT_SHADER).toContain('vPart > 1.5');
+    // Coursed stone blocks + mortar lines in the chimney branch.
+    expect(HOUSE_WALL_FRAGMENT_SHADER).toContain('mortar');
+    expect(HOUSE_WALL_FRAGMENT_SHADER).toContain('hash21');
+    // Old local bounding box painted a stone rectangle onto the roof slope.
+    expect(HOUSE_WALL_FRAGMENT_SHADER).not.toContain('abs(vLocal.x - 0.17)');
+    expect(NORDIC_PALETTE.chimneyA[2]).toBeGreaterThan(NORDIC_PALETTE.chimneyA[0]);
+    expect(NORDIC_PALETTE.trimA).not.toEqual(NORDIC_PALETTE.roofA);
   });
 
   it('builds a raw additive fire material (no tone-mapping chunk)', () => {
