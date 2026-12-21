@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI, AUDIO } from '../game/tuning';
 import { loadRecords, loadSettings } from '../persistence/storage';
 import { createHydratedUiState, createInitialUiState, useUiStore } from './store';
@@ -355,5 +355,63 @@ describe('ui store', () => {
     useUiStore.getState().setDebugFly(true);
     expect(useUiStore.getState().debugFly).toBe(true);
     expect(useUiStore.getState().paused).toBe(false);
+  });
+
+  it('freezes pause and debug-fly controls while the WebGL context is lost', () => {
+    useUiStore.getState().startMatch();
+    useUiStore.getState().setContextLost(true);
+    expect(useUiStore.getState().contextLost).toBe(true);
+
+    useUiStore.getState().togglePause();
+    expect(useUiStore.getState().paused).toBe(false);
+
+    useUiStore.getState().setDebugFly(true);
+    expect(useUiStore.getState().debugFly).toBe(false);
+
+    // Context-loss state is environmental and survives restarts/menu changes.
+    useUiStore.getState().startMatch();
+    expect(useUiStore.getState().contextLost).toBe(true);
+    useUiStore.getState().returnToMenu();
+    expect(useUiStore.getState().contextLost).toBe(true);
+
+    useUiStore.getState().setContextLost(false);
+    expect(useUiStore.getState().contextLost).toBe(false);
+    useUiStore.getState().startMatch();
+    useUiStore.getState().togglePause();
+    expect(useUiStore.getState().paused).toBe(true);
+  });
+
+  it('keeps applying settings when storage writes fail', () => {
+    const setItemSpy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('quota exceeded');
+      });
+    try {
+      useUiStore.getState().setMasterVolume(0.3);
+      expect(useUiStore.getState().masterVolume).toBeCloseTo(0.3, 5);
+      useUiStore.getState().startMatch();
+      expect(useUiStore.getState().masterVolume).toBeCloseTo(0.3, 5);
+      expect(useUiStore.getState().screen).toBe('match');
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  it('hydrates with defaults when localStorage reads throw', () => {
+    const getItemSpy = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new Error('storage denied');
+      });
+    try {
+      const hydrated = createHydratedUiState();
+      expect(hydrated.masterVolume).toBe(AUDIO.defaults.masterVolume);
+      expect(hydrated.sfxVolume).toBe(AUDIO.defaults.sfxVolume);
+      expect(hydrated.bestStreak).toBe(0);
+      expect(hydrated.fogDistance).toBe(1);
+    } finally {
+      getItemSpy.mockRestore();
+    }
   });
 });

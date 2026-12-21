@@ -26,14 +26,23 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
 export function MatchInput({ session }: { session: MatchSession }) {
   const camera = useThree((state) => state.camera);
   const domElement = useThree((state) => state.gl.domElement);
-  const debugFly = useUiStore((state) => state.debugFly);
-
+  // TASK-015: release a held Smash whenever play is interrupted (debug fly,
+  // pause, or WebGL context loss) so no charge carries across the freeze.
+  // The queued smashUp resolves at the next simulated tick once play resumes.
   useEffect(() => {
-    if (!debugFly || useUiStore.getState().screen !== 'match') {
-      return;
-    }
-    session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
-  }, [debugFly, session]);
+    return useUiStore.subscribe((state, previous) => {
+      if (state.screen !== 'match') {
+        return;
+      }
+      const interrupted =
+        (!previous.debugFly && state.debugFly) ||
+        (!previous.paused && state.paused) ||
+        (!previous.contextLost && state.contextLost);
+      if (interrupted) {
+        session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
+      }
+    });
+  }, [session]);
 
   useEffect(() => {
     const raycaster = new Raycaster();
@@ -44,6 +53,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
       return (
         ui.screen === 'match' &&
         !ui.paused &&
+        !ui.contextLost &&
         !ui.debugFly &&
         ui.phase !== 'matchEnd'
       );
@@ -63,6 +73,10 @@ export function MatchInput({ session }: { session: MatchSession }) {
       }
 
       const rect = domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        // TASK-015: a minimized/collapsed viewport has no usable aim plane.
+        return;
+      }
       const nx = (event.clientX - rect.left) / rect.width;
       const ny = (event.clientY - rect.top) / rect.height;
       if (nx < 0 || nx > 1 || ny < 0 || ny > 1) {
@@ -95,11 +109,27 @@ export function MatchInput({ session }: { session: MatchSession }) {
       }
     };
 
-    const onPointerUp = (event: PointerEvent) => {
-      if (event.button !== 2 || !gameplayActive()) {
+    const releaseSmash = (): void => {
+      const ui = useUiStore.getState();
+      if (ui.screen !== 'match' || ui.debugFly || ui.contextLost) {
         return;
       }
+      // TASK-015: releases are accepted even while paused so a Smash held
+      // through a pause/focus loss can never stick after resuming.
       session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.button !== 2) {
+        return;
+      }
+      releaseSmash();
+    };
+
+    const onPointerCancel = () => {
+      // The browser can cancel a pointer mid-hold (OS gesture, window drag,
+      // touch interruption); release any Smash charge instead of latching it.
+      releaseSmash();
     };
 
     const onContextMenu = (event: MouseEvent) => {
@@ -110,19 +140,32 @@ export function MatchInput({ session }: { session: MatchSession }) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       const ui = useUiStore.getState();
-      if (ui.screen !== 'match' || ui.debugFly) {
+      if (ui.screen !== 'match' || ui.debugFly || ui.contextLost) {
         return;
       }
 
       if (event.code === 'Escape' || event.code === 'KeyP') {
-        if (ui.phase !== 'matchEnd') {
+        if (
+          !event.repeat &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          ui.phase !== 'matchEnd'
+        ) {
           event.preventDefault();
           ui.togglePause();
         }
         return;
       }
 
-      if (!gameplayActive() || event.repeat || isInteractiveTarget(event.target)) {
+      if (
+        !gameplayActive() ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isInteractiveTarget(event.target)
+      ) {
         return;
       }
 
@@ -140,10 +183,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
       if (event.code !== 'ShiftLeft' && event.code !== 'ShiftRight') {
         return;
       }
-      if (!gameplayActive()) {
-        return;
-      }
-      session.queuePlayerCommand({ type: 'smashUp', atTick: session.nextTick });
+      releaseSmash();
     };
 
     const pauseForFocusLoss = () => {
@@ -152,6 +192,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
         ui.screen !== 'match' ||
         ui.paused ||
         ui.debugFly ||
+        ui.contextLost ||
         ui.phase === 'matchEnd' ||
         session.engine.state.phase === 'matchEnd'
       ) {
@@ -176,6 +217,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
     domElement.addEventListener('pointerdown', onPointerDown);
     domElement.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -186,6 +228,7 @@ export function MatchInput({ session }: { session: MatchSession }) {
       domElement.removeEventListener('pointerdown', onPointerDown);
       domElement.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);

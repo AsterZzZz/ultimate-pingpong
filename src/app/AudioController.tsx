@@ -57,7 +57,7 @@ export function AudioDomSync({ audio }: { audio: AudioManager }) {
     const applyStoreState = () => {
       const state = useUiStore.getState();
       audio.setVolumes(state.masterVolume, state.sfxVolume);
-      audio.setPaused(state.paused);
+      audio.setPaused(state.paused || state.contextLost);
     };
     applyStoreState();
 
@@ -68,8 +68,13 @@ export function AudioDomSync({ audio }: { audio: AudioManager }) {
       ) {
         audio.setVolumes(state.masterVolume, state.sfxVolume);
       }
-      if (state.paused !== previous.paused) {
-        audio.setPaused(state.paused);
+      if (
+        state.paused !== previous.paused ||
+        state.contextLost !== previous.contextLost
+      ) {
+        // TASK-015: suspend audio alongside the frozen match while the WebGL
+        // context is lost; it resumes automatically when rendering returns.
+        audio.setPaused(state.paused || state.contextLost);
       }
     });
   }, [audio]);

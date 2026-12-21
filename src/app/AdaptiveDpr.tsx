@@ -39,16 +39,31 @@ export function AdaptiveDpr({ director }: { director: ImpactDirector }) {
   const impactScaledRef = useRef(false);
 
   useEffect(() => {
-    const deviceDpr = readDevicePixelRatio();
-    const devicePreset = capPresetToDevice(preset, deviceDpr);
-    const initial = getInitialDpr(devicePreset, deviceDpr);
-    governorRef.current = new AdaptiveDprGovernor(devicePreset, initial);
-    baseDprRef.current = initial;
-    impactScaledRef.current = false;
-    if (appliedDprRef.current !== initial) {
-      appliedDprRef.current = initial;
-      setDpr(initial);
-    }
+    let deviceDpr = 0;
+
+    const seedForDevice = () => {
+      deviceDpr = readDevicePixelRatio();
+      const devicePreset = capPresetToDevice(preset, deviceDpr);
+      const initial = getInitialDpr(devicePreset, deviceDpr);
+      governorRef.current = new AdaptiveDprGovernor(devicePreset, initial);
+      baseDprRef.current = initial;
+      impactScaledRef.current = false;
+      if (appliedDprRef.current !== initial) {
+        appliedDprRef.current = initial;
+        setDpr(initial);
+      }
+    };
+    seedForDevice();
+
+    // TASK-015: moving the window to another display or changing browser zoom
+    // fires resize with a new devicePixelRatio; reseed so DPR bounds follow it.
+    const handleResize = () => {
+      if (readDevicePixelRatio() !== deviceDpr) {
+        seedForDevice();
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, [preset, setDpr]);
 
   useFrame((_, delta) => {

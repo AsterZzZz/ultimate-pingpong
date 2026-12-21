@@ -188,4 +188,55 @@ describe('persistence storage', () => {
     expect(() => saveSettings(DEFAULT_SETTINGS, storage)).not.toThrow();
     expect(() => saveRecords(DEFAULT_RECORDS, storage)).not.toThrow();
   });
+
+  it('keeps previously saved values readable when later writes fail (quota)', () => {
+    const base = createMemoryStorage();
+    saveSettings({ ...DEFAULT_SETTINGS, quality: 'low' }, base);
+    saveRecords({ ...DEFAULT_RECORDS, bestStreak: 2 }, base);
+
+    const failingWrites = {
+      ...base,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    expect(loadSettings(failingWrites).quality).toBe('low');
+    expect(loadRecords(failingWrites).bestStreak).toBe(2);
+    expect(() =>
+      saveSettings({ ...DEFAULT_SETTINGS, quality: 'high' }, failingWrites),
+    ).not.toThrow();
+    expect(loadSettings(failingWrites).quality).toBe('low');
+  });
+
+  it('falls back to defaults when the localStorage getter itself throws', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage disabled');
+      },
+    });
+    try {
+      expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
+      expect(loadRecords()).toEqual(DEFAULT_RECORDS);
+      expect(() => saveSettings(DEFAULT_SETTINGS)).not.toThrow();
+      expect(() => saveRecords(DEFAULT_RECORDS)).not.toThrow();
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(window, 'localStorage', descriptor);
+      } else {
+        delete (window as unknown as { localStorage?: Storage }).localStorage;
+      }
+    }
+  });
+
+  it('rejects non-object and null payloads without throwing', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(SETTINGS_STORAGE_KEY, 'null');
+    storage.setItem(RECORDS_STORAGE_KEY, '[1,2,3]');
+    expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);
+    expect(loadRecords(storage)).toEqual(DEFAULT_RECORDS);
+    expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(sanitizeRecords([])).toEqual(DEFAULT_RECORDS);
+  });
 });
