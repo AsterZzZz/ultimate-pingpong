@@ -1,5 +1,10 @@
 import { useUiStore, type QualitySetting, type ReticleStyle } from '../app/store';
-import { RETICLE_SIZE_MAX, RETICLE_SIZE_MIN } from '../persistence/storage';
+import {
+  FOG_DISTANCE_MAX,
+  FOG_DISTANCE_MIN,
+  RETICLE_SIZE_MAX,
+  RETICLE_SIZE_MIN,
+} from '../persistence/storage';
 
 // [B-11] Settings panel — shared by the pause panel and the main menu.
 interface SettingsPanelProps {
@@ -15,6 +20,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const reticleStyle = useUiStore((state) => state.reticleStyle);
   const reticleSize = useUiStore((state) => state.reticleSize);
   const coachHints = useUiStore((state) => state.coachHints);
+  const fogDistance = useUiStore((state) => state.fogDistance);
   const setMasterVolume = useUiStore((state) => state.setMasterVolume);
   const setSfxVolume = useUiStore((state) => state.setSfxVolume);
   const toggleReducedMotion = useUiStore((state) => state.toggleReducedMotion);
@@ -23,6 +29,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const setReticleStyle = useUiStore((state) => state.setReticleStyle);
   const setReticleSize = useUiStore((state) => state.setReticleSize);
   const toggleCoachHints = useUiStore((state) => state.toggleCoachHints);
+  const setFogDistance = useUiStore((state) => state.setFogDistance);
 
   return (
     <section
@@ -97,6 +104,22 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
           />
           <span className="volume-control__value">
             {Math.round(reticleSize * 100)}%
+          </span>
+        </label>
+        <label className="volume-control">
+          <span className="volume-control__label">Fog Distance</span>
+          <input
+            className="volume-control__slider"
+            type="range"
+            min={FOG_DISTANCE_MIN}
+            max={FOG_DISTANCE_MAX}
+            step={0.05}
+            value={fogDistance}
+            onChange={(event) => setFogDistance(Number(event.target.value))}
+            aria-label="Fog Distance"
+          />
+          <span className="volume-control__value">
+            {Math.round(fogDistance * 100)}%
           </span>
         </label>
       </div>

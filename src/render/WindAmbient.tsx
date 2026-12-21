@@ -1,13 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, DoubleSide, MeshToonMaterial, Object3D } from 'three';
+import { Color, DoubleSide, Object3D } from 'three';
 import type { InstancedMesh } from 'three';
 import { useUiStore } from '../app/store';
 import { useEffectiveReducedMotion } from '../app/useReducedMotion';
-import { TABLE } from '../game/tuning';
-import { getToonRamp } from './toon';
 import {
-  applyFlagWindShader,
   createLeafSeeds,
   createMoteSeeds,
   getWindStrength,
@@ -21,24 +18,18 @@ import {
 } from './wind';
 import type { LeafPose, MotePose } from './wind';
 
-const FLAG_SIZE = { width: 0.5, height: 0.26 } as const;
-const FLAG_POLE_HEIGHT = 2;
-const FLAGS = [
-  { position: [2.3, TABLE.floorY, -2.0], color: '#33d6ee' },
-  { position: [1.9, TABLE.floorY, 2.35], color: '#ff6a45' },
-] as const;
-
 /**
- * [B-01] Ambient wind system (`TASK-019`, render-only; instanced flags in
- * `TASK-013`).
+ * [B-01] Ambient wind system (`TASK-019`, render-only; instanced particles in
+ * `TASK-013`; pennant flags removed in `TASK-022B`).
  *
  * - Advances the shared wind clock/uniforms once per frame (clamped delta).
  * - Animates seeded instanced leaves and dust motes with preallocated typed
  *   arrays and scratch objects (zero per-frame allocations).
- * - Renders the arena pennant flags whose vertex shader flutters with the
- *   same wind clock; poles, finials, and cloth are instanced draw calls.
+ * - The shared wind clock still drives the wind-patched materials elsewhere
+ *   (grass tufts/flowers/bushes, net strips/tape, the longship sail, and the
+ *   flag-wind shader used by the sail).
  * - Quality tier picks particle counts; Reduced Motion zeroes wind strength
- *   (grass/net/flag shaders freeze) and hides the drifting particles.
+ *   (shaders freeze) and hides the drifting particles.
  */
 export function WindAmbient() {
   const quality = useUiStore((state) => state.quality);
@@ -46,29 +37,14 @@ export function WindAmbient() {
   const tier = resolveWindTier(quality);
   const counts = WIND_TIERS[tier];
   const strength = getWindStrength(reducedMotion);
-  const windUniforms = getWindUniforms();
-  const ramp = getToonRamp();
 
   const maxLeaves = WIND_TIERS.high.leaves;
   const maxMotes = WIND_TIERS.high.motes;
   const leafSeeds = useMemo(() => createLeafSeeds(maxLeaves), [maxLeaves]);
   const moteSeeds = useMemo(() => createMoteSeeds(maxMotes), [maxMotes]);
 
-  const flagClothMaterial = useMemo(() => {
-    const material = new MeshToonMaterial({
-      color: '#ffffff',
-      gradientMap: ramp,
-      side: DoubleSide,
-    });
-    applyFlagWindShader(material, windUniforms, FLAG_SIZE.width);
-    return material;
-  }, [ramp, windUniforms]);
-
   const leavesRef = useRef<InstancedMesh>(null);
   const motesRef = useRef<InstancedMesh>(null);
-  const flagPoleRef = useRef<InstancedMesh>(null);
-  const flagFinialRef = useRef<InstancedMesh>(null);
-  const flagClothRef = useRef<InstancedMesh>(null);
   const elapsedRef = useRef(0);
   const leafPoseRef = useRef<LeafPose>({
     x: 0,
@@ -108,55 +84,6 @@ export function WindAmbient() {
       leaves.instanceColor.needsUpdate = true;
     }
   }, [leafSeeds, maxLeaves]);
-
-  // TASK-013: static flag instances (2 poles, 2 finials, 2 cloths).
-  useLayoutEffect(() => {
-    const dummy = new Object3D();
-    const color = new Color();
-    const poles = flagPoleRef.current;
-    const finials = flagFinialRef.current;
-    const cloths = flagClothRef.current;
-
-    FLAGS.forEach((flag, index) => {
-      const [x, y, z] = flag.position;
-
-      if (poles) {
-        dummy.position.set(x, y + FLAG_POLE_HEIGHT / 2, z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        poles.setMatrixAt(index, dummy.matrix);
-      }
-      if (finials) {
-        dummy.position.set(x, y + FLAG_POLE_HEIGHT + 0.03, z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        finials.setMatrixAt(index, dummy.matrix);
-      }
-      if (cloths) {
-        dummy.position.set(
-          x,
-          y + FLAG_POLE_HEIGHT - FLAG_SIZE.height / 2 - 0.05,
-          z + FLAG_SIZE.width / 2 + 0.02,
-        );
-        dummy.rotation.set(0, -Math.PI / 2, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        cloths.setMatrixAt(index, dummy.matrix);
-        cloths.setColorAt(index, color.set(flag.color));
-      }
-    });
-
-    if (poles) poles.instanceMatrix.needsUpdate = true;
-    if (finials) finials.instanceMatrix.needsUpdate = true;
-    if (cloths) {
-      cloths.instanceMatrix.needsUpdate = true;
-      if (cloths.instanceColor) {
-        cloths.instanceColor.needsUpdate = true;
-      }
-    }
-  }, []);
 
   useFrame((_, delta) => {
     const dtMs = Math.min(Math.max(delta * 1000, 0), WIND.maxFrameDeltaMs);
@@ -208,31 +135,6 @@ export function WindAmbient() {
 
   return (
     <group>
-      <instancedMesh
-        ref={flagPoleRef}
-        args={[undefined, undefined, FLAGS.length]}
-        frustumCulled={false}
-      >
-        <cylinderGeometry args={[0.016, 0.022, FLAG_POLE_HEIGHT, 8]} />
-        <meshToonMaterial color="#2e4a7f" gradientMap={ramp} />
-      </instancedMesh>
-      <instancedMesh
-        ref={flagFinialRef}
-        args={[undefined, undefined, FLAGS.length]}
-        frustumCulled={false}
-      >
-        <sphereGeometry args={[0.045, 8, 6]} />
-        <meshToonMaterial color="#ffd447" gradientMap={ramp} />
-      </instancedMesh>
-      <instancedMesh
-        ref={flagClothRef}
-        args={[undefined, undefined, FLAGS.length]}
-        material={flagClothMaterial}
-        frustumCulled={false}
-      >
-        <planeGeometry args={[FLAG_SIZE.width, FLAG_SIZE.height, 10, 4]} />
-      </instancedMesh>
-
       <instancedMesh
         ref={leavesRef}
         args={[undefined, undefined, maxLeaves]}

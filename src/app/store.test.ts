@@ -185,6 +185,7 @@ describe('ui store', () => {
     useUiStore.getState().setReticleStyle('bold');
     useUiStore.getState().setReticleSize(0.5);
     useUiStore.getState().toggleCoachHints();
+    useUiStore.getState().setFogDistance(1.2);
 
     expect(useUiStore.getState().reticleSize).toBe(0.6);
     expect(loadSettings()).toMatchObject({
@@ -196,6 +197,7 @@ describe('ui store', () => {
       reticleStyle: 'bold',
       reticleSize: 0.6,
       coachHints: false,
+      fogDistance: 1.2,
     });
 
     useUiStore.getState().startMatch();
@@ -205,6 +207,7 @@ describe('ui store', () => {
     expect(useUiStore.getState().reticleStyle).toBe('bold');
     expect(useUiStore.getState().reticleSize).toBe(0.6);
     expect(useUiStore.getState().coachHints).toBe(false);
+    expect(useUiStore.getState().fogDistance).toBe(1.2);
 
     useUiStore.getState().returnToMenu();
     expect(useUiStore.getState().reducedMotion).toBe(true);
@@ -213,6 +216,7 @@ describe('ui store', () => {
     expect(useUiStore.getState().reticleStyle).toBe('bold');
     expect(useUiStore.getState().reticleSize).toBe(0.6);
     expect(useUiStore.getState().coachHints).toBe(false);
+    expect(useUiStore.getState().fogDistance).toBe(1.2);
 
     const hydrated = createHydratedUiState();
     expect(hydrated.masterVolume).toBeCloseTo(0.4, 5);
@@ -223,12 +227,21 @@ describe('ui store', () => {
     expect(hydrated.reticleStyle).toBe('bold');
     expect(hydrated.reticleSize).toBe(0.6);
     expect(hydrated.coachHints).toBe(false);
+    expect(hydrated.fogDistance).toBe(1.2);
   });
 
   it('defaults the reticle to minimal style at 100% and clamps size updates', () => {
     expect(useUiStore.getState().reticleStyle).toBe('minimal');
     expect(useUiStore.getState().reticleSize).toBe(1);
     expect(useUiStore.getState().coachHints).toBe(true);
+    expect(useUiStore.getState().fogDistance).toBe(1);
+
+    useUiStore.getState().setFogDistance(99);
+    expect(useUiStore.getState().fogDistance).toBe(1.35);
+    useUiStore.getState().setFogDistance(0);
+    expect(useUiStore.getState().fogDistance).toBe(0.65);
+    useUiStore.getState().setFogDistance(Number.NaN);
+    expect(useUiStore.getState().fogDistance).toBe(1);
 
     useUiStore.getState().setReticleSize(9);
     expect(useUiStore.getState().reticleSize).toBe(1.6);

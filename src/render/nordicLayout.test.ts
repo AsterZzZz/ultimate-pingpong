@@ -102,21 +102,29 @@ describe('Nordic terrain + layout (TASK-021/021B)', () => {
     expect(classes.size).toBeGreaterThanOrEqual(3);
   });
 
-  it('keeps stepped mountains slim, gapped, and outside the camera orbit', () => {
+  it('builds a jagged mountain range with a hero peak, moss lines, and orbit clearance', () => {
     for (const tier of ['high', 'low'] as const) {
       const mountains = createMountainInstances(tier);
-      expect(mountains.length).toBe(
-        getNordicCounts(tier).mountains + getNordicCounts(tier).backdropPeaks,
-      );
+      const counts = getNordicCounts(tier);
+      expect(mountains.length).toBe(counts.heroPeaks + counts.mountains + counts.backdropPeaks);
+      const hero = mountains.find((mountain) => mountain.hero);
+      expect(hero, `${tier} hero peak`).toBeDefined();
+      // Hero peak sits on the screen-left (-Z) side of the default view.
+      expect(hero!.z).toBeLessThan(-6);
+      expect(hero!.height).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.backdropHeightMin);
       for (const mountain of mountains) {
         const radius = Math.hypot(mountain.x, mountain.z);
         expect(radius - mountain.width / 2, `${tier} mountain orbit clearance`).toBeGreaterThanOrEqual(
           ORBIT_SAFE_RADIUS,
         );
         expect(mountain.height).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.heightMin);
-        // TASK-022: peaks are slim, not wall-wide.
         expect(mountain.width).toBeLessThanOrEqual(NORDIC_WORLD.mountain.backdropWidthMax);
-        expect(mountain.snowFraction).toBeGreaterThan(0.5);
+        // Moss line sits on the lower slopes; frost only on some peaks.
+        expect(mountain.mossFraction).toBeGreaterThanOrEqual(NORDIC_WORLD.mountain.mossFractionMin);
+        expect(mountain.mossFraction).toBeLessThanOrEqual(NORDIC_WORLD.mountain.mossFractionMax);
+        if (!mountain.hero && mountain.snowFraction === 0) {
+          expect(mountain.height).toBeLessThanOrEqual(NORDIC_WORLD.mountain.heightMax);
+        }
       }
     }
   });

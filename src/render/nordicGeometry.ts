@@ -51,25 +51,126 @@ export function mergeBufferGeometries(geometries: BufferGeometry[]): BufferGeome
 }
 
 /**
- * Stepped rocky peak (TASK-021B): four stacked stone ledges so the mountain
- * reads as a stepped massif instead of a thin cone. Base geometry is 1 unit
- * tall with a 0.5-unit half-width; instances scale to [width, height, width].
+ * Sharp jagged pyramidal peak (TASK-022B): a radial ridge/ravine mesh with a
+ * pointed apex, curved ridges and deep gullies, replacing the boxy stepped
+ * peaks. Local footprint spans roughly ±0.5 in X/Z and y ∈ [-0.5, 0.5] so
+ * instances scale to [width, height, width] with the base on the terrain.
+ * Non-indexed triangles give flat facets for crisp cel bands.
  */
-export function createSteppedPeakGeometry(): BufferGeometry {
-  const geoms: BufferGeometry[] = [];
-  const steps = 4;
-  const layerHeight = 1 / steps;
-  for (let i = 0; i < steps; i += 1) {
-    const half = 0.5 * (1 - i * 0.22);
-    const box = new BoxGeometry(half * 2, layerHeight, half * 2);
-    box.translate(0, -0.5 + i * layerHeight + layerHeight / 2, 0);
-    geoms.push(box);
+export function createJaggedPeakGeometry(): BufferGeometry {
+  const segments = 18;
+  const rings = 7;
+  const topT = 0.88;
+
+  const hash = (a: number, b: number): number => {
+    let h = (a * 374761393 + b * 668265263 + 97) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+
+  const ringPoints: [number, number, number][][] = [];
+  let maxRadius = 0.0001;
+
+  for (let ring = 0; ring <= rings; ring += 1) {
+    const t = (ring / rings) * topT;
+    const profile = Math.pow(1 - t, 1.22);
+    const points: [number, number, number][] = [];
+    for (let a = 0; a < segments; a += 1) {
+      const theta = (a / segments) * Math.PI * 2;
+      // Ridge/ravine pattern: five main ridges around, bent with height so
+      // they curve down the slope; a secondary set adds irregularity.
+      const bend = (hash(a, 7) - 0.5) * 0.5 * (1 - t);
+      const warped = theta + bend;
+      const ridgePhase = 0.55 + (hash(a, 3) - 0.5) * 0.3;
+      const primary = 0.5 + 0.5 * Math.cos(warped * 5 + ridgePhase);
+      const secondary = 0.5 + 0.5 * Math.cos(warped * 9 + 2.1);
+      const jag = hash(a, ring * 5 + 11) - 0.5;
+      const ridge = Math.min(1, Math.max(0, primary * 0.74 + secondary * 0.18 + jag * 0.22));
+      // Ravines cut deep (0.55) up to the ridge crests (1.11); flares at base.
+      const radial = profile * (0.55 + 0.56 * ridge) * (1 + (1 - t) * 0.12);
+      const x = Math.cos(theta) * radial;
+      const z = Math.sin(theta) * radial;
+      const y =
+        -0.5 +
+        t +
+        (ridge - 0.5) * 0.09 * Math.sin(Math.PI * Math.min(1, t * 1.15)) +
+        jag * 0.035;
+      maxRadius = Math.max(maxRadius, Math.hypot(x, z));
+      points.push([x, y, z]);
+    }
+    ringPoints.push(points);
   }
-  const merged = mergeBufferGeometries(geoms);
-  for (const geometry of geoms) {
-    geometry.dispose();
+
+  // Normalize the footprint to a 0.5 half-width.
+  const normalize = 0.5 / maxRadius;
+  for (const ring of ringPoints) {
+    for (const point of ring) {
+      point[0] *= normalize;
+      point[2] *= normalize;
+    }
   }
-  return merged;
+
+  const apex: [number, number, number] = [0.035, 0.5, -0.02];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+
+  const pushTriangle = (
+    p0: [number, number, number],
+    p1: [number, number, number],
+    p2: [number, number, number],
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+    u2: number,
+    v2: number,
+  ) => {
+    const ax = p1[0] - p0[0];
+    const ay = p1[1] - p0[1];
+    const az = p1[2] - p0[2];
+    const bx = p2[0] - p0[0];
+    const by = p2[1] - p0[1];
+    const bz = p2[2] - p0[2];
+    let nx = ay * bz - az * by;
+    let ny = az * bx - ax * bz;
+    let nz = ax * by - ay * bx;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    nx /= length;
+    ny /= length;
+    nz /= length;
+    positions.push(...p0, ...p1, ...p2);
+    normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    uvs.push(u0, v0, u1, v1, u2, v2);
+  };
+
+  for (let ring = 0; ring < rings; ring += 1) {
+    const lower = ringPoints[ring];
+    const upper = ringPoints[ring + 1];
+    const vLower = ring / rings;
+    const vUpper = (ring + 1) / rings;
+    for (let a = 0; a < segments; a += 1) {
+      const b = (a + 1) % segments;
+      const uA = a / segments;
+      const uB = (a + 1) / segments;
+      pushTriangle(lower[a], upper[a], lower[b], uA, vLower, uA, vUpper, uB, vLower);
+      pushTriangle(lower[b], upper[a], upper[b], uB, vLower, uA, vUpper, uB, vUpper);
+    }
+  }
+
+  const top = ringPoints[rings];
+  const vTop = rings / rings;
+  for (let a = 0; a < segments; a += 1) {
+    const b = (a + 1) % segments;
+    pushTriangle(top[a], apex, top[b], a / segments, vTop, a / segments, 1, b / segments, vTop);
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
+  return geometry;
 }
 
 /** Gabled roof prism (A-frame ridge along X) with eave overhang. */
@@ -101,15 +202,18 @@ export function createRoofPrismGeometry(
     push(d[0], d[1], d[2], n[0], n[1], n[2]);
     push(c[0], c[1], c[2], n[0], n[1], n[2]);
   };
-  // Two slopes (ridge along X at z=0, eaves at z=±halfDepth).
+  // Two slopes (ridge along X at z=0, eaves at z=±halfDepth). Winding matters:
+  // every quad must be counter-clockwise seen from outside or it is
+  // back-face culled (TASK-022B roof fix — the +Z slope and -X gable were
+  // inverted, leaving roofs half-missing).
   const slopeLen = Math.hypot(apex - wallTop, halfDepth);
   const ny = halfDepth / slopeLen;
   const nz = (apex - wallTop) / slopeLen;
   addQuad(
-    [-halfWidth, apex, 0],
-    [halfWidth, apex, 0],
     [-halfWidth, wallTop, halfDepth],
     [halfWidth, wallTop, halfDepth],
+    [-halfWidth, apex, 0],
+    [halfWidth, apex, 0],
     [0, ny, nz],
   );
   addQuad(
@@ -122,9 +226,9 @@ export function createRoofPrismGeometry(
   // Gable ends.
   addQuad(
     [-halfWidth, apex, 0],
+    [-halfWidth, wallTop, -halfDepth],
     [-halfWidth, wallTop, halfDepth],
-    [-halfWidth, wallTop, -halfDepth],
-    [-halfWidth, wallTop, -halfDepth],
+    [-halfWidth, wallTop, halfDepth],
     [-1, 0, 0],
   );
   addQuad(

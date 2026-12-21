@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { AI, AUDIO, RULES } from '../game/tuning';
 import {
+  FOG_DISTANCE_MAX,
+  FOG_DISTANCE_MIN,
   RETICLE_SIZE_MAX,
   RETICLE_SIZE_MIN,
   STORAGE_VERSION,
@@ -65,6 +67,7 @@ export interface UiState extends MatchUiSnapshot {
   reticleStyle: ReticleStyle;
   reticleSize: number;
   coachHints: boolean;
+  fogDistance: number;
   winStreak: number;
   bestStreak: number;
   matchesPlayed: number;
@@ -87,6 +90,7 @@ export interface UiState extends MatchUiSnapshot {
   setReticleStyle: (value: ReticleStyle) => void;
   setReticleSize: (value: number) => void;
   toggleCoachHints: () => void;
+  setFogDistance: (value: number) => void;
   recordMatchResult: (result: MatchResultSummary) => void;
   togglePause: () => void;
   startImpact: (tier: ImpactTier) => void;
@@ -123,6 +127,7 @@ export function createInitialUiState() {
     reticleStyle: 'minimal' as ReticleStyle,
     reticleSize: 1,
     coachHints: true,
+    fogDistance: 1,
     winStreak: 0,
     bestStreak: 0,
     matchesPlayed: 0,
@@ -149,6 +154,7 @@ export function createHydratedUiState() {
     reticleStyle: settings.reticleStyle,
     reticleSize: settings.reticleSize,
     coachHints: settings.coachHints,
+    fogDistance: settings.fogDistance,
     winStreak: records.winStreak,
     bestStreak: records.bestStreak,
     matchesPlayed: records.matchesPlayed,
@@ -178,6 +184,13 @@ function clampReticleSize(value: number): number {
   return Math.min(Math.max(value, RETICLE_SIZE_MIN), RETICLE_SIZE_MAX);
 }
 
+function clampFogDistance(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 1;
+  }
+  return Math.min(Math.max(value, FOG_DISTANCE_MIN), FOG_DISTANCE_MAX);
+}
+
 function settingsFrom(state: UiState): PersistedSettings {
   return {
     version: STORAGE_VERSION,
@@ -189,6 +202,7 @@ function settingsFrom(state: UiState): PersistedSettings {
     reticleStyle: state.reticleStyle,
     reticleSize: state.reticleSize,
     coachHints: state.coachHints,
+    fogDistance: state.fogDistance,
   };
 }
 
@@ -202,6 +216,7 @@ function pickSettings(state: UiState) {
     reticleStyle: state.reticleStyle,
     reticleSize: state.reticleSize,
     coachHints: state.coachHints,
+    fogDistance: state.fogDistance,
   };
 }
 
@@ -264,6 +279,10 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
   toggleCoachHints: () => {
     set((state) => ({ coachHints: !state.coachHints }));
+    saveSettings(settingsFrom(get()));
+  },
+  setFogDistance: (value) => {
+    set({ fogDistance: clampFogDistance(value) });
     saveSettings(settingsFrom(get()));
   },
   recordMatchResult: (result) => {
