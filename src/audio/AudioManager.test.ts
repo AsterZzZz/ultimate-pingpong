@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUDIO } from '../game/tuning';
 import type { GameEvent, HitEvent, ImpactTier } from '../game/types';
 import { AudioManager } from './AudioManager';
@@ -361,9 +361,9 @@ describe('AudioManager', () => {
       'shank',
       1,
     );
-    expectEvent({ type: 'hit', hit: hitEventForTier('SMASH') }, 'smashCrack', 3);
-    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') }, 'perfectClash', 3);
-    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') }, 'counterClash', 4);
+    expectEvent({ type: 'hit', hit: hitEventForTier('SMASH') }, 'smashCrack', 2);
+    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') }, 'perfectClash', 2);
+    expectEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') }, 'counterClash', 2);
     expectEvent({ type: 'hit', hit: hitEventForTier('RIVAL_SMASH') }, 'smashCrack', 3);
 
     expectEvent(
@@ -418,7 +418,7 @@ describe('AudioManager', () => {
     expect(ctx.sources.map((source) => source.playbackRate.value)).toEqual([1, 1]);
 
     manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('SMASH') });
-    expect(manager.getDebugState().plays).toBe(5);
+    expect(manager.getDebugState().plays).toBe(4);
 
     const playsBeforeShank = manager.getDebugState().plays;
     manager.handleGameEvent({
@@ -439,11 +439,10 @@ describe('AudioManager', () => {
     await manager.unlock();
 
     manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') });
-    const returnVolumes = ctx.gains.slice(4, 7).map((gain) => gain.gain.value);
+    const returnVolumes = ctx.gains.slice(4, 6).map((gain) => gain.gain.value);
     expect(returnVolumes[0]).toBeCloseTo(AUDIO.hitThump.PERFECT_RETURN, 6);
     expect(returnVolumes[1]).toBeLessThanOrEqual(0.5);
-    expect(returnVolumes[2]).toBeLessThanOrEqual(0.5);
-    expect(returnVolumes[2]).toBeGreaterThan(0.2);
+    expect(returnVolumes[1]).toBeGreaterThan(0.2);
 
     const { manager: counterManager, ctx: counterCtx } = createManager();
     await counterManager.unlock();
@@ -451,12 +450,10 @@ describe('AudioManager', () => {
       type: 'hit',
       hit: hitEventForTier('PERFECT_COUNTER'),
     });
-    const counterVolumes = counterCtx.gains.slice(4, 8).map((gain) => gain.gain.value);
+    const counterVolumes = counterCtx.gains.slice(4, 6).map((gain) => gain.gain.value);
     expect(counterVolumes[0]).toBeCloseTo(AUDIO.hitThump.PERFECT_COUNTER, 6);
-    expect(counterVolumes[1]).toBeLessThanOrEqual(0.5);
-    expect(counterVolumes[2]).toBeLessThanOrEqual(0.6);
-    expect(counterVolumes[3]).toBeLessThanOrEqual(0.55);
-    expect(counterVolumes[3]).toBeGreaterThan(0.2);
+    expect(counterVolumes[1]).toBeLessThanOrEqual(0.55);
+    expect(counterVolumes[1]).toBeGreaterThan(0.2);
 
     expect(AUDIO.burst.PERFECT_RETURN.boom).toBeLessThanOrEqual(0.4);
     expect(AUDIO.burst.PERFECT_COUNTER.boom).toBeLessThanOrEqual(0.75);
@@ -464,28 +461,85 @@ describe('AudioManager', () => {
     expect(AUDIO.burst.PERFECT_COUNTER.chime).toBeLessThanOrEqual(0.22);
   });
 
-  it('plays the exact bundled sample on perfect hits once loaded (TASK-020F)', async () => {
+  it('plays the bundled Smash and perfect samples once loaded (TASK-020G)', async () => {
     const { manager, ctx } = createManager();
     await manager.unlock();
 
-    // No sample yet: falls back to the synthesized metallic clash.
+    // No samples yet: fall back to the synthesized clashes/crack.
     manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') });
     expect(manager.getDebugState().lastSfx).toBe('perfectClash');
 
-    // Inject the decoded sample; perfect hits now use it instead.
-    const sample = { length: 4800 } as unknown as AudioBuffer;
-    manager.registerSample('perfectHit', sample);
+    const smashSample = { id: 'smash' } as unknown as AudioBuffer;
+    const perfectSample = { id: 'perfectHit' } as unknown as AudioBuffer;
+    const counterSample = { id: 'perfectCounter' } as unknown as AudioBuffer;
+    manager.registerSample('smash', smashSample);
+    manager.registerSample('perfectHit', perfectSample);
+    manager.registerSample('perfectCounter', counterSample);
 
     const before = ctx.sources.length;
     manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_RETURN') });
-    expect(ctx.sources.length).toBe(before + 3); // thump + paddlePop + sample
-    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(sample);
-    expect(manager.getDebugState().lastSfx).toBe('paddlePop');
+    expect(ctx.sources.length).toBe(before + 2); // thump + perfect sample
+    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(perfectSample);
+    expect(manager.getDebugState().lastSfx).toBe('perfectHit');
 
     const beforeCounter = ctx.sources.length;
     manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('PERFECT_COUNTER') });
-    expect(ctx.sources.length).toBe(beforeCounter + 4); // thump + pop + smashCrack + sample
-    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(sample);
+    expect(ctx.sources.length).toBe(beforeCounter + 2); // thump + counter sample
+    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(counterSample);
+    expect(manager.getDebugState().lastSfx).toBe('perfectCounter');
+
+    const beforeSmash = ctx.sources.length;
+    manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('SMASH') });
+    expect(ctx.sources.length).toBe(beforeSmash + 2); // thump + smash sample
+    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(smashSample);
+    expect(manager.getDebugState().lastSfx).toBe('smash');
+
+    const beforeRivalSmash = ctx.sources.length;
+    manager.handleGameEvent({ type: 'hit', hit: hitEventForTier('RIVAL_SMASH') });
+    expect(ctx.sources.length).toBe(beforeRivalSmash + 2); // thump + smash sample
+    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(smashSample);
+  });
+
+  it('overrides synthesized SfxIDs with recorded samples and shares URL loads (TASK-020G)', async () => {
+    const { manager, ctx } = createManager();
+    await manager.unlock();
+
+    const decoded = { id: 'decoded' } as unknown as AudioBuffer;
+    Object.assign(ctx, {
+      decodeAudioData: vi.fn(async () => decoded),
+    });
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(8),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await Promise.all([
+        manager.loadSample('paddlePop', 'http://localhost/hit.mp3'),
+        manager.loadSample('serve', 'http://localhost/hit.mp3'),
+      ]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(manager.getDebugState().lastSfx).toBeNull();
+
+      manager.play('paddlePop');
+      expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(decoded);
+      expect(ctx.bufferLengths).toHaveLength(0);
+      manager.play('serve');
+      expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(decoded);
+
+      manager.registerSample('tableBounce', decoded);
+      manager.handleGameEvent({
+        type: 'bounce',
+        surface: 'table',
+        side: 'rival',
+        pos: { x: 0, y: 0, z: 0 },
+        tick: 1,
+      });
+      expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(decoded);
+      expect(manager.getDebugState().lastSfx).toBe('tableBounce');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('skips loading a sample when the context cannot decode audio data', async () => {
