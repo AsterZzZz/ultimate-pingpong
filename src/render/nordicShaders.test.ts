@@ -106,7 +106,20 @@ describe('Nordic world shaders (TASK-021/021B)', () => {
     expect(material.uniforms.uSunIntensity.value).toBe(state.sunIntensity);
     expect(material.uniforms.uSunDir.value.x).toBeCloseTo(state.sunDir[0], 6);
     expect(material.uniforms.uAmbientColor.value.r).toBeCloseTo(state.ambientColor[0], 6);
+    // TASK-022C: hemisphere light is synced too (mountain grass matches terrain).
+    expect(material.uniforms.uHemiIntensity.value).toBe(state.hemiIntensity);
+    expect(material.uniforms.uHemiSky.value.r).toBeCloseTo(state.hemiSky[0], 6);
+    expect(material.uniforms.uHemiGround.value.g).toBeCloseTo(state.hemiGround[1], 6);
     material.dispose();
+  });
+
+  it('uses the terrain grass palette -> white snow on the mountain shader (TASK-022C)', () => {
+    expect(MOUNTAIN_FRAGMENT_SHADER).toContain('mountainLight');
+    expect(MOUNTAIN_FRAGMENT_SHADER).toContain('uHemiSky');
+    // Lambert 1/PI factor so the grass green renders like built-in toon grass.
+    expect(MOUNTAIN_FRAGMENT_SHADER).toContain('0.31830988618');
+    expect(NORDIC_PALETTE.grassA).toEqual([0.365, 0.64, 0.373]);
+    expect(NORDIC_PALETTE.grassB).toEqual([0.298, 0.57, 0.322]);
   });
 
   it('exposes shared light uniform objects for material factories', () => {
