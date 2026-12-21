@@ -76,6 +76,8 @@ export interface UiState extends MatchUiSnapshot {
   impactActive: boolean;
   impactTier: ImpactTier | null;
   pauseRequested: boolean;
+  /** TASK-015: true while the WebGL context is lost (freezes sim + input). */
+  contextLost: boolean;
   debugFly: boolean;
   debugFlyResumePaused: boolean;
   debugFlyResumePauseRequested: boolean;
@@ -96,6 +98,7 @@ export interface UiState extends MatchUiSnapshot {
   setFogDistance: (value: number) => void;
   recordMatchResult: (result: MatchResultSummary) => void;
   togglePause: () => void;
+  setContextLost: (lost: boolean) => void;
   setDebugFly: (enabled: boolean) => void;
   toggleDebugFly: () => void;
   startImpact: (tier: ImpactTier) => void;
@@ -141,6 +144,7 @@ export function createInitialUiState() {
     impactActive: false,
     impactTier: null as ImpactTier | null,
     pauseRequested: false,
+    contextLost: false,
     debugFly: false,
     debugFlyResumePaused: false,
     debugFlyResumePauseRequested: false,
@@ -244,6 +248,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       ...createInitialUiState(),
       screen: 'match',
       matchId: state.matchId + 1,
+      contextLost: state.contextLost,
       ...pickSettings(state),
       ...pickRecords(state),
     })),
@@ -252,6 +257,7 @@ export const useUiStore = create<UiState>((set, get) => ({
       ...createInitialUiState(),
       screen: 'menu',
       matchId: state.matchId,
+      contextLost: state.contextLost,
       ...pickSettings(state),
       ...pickRecords(state),
     })),
@@ -330,18 +336,26 @@ export const useUiStore = create<UiState>((set, get) => ({
         // Free-fly debug mode owns the pause state while it is active.
         return {};
       }
+      if (state.contextLost) {
+        // TASK-015: keep the frozen state deterministic while rendering is lost.
+        return {};
+      }
       if (state.impactActive) {
         // Pause is deferred until the impact sequence finishes.
         return { pauseRequested: !state.pauseRequested };
       }
       return { paused: !state.paused, pauseRequested: false };
     }),
+  setContextLost: (lost) => set({ contextLost: lost }),
   setDebugFly: (enabled) =>
     set((state) => {
       if (enabled === state.debugFly) {
         return {};
       }
       if (enabled) {
+        if (state.contextLost) {
+          return {};
+        }
         // TASK-023: freeze the match while inspecting the map, remembering
         // the exact pause state to restore when flight ends.
         return {

@@ -1291,3 +1291,48 @@ button {
     border-color: var(--paper);
   }
 }
+
+/* TASK-015: WebGL 2 unavailable fallback + context-loss overlay (B-16). */
+.webgl-fallback {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1.25rem, 3vw, 3rem);
+}
+
+.webgl-fallback__card {
+  width: min(34rem, 100%);
+  padding: clamp(1.4rem, 3vw, 2.4rem);
+  background: linear-gradient(155deg, rgba(16, 20, 44, 0.96), rgba(9, 11, 25, 0.92));
+  border: 1px solid var(--line);
+  border-top: 0.35rem solid var(--vermilion);
+  box-shadow: var(--shadow);
+}
+
+.webgl-fallback__copy {
+  margin: 0.9rem 0 1.4rem;
+  color: var(--muted);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.context-lost-backdrop {
+  z-index: 20;
+}
+
+.context-lost {
+  border-top-color: var(--vermilion);
+}
+
+@media (prefers-contrast: more) {
+  .webgl-fallback__card,
+  .context-lost {
+    background: #050710;
+    border-color: var(--paper);
+  }
+}

@@ -51,6 +51,17 @@ export function DebugFlyInput({ fly }: { fly: FreeFlyCamera }) {
   const drag = useRef<{ x: number; y: number } | null>(null);
   const hadPointerLock = useRef(false);
 
+  const contextLost = useUiStore((state) => state.contextLost);
+
+  // TASK-015: drop held flight keys if the rendering context is lost so the
+  // camera does not drift when it freezes.
+  useEffect(() => {
+    if (contextLost) {
+      fly.releaseAll();
+      drag.current = null;
+    }
+  }, [contextLost, fly]);
+
   // Mode transitions: clear held keys and capture/release the pointer.
   useEffect(() => {
     fly.releaseAll();
@@ -89,6 +100,11 @@ export function DebugFlyInput({ fly }: { fly: FreeFlyCamera }) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       const ui = useUiStore.getState();
+      // TASK-015: ignore camera mode changes while the WebGL context is lost
+      // (the B-16 overlay owns the screen until rendering is restored).
+      if (ui.contextLost) {
+        return;
+      }
 
       if (
         TOGGLE_CODES.has(event.code) &&
@@ -135,7 +151,8 @@ export function DebugFlyInput({ fly }: { fly: FreeFlyCamera }) {
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (!useUiStore.getState().debugFly) {
+      const ui = useUiStore.getState();
+      if (!ui.debugFly || ui.contextLost) {
         return;
       }
       if (event.button !== 0 && event.button !== 2) {

@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
-import { IMPACT } from '../game/tuning';
+import { IMPACT, SIMULATION } from '../game/tuning';
 import type { GameEvent, MatchPhase } from '../game/types';
 import { createMatchStats, recordPlayerHit, type MatchStats } from './matchStats';
 import {
@@ -95,11 +95,16 @@ export function MatchSimulation({
       return;
     }
 
-    if (ui.paused || session.engine.state.phase === 'matchEnd') {
+    if (ui.paused || ui.contextLost || session.engine.state.phase === 'matchEnd') {
       return;
     }
 
-    const frameDeltaMs = delta * 1000;
+    // TASK-015: clamp presentation time like the fixed-step accumulator so a
+    // long hitch or tab switch cannot advance the impact timeline unfairly.
+    const rawFrameDeltaMs = delta * 1000;
+    const frameDeltaMs = Number.isFinite(rawFrameDeltaMs)
+      ? Math.min(Math.max(rawFrameDeltaMs, 0), SIMULATION.maxFrameDeltaMs)
+      : 0;
     const impactUpdate = director.update(frameDeltaMs);
     if (impactUpdate.finished) {
       useUiStore.getState().endImpact();

@@ -501,6 +501,7 @@ Every major component gets a stable Block ID. Code files carry the matching head
 | `B-13` | DOM Screen | Match result (score, Perfect Counters/Smashes, Longest Rally, Final AI Level, new/best streak, Rematch/Main Menu) | `src/ui/MatchResult.tsx`; stats in `src/app/matchStats.ts`, `MatchSimulation.tsx`, `store.ts` |
 | `B-14` | DOM Overlay | READY/serve cue (every ready phase), first-rally coach hint strip (toggleable in Settings), controls hint, how-to-play, SR match instructions | `src/ui/ReadyCue.tsx`, `src/ui/CoachHint.tsx`, `src/ui/ControlsHint.tsx`, `src/ui/MatchOverlay.tsx`; hints in `src/app/onboarding.ts` |
 | `B-15` | DOM Overlay | Debug free-fly overlay (`TASK-023`): replaces menu/HUD while flying — `DEBUG FLY · FREE CAMERA` badge, pointer-lock/capture status, centre crosshair, control legend (WASD, Mouse, Space/E, C/Q, Shift), F3/Esc hint, Exit Fly button | `src/ui/DebugFlyOverlay.tsx`; styles in `src/index.css`; state in `src/app/store.ts` (`debugFly`) |
+| `B-16` | DOM Screen/Overlay | Environment fallback (`TASK-015`): WebGL 2 unavailable screen (`GRAPHICS UNAVAILABLE` / `WEBGL 2 REQUIRED` + `Try Again`) replacing the app when the probe fails or the Canvas throws at startup; and the WebGL context-lost overlay (`RENDERING PAUSED` / `GRAPHICS INTERRUPTED` alertdialog + `Reload Page`) shown above all screens while rendering is lost | `src/app/WebGLSupport.tsx`, `src/app/WebGLContextGuard.tsx`, `src/app/webglCapability.ts`; styles in `src/index.css`; state in `src/app/store.ts` (`contextLost`) |
 
 ### Main Menu — `B-12`
 
@@ -571,6 +572,32 @@ Every major component gets a stable Block ID. Code files carry the matching head
 - **Toggle:** `F3` (or Backquote) at any time; `Esc`, `F3`, losing pointer lock, or **Exit Fly** leaves. Pointer lock is requested on enter/click; when unavailable, click-drag look works as a fallback.
 - **Flight:** `W`/`S` move along the full view vector, `A`/`D` strafe horizontally, `Space`/`E` ascend, `C`/`Q` descend, `Shift` boosts (3×, base 7.5 u/s); view fov 55, pitch clamped ±1.45 rad, survey bounds radius 48 around the arena and y −2.35..40. All tuning lives in `CAMERA.debugFly`.
 - **State:** while flying, the normal menu/HUD/modal is hidden and `DebugFlyOverlay` is shown. In a match the simulation pauses (tick frozen) and the exact prior pause/deferred-pause state is restored on exit; gameplay aim/swing/smash input is suppressed and a held Smash is released. Presentation/debug-only — never alters physics, scoring, or timing.
+
+### Environment Fallback — `B-16` (`TASK-015`)
+
+```text
++----------------------------------------------------------------------+
+| [B-16 WEBGL 2 REQUIRED]                                              |
+|                      WEBGL 2 REQUIRED                                |
+|  Ultimate Pingpong renders its 3D arena with WebGL 2. Enable         |
+|  hardware acceleration or open the game in a current version of      |
+|  Chrome, Edge, or Firefox, then try again.                           |
+|                       [ TRY AGAIN ]                                  |
++----------------------------------------------------------------------+
+
++----------------------------------------------------------------------+
+| [B-16 GRAPHICS INTERRUPTED — over any screen/modal]                  |
+|                GRAPHICS INTERRUPTED                                  |
+|  The browser lost the WebGL rendering context. The match is paused   |
+|  and resumes automatically as soon as rendering is restored.         |
+|                       [ RELOAD PAGE ]                                |
++----------------------------------------------------------------------+
+```
+
+- **Probe & fallback:** Three.js 0.187 requires WebGL 2. `probeWebGL2Support()` creates and releases a throwaway `webgl2` context before the Canvas mounts; if it fails (or the Canvas throws at startup, caught by `SceneErrorBoundary`), the `B-16` fallback replaces the scene/menu. `Try Again` re-probes and mounts the app when support returns — no refresh required.
+- **Context loss:** on `webglcontextlost` (`preventDefault` so restore is possible) store `contextLost` becomes true: `MatchSimulation` stops stepping, `MatchInput`/`DebugFlyInput`/audio are gated/suspended, a held Smash is released, and the alertdialog appears above all UI. On `webglcontextrestored` the overlay clears, Three.js re-initializes GL, and play resumes from the frozen tick; existing store pause state is preserved.
+- **Resize & device DPR:** the Canvas CSS size and drawing buffer follow the viewport (including very small collapsed viewports; aim raycasts skip zero-size rects); `AdaptiveDpr` reseeds its bounds when `devicePixelRatio` changes on resize. Input edge cases: pause keys ignore auto-repeat/modifier chords, `pointercancel` and pause/context-loss/debug-fly releases clear a held Smash, and `Shift` keyup is honored while paused. Storage failures (throwing `localStorage` getter, quota writes, corrupt payloads) fall back to defaults and settings still apply in memory.
+- **Accessibility:** the context-lost overlay is a modal `alertdialog` with `aria-labelledby`/`aria-describedby`; the fallback is a heading + explanatory copy + focused primary action; both use static styling under Reduced Motion and `prefers-contrast: more` borders/backgrounds.
 
 ### Camera Shots & Safety
 - **Default (`TASK-005A`, framed in `TASK-005`/`TASK-005B`):** `SIDE_ISO` — elevated side view from the −X side looking at the table center (camera `[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`). The table length reads roughly horizontally, both handleless rackets (angled slightly toward camera) and the golden timing flash stay unobstructed, and mouse aim rays are cast from this camera.
