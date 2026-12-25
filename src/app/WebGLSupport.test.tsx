@@ -40,6 +40,8 @@ describe('WebGL support UI (B-16)', () => {
     expect(dialog?.textContent).toContain('GRAPHICS INTERRUPTED');
     expect(dialog?.textContent).toContain('resumes automatically');
     expect(dialog?.textContent).toContain('Reload Page');
+    // TASK-016: the alertdialog takes focus on its primary action.
+    expect(document.activeElement?.textContent).toContain('Reload Page');
 
     useUiStore.getState().setContextLost(false);
     rerender(<ContextLostOverlay />);

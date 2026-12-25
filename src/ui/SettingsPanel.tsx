@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   useUiStore,
   type ArenaPalette,
@@ -13,6 +14,7 @@ import {
   RETICLE_SIZE_MAX,
   RETICLE_SIZE_MIN,
 } from '../persistence/storage';
+import { useFocusTrap } from './useFocusTrap';
 
 // [B-11] Settings panel — shared by the pause panel and the main menu.
 interface SettingsPanelProps {
@@ -20,6 +22,9 @@ interface SettingsPanelProps {
 }
 
 export function SettingsPanel({ onClose }: SettingsPanelProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  // TASK-016: trap focus only when rendered as its own modal (menu Settings).
+  useFocusTrap(sectionRef, Boolean(onClose));
   const masterVolume = useUiStore((state) => state.masterVolume);
   const sfxVolume = useUiStore((state) => state.sfxVolume);
   const reducedMotion = useUiStore((state) => state.reducedMotion);
@@ -49,6 +54,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
 
   return (
     <section
+      ref={sectionRef}
       className={onClose ? 'settings-panel settings-panel--modal' : 'settings-panel'}
       role={onClose ? 'dialog' : undefined}
       aria-modal={onClose ? true : undefined}
@@ -195,6 +201,10 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
           </select>
         </label>
       </div>
+      <p className="settings-note">
+        Starting AI, match length, and match format apply from the next round; the arena
+        palette applies immediately.
+      </p>
 
       <div className="settings-toggles">
         <label className="settings-toggle">

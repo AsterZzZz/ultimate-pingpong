@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFocusTrap } from './useFocusTrap';
 
 // [B-14] Controls, serve hint, and how-to-play
 interface ControlsHintProps {
@@ -7,6 +8,10 @@ interface ControlsHintProps {
 }
 
 export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+  // TASK-016: keep keyboard focus inside the How-to-Play dialog while open.
+  useFocusTrap(sectionRef, !compact && Boolean(onClose));
+
   useEffect(() => {
     if (compact || !onClose) {
       return;
@@ -32,6 +37,7 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
 
   return (
     <section
+      ref={sectionRef}
       className="controls-panel"
       role="dialog"
       aria-modal="true"
@@ -92,9 +98,10 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
       </dl>
 
       <p className="controls-panel__note">
-        First to 7 points wins. Serves are automatic and alternate every two points. Your
-        first rallies show a short coach hint strip that retires as you land each skill
-        (hide it in Settings, where you can also resize and restyle the reticle).
+        First to 7 points wins by default (match length, best-of-3 series, starting AI, and
+        arena palette are adjustable in Settings). Serves are automatic and alternate every
+        two points. Your first rallies show a short coach hint strip that retires as you land
+        each skill (hide it in Settings, where you can also resize and restyle the reticle).
       </p>
     </section>
   );

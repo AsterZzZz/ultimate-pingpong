@@ -1,4 +1,5 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useRef, type ReactNode } from 'react';
+import { useFocusTrap } from '../ui/useFocusTrap';
 import { useUiStore } from './store';
 
 /**
@@ -38,13 +39,17 @@ export function WebGLFallback({ onRetry }: { onRetry: () => void }) {
  * `webglcontextrestored`, which clears the flag and removes this overlay.
  */
 export function ContextLostOverlay() {
+  const sectionRef = useRef<HTMLElement>(null);
   const contextLost = useUiStore((state) => state.contextLost);
+  // TASK-016: the alertdialog owns keyboard focus while rendering is lost.
+  useFocusTrap(sectionRef, contextLost);
   if (!contextLost) {
     return null;
   }
   return (
     <div className="modal-backdrop context-lost-backdrop">
       <section
+        ref={sectionRef}
         className="match-modal context-lost"
         role="alertdialog"
         aria-modal="true"
@@ -64,6 +69,7 @@ export function ContextLostOverlay() {
             className="btn btn--primary"
             type="button"
             onClick={() => window.location.reload()}
+            autoFocus
           >
             Reload Page
           </button>

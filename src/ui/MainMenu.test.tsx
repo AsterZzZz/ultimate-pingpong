@@ -48,4 +48,20 @@ describe('MainMenu', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(container.querySelector('[role="dialog"]')).toBeNull();
   });
+
+  it('moves focus into modals and restores it to the opening button on close', () => {
+    const { getByText } = render(<MainMenu />);
+
+    const settingsButton = getByText('Settings');
+    fireEvent.click(settingsButton);
+    expect(document.activeElement?.textContent).toBe('Close');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(settingsButton);
+
+    const controlsButton = getByText('How to Play');
+    fireEvent.click(controlsButton);
+    expect(document.activeElement?.textContent).toBe('Close');
+    fireEvent.click(getByText('Close'));
+    expect(document.activeElement).toBe(controlsButton);
+  });
 });
