@@ -571,4 +571,40 @@ describe('PlayerHitController', () => {
       z: -1.25,
     });
   });
+
+  it('drives the rival side for online two-human play (TASK-028)', () => {
+    const engine = new MatchEngine({
+      seed: 42,
+      initialServer: 'player',
+      readyTicks: 1,
+      pointPauseTicks: 1,
+    });
+    const controller = new PlayerHitController({ side: 'rival', seed: 42 });
+    engine.step();
+    engine.drainEvents();
+
+    expect(controller.side).toBe('rival');
+    expect(controller.racket.side).toBe('rival');
+    expect(controller.racket.target.z).toBe(-TABLE.strikeZoneZ);
+    expect(controller.aim.z).toBeGreaterThan(0);
+    expect(controller.preferredMarker.z).toBeGreaterThan(0);
+
+    controller.update(engine);
+    const prediction = predictIntercept(engine.state.ball, 'rival');
+    expect(prediction).not.toBeNull();
+    const ideal = engine.state.tick + (prediction?.ticksUntil ?? 0) - RULES.swingLeadTicks;
+    // 6 ticks late → GOOD (PERFECT is ±5 ticks).
+    controller.queueCommand({ type: 'swingDown', atTick: ideal + 6 });
+
+    const result = runUntilResolved(engine, controller);
+    expect(result.resolution).toMatchObject({ outcome: 'hit', grade: 'GOOD' });
+    expect(result.hit).toMatchObject({
+      side: 'rival',
+      grade: 'GOOD',
+      tier: 'NORMAL',
+    });
+    expect(engine.state.racketHp.rival).toBe(100 - 4);
+    expect(engine.state.racketHp.player).toBe(100);
+    engine.drainEvents();
+  });
 });

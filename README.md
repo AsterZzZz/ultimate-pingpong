@@ -18,7 +18,8 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 - **Cinematic feedback** — real-millisecond Impact Director (freeze → burst → optional slow-motion), fullscreen monochrome impact frames with speed lines, pooled shards/shockwave/sparks, camera director (side-isometric base, impact close-ups, point orbit, menu showcase, ball-safe blending, capped shake), and a composite post-FX pass (grading, vignette, edge chromatic aberration, contact radial blur).
 - **Audio** — Web Audio graph with limiter, buses, ducking, pooled voices, and Smash charge riser. Master-provided MP3s own Smash, Perfect Return, and Perfect Counter; CC0 Freesound recordings cover paddle/bounces/net/shank/UI/score/win/lose/shatter, with deterministic synthesized fallbacks.
 - **Accessibility & comfort** — OS and in-game Reduced Motion, Timing Flash toggle, reticle style/size, Coach Hints toggle, Fog Distance, high-quality/low/auto presets with adaptive DPR, focus-trapped modals, visible focus rings, SR live score summary, and `prefers-contrast: more` overrides.
-- **Robust & local-first** — WebGL 2 probe with a fallback screen, context-loss overlay + auto-resume, graceful storage/input failure handling, no backend, no runtime network calls, and all assets bundled locally.
+- **Online 1v1 foundation (Act 2)** — self-hosted Node + `ws` authoritative 120 Hz room server (`server/`) with 6-character room codes, tick-stamped input validation/sequence dedupe/rate limits, 30 Hz compact snapshots + ordered event stream, shared pause, 25 s reconnect grace with token resume, forfeits, heartbeats, and room TTL; `src/net/protocol.ts` v1 protocol shared with the client. The browser lobby/client (`B-18`, `TASK-029`) is the next task; single-player remains fully offline.
+- **Robust & local-first** — WebGL 2 probe with a fallback screen, context-loss overlay + auto-resume, graceful storage/input failure handling, no backend for single-player, no runtime network calls, and all assets bundled locally.
 
 ## How to Play
 
@@ -77,9 +78,12 @@ npm run preview  # http://127.0.0.1:4173
 | Dev server (`http://127.0.0.1:5173`) | `npm run dev` | Vite dev server |
 | Lint | `npm run lint` | ESLint 10 |
 | Typecheck | `npm run typecheck` | TypeScript build check |
-| Unit tests | `npm test` | Vitest (jsdom), 425 tests across 52 files |
+| Unit tests | `npm test` | Vitest, 450 tests across 55 files (client jsdom + server node tests) |
 | Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
 | Production build | `npm run build` | Emits `dist/` with relative asset URLs (`base: './'`) |
+| Room server bundle | `npm run build:server` | Bundles `server/index.ts` → `dist-server/index.js` (Vite SSR build; `ws` external) |
+| Build client + server | `npm run build:all` | `npm run build && npm run build:server` |
+| Run room server | `npm run server` | Builds + runs Node room server on `HOST`/`PORT` (default `0.0.0.0:8787`; `ws://<host>:8787/ws`, `http://<host>:8787/health`); `npm run server:start` runs the existing bundle |
 | Preview build (`http://127.0.0.1:4173`) | `npm run preview` | Vite preview server |
 
 ## Testing & Quality
@@ -87,6 +91,7 @@ npm run preview  # http://127.0.0.1:4173
 - **Deterministic simulation/AI regression** (`src/game/regression.test.ts`): golden scripted full-match event digest for seed `20261225` (`55fa51a3`, including racket HP/break events), rerun determinism, seed divergence, per-frame adaptive bounds/step/profile consistency, finite-state invariants, and engine fault-path integration for `net`, `out`, `own_half`, and `second_bounce`. Update the golden digest only for deliberate simulation tuning changes.
 - **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, racket HP durability/break rules (`racketHp.ts`), adaptive AI — no React, Three.js, DOM, or wall-clock imports.
 - **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, racket HP bar layout/slosh helpers, HP feedback plans/shatter FX counts, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
+- **Multiplayer protocol/server tests** (`src/net/protocol.test.ts`, `server/roomManager.test.ts`, `server/wsServer.test.ts`): message validation and room-code generation, lobby lifecycle, 30 Hz snapshots + ordered events, aim/tick authority, sequence dedupe/rate limits, a deterministic two-client scripted first-to-7 match, pause/rematch, reconnect/grace-expiry forfeit, leave forfeit, heartbeat/TTL cleanup, and a second scripted match over real localhost WebSockets plus `/health`.
 - **Accessibility audit**: focus-trapped modals (`src/ui/useFocusTrap.ts`), focus restoration to menu triggers, static Reduced Motion/focus/contrast CSS audit (`src/app/accessibilityAudit.test.ts`).
 - **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors. Verified 9/9 at the local production preview and 9/9 from a simulated `/ultimate-pingpong/` sub-path.
 - **CI (GitHub Actions):** the Pages workflow runs `npm ci`, lint, typecheck, all tests, and the production build on pushes to `main`, then deploys to GitHub Pages (verified live; see Deployment).
@@ -108,11 +113,13 @@ src/
                 CameraRig/cameraDirector/freeFlyCamera, textures, toon, performance
   ui/           MainMenu, MatchOverlay, ScoreHud, AiIntensityMeter, TimingGauge, ReadyCue, CoachHint,
                 ControlsHint, ImpactCallout, PausePanel, SettingsPanel, MatchResult, DebugFlyOverlay, useFocusTrap
+  net/          protocol.ts — shared v1 online protocol, validation, room codes, snapshot helpers
   audio/        AudioManager (Web Audio graph, samples, fallbacks), synth (procedural recipes)
   persistence/  Versioned localStorage settings + records with validation/fallbacks
   assets/       Bundled local audio recordings (logged in docs/ASSETS.md)
-scripts/        smoke.mjs — production browser smoke runner
-docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS
+server/         Authoritative Node + ws room server at 120 Hz: roomManager.ts, wsServer.ts, index.ts + tests
+scripts/        smoke.mjs — production browser smoke runner; build-server.mjs — room-server bundle
+docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS, SELF_HOSTING (TASK-030)
 ```
 
 - **Single source of truth:** [`docs/SPEC_AND_LAYOUT.md`](docs/SPEC_AND_LAYOUT.md) (spec, diagrams, Block IDs) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (modules, invariants, task history).

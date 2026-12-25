@@ -12,6 +12,7 @@ import {
   setRacketTarget,
   stepRacket,
 } from './racket';
+import { otherSide } from './rules';
 import { gradeTiming, smashPowerFromCharge } from './timing';
 import { RACKET, RULES, SIMULATION } from './tuning';
 import type {
@@ -21,6 +22,7 @@ import type {
   PlayerCommand,
   RacketState,
   ShotType,
+  Side,
   TimingGrade,
   Vec2,
   Vec3,
@@ -54,6 +56,11 @@ export interface PlayerControllerOptions {
   autoPosition?: boolean;
   /** Seed for the deterministic per-turn preferred-marker placement. */
   seed?: number;
+  /**
+   * Which side this human controller drives (default `player`).
+   * `TASK-028` uses `rival` for the second human in online 1v1.
+   */
+  side?: Side;
 }
 
 const DEFAULT_AIM: Vec2 = { x: 0, z: -0.8 };
@@ -73,8 +80,9 @@ const DEFAULT_AIM: Vec2 = { x: 0, z: -0.8 };
  * Call `update(engine)` once per fixed tick, immediately after `engine.step()`.
  */
 export class PlayerHitController {
+  readonly side: Side;
   readonly racket: RacketState;
-  /** Current preferred marker target on the rival half (moves each turn). */
+  /** Current preferred marker target on the opponent's half (moves each turn). */
   readonly preferredMarker: Vec2;
   aim: Vec2;
   private readonly autoPosition: boolean;
@@ -101,11 +109,16 @@ export class PlayerHitController {
   private readonly remainingCommands: TickCommand[] = [];
 
   constructor(options: PlayerControllerOptions = {}) {
-    this.racket = createRacket('player');
+    this.side = options.side ?? 'player';
+    this.racket = createRacket(this.side);
     this.autoPosition = options.autoPosition ?? true;
-    this.aim = clampAimTarget('player', options.aim ?? DEFAULT_AIM);
+    this.aim = clampAimTarget(this.side, options.aim ?? DEFAULT_AIM);
     this.markerSeed = options.seed ?? 1;
-    this.preferredMarker = getPreferredMarkerTarget(this.markerSeed, 0);
+    const initialMarker = getPreferredMarkerTarget(this.markerSeed, 0);
+    if (this.side === 'rival') {
+      initialMarker.z = -initialMarker.z;
+    }
+    this.preferredMarker = initialMarker;
   }
 
   /** Predicted physical contact tick for the current incoming ball. */
@@ -139,7 +152,7 @@ export class PlayerHitController {
   }
 
   setAim(target: Vec2): void {
-    this.aim = clampAimTarget('player', target);
+    this.aim = clampAimTarget(this.side, target);
   }
 
   queueCommand(command: PlayerCommand): void {
@@ -172,11 +185,12 @@ export class PlayerHitController {
         this.markerTurn += 1;
         const nextMarker = getPreferredMarkerTarget(this.markerSeed, this.markerTurn);
         this.preferredMarker.x = nextMarker.x;
-        this.preferredMarker.z = nextMarker.z;
+        this.preferredMarker.z =
+          this.side === 'player' ? nextMarker.z : -nextMarker.z;
       }
 
       if (this.contactTick === null) {
-        const prediction = predictIntercept(state.ball, 'player');
+        const prediction = predictIntercept(state.ball, this.side);
         if (prediction) {
           this.contactTick = state.tick + prediction.ticksUntil;
           this.swingTick = this.contactTick - RULES.swingLeadTicks;
@@ -242,7 +256,7 @@ export class PlayerHitController {
     return (
       state.phase === 'rally' &&
       state.ball.live &&
-      state.ball.lastHitter === 'rival'
+      state.ball.lastHitter === otherSide(this.side)
     );
   }
 
@@ -375,7 +389,7 @@ export class PlayerHitController {
     this.racket.swing = 'strike';
 
     if (!attempt || grade === 'MISS') {
-      const mishit = engine.applyMishit('player');
+      const mishit = engine.applyMishit(this.side);
       this.startFollowThrough();
       result.hit = mishit;
       result.resolution = {
@@ -406,7 +420,7 @@ export class PlayerHitController {
     }
 
     const hit = engine.applyHit({
-      side: 'player',
+      side: this.side,
       aimTarget: this.aim,
       shot,
       grade,
