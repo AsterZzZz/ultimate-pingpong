@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { AI, AUDIO, RULES } from '../game/tuning';
+import { clampRacketHp } from '../game/racketHp';
+import { AI, AUDIO, RACKET_HP, RULES } from '../game/tuning';
 import {
   FOG_DISTANCE_MAX,
   FOG_DISTANCE_MIN,
@@ -18,7 +19,13 @@ import {
   type ReticleStyle,
   type StartingAiLevel,
 } from '../persistence/storage';
-import type { ImpactTier, MatchPhase, PointResult } from '../game/types';
+import type {
+  ImpactTier,
+  MatchPhase,
+  PointResult,
+  RacketBreakEvent,
+  RacketHpEvent,
+} from '../game/types';
 import { createOnboardingState, type OnboardingState } from './onboarding';
 
 export type AppScreen = 'menu' | 'match';
@@ -39,6 +46,24 @@ export interface ImpactCalloutState {
   side: Side;
 }
 
+/**
+ * Event-driven HP presentation counters for B-17 (`TASK-026`). Each category
+ * has its own monotonic sequence so a frame containing both a heal and a
+ * damage event (e.g. PERFECT Smash) never loses either cue.
+ */
+export interface RacketHpFxState {
+  heals: number;
+  damages: number;
+  breaks: number;
+  resets: number;
+  lastHeal: number;
+  lastDamage: number;
+}
+
+export function createRacketHpFxState(): RacketHpFxState {
+  return { heals: 0, damages: 0, breaks: 0, resets: 0, lastHeal: 0, lastDamage: 0 };
+}
+
 export interface MatchUiSnapshot {
   phase: MatchPhase;
   playerScore: number;
@@ -53,6 +78,9 @@ export interface MatchUiSnapshot {
   perfectCounters: number;
   smashes: number;
   onboarding: OnboardingState;
+  /** TASK-026: live racket HP (0–100) for the B-17 bars + SR summary. */
+  playerHp: number;
+  rivalHp: number;
 }
 
 export interface MatchResultSummary {
@@ -71,6 +99,8 @@ export interface UiState extends MatchUiSnapshot {
   paused: boolean;
   pointsToWin: number;
   showControls: boolean;
+  playerHpFx: RacketHpFxState;
+  rivalHpFx: RacketHpFxState;
   masterVolume: number;
   sfxVolume: number;
   reducedMotion: boolean;
@@ -122,6 +152,7 @@ export interface UiState extends MatchUiSnapshot {
   setMatchLength: (value: MatchLength) => void;
   setMatchFormat: (value: MatchFormat) => void;
   recordMatchResult: (result: MatchResultSummary) => void;
+  recordRacketHpEvent: (event: RacketHpEvent | RacketBreakEvent) => void;
   togglePause: () => void;
   setContextLost: (lost: boolean) => void;
   setDebugFly: (enabled: boolean) => void;
@@ -151,6 +182,10 @@ export function createInitialUiState() {
     perfectCounters: 0,
     smashes: 0,
     onboarding: createOnboardingState(),
+    playerHp: RACKET_HP.maxHp,
+    rivalHp: RACKET_HP.maxHp,
+    playerHpFx: createRacketHpFxState(),
+    rivalHpFx: createRacketHpFxState(),
     showControls: false,
     masterVolume: AUDIO.defaults.masterVolume,
     sfxVolume: AUDIO.defaults.sfxVolume,
@@ -463,6 +498,42 @@ export const useUiStore = create<UiState>((set, get) => ({
       wins,
     });
   },
+  recordRacketHpEvent: (event) =>
+    set((state) => {
+      if (event.type === 'racketBreak') {
+        const nextFx = {
+          ...(event.side === 'player' ? state.playerHpFx : state.rivalHpFx),
+          breaks: (event.side === 'player' ? state.playerHpFx.breaks : state.rivalHpFx.breaks) + 1,
+        };
+        return event.side === 'player'
+          ? { playerHpFx: nextFx }
+          : { rivalHpFx: nextFx };
+      }
+
+      const currentFx = event.side === 'player' ? state.playerHpFx : state.rivalHpFx;
+      const hp = clampRacketHp(event.hp);
+      let nextFx = currentFx;
+      if (event.cause === 'perfect') {
+        nextFx = {
+          ...currentFx,
+          heals: currentFx.heals + 1,
+          lastHeal: Math.max(0, event.delta),
+        };
+      } else if (event.cause === 'break_reset' || event.cause === 'round_reset') {
+        if (event.delta > 0) {
+          nextFx = { ...currentFx, resets: currentFx.resets + 1 };
+        }
+      } else if (event.delta < 0) {
+        nextFx = {
+          ...currentFx,
+          damages: currentFx.damages + 1,
+          lastDamage: -event.delta,
+        };
+      }
+      return event.side === 'player'
+        ? { playerHp: hp, playerHpFx: nextFx }
+        : { rivalHp: hp, rivalHpFx: nextFx };
+    }),
   togglePause: () =>
     set((state) => {
       if (state.debugFly) {

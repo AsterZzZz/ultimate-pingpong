@@ -12,6 +12,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 - **Aim & preferred spot** — the reticle moves on the rival half; a small gold diamond relocates to a new spot each turn. Hitting with the reticle on it makes the rival 5–10% more likely to miss the next return.
 - **Smash & Perfect Counter** — hold to pull the racket back and charge a Smash; returning an incoming rival Smash with PERFECT timing is a cinematic Perfect Counter. The rival telegraphs its Smash with a pulsing red hex aura and a comet-trailed ball.
 - **Adaptive rival AI** — deterministic, seeded AI with reaction delay, noisy perception, corner aim bias, and bounded point-end difficulty adaptation (D 0.15–0.95) shown on the live intensity meter.
+- **Racket HP durability** — both rackets have 100 HP: PERFECT contacts heal +8, GOOD −4, EARLY/LATE −8, shanks and missed returns −12, and Smash contact costs −6 extra. At 0 HP the racket shatters and the opponent wins the point; a fresh racket starts the next point. Two billboarded blood-vial bars (`B-17`) track beside the rackets with sloshing fill, bubbles, HP ticks, low-HP cracks, heal ripples, damage jolts, shard shatter, and refill sweeps; HP is also announced in the screen-reader live score summary.
 - **Optional variants** — starting AI intensity (Rookie 25% / Balanced 45% / Veteran 70% / Legend 90%), match length (first to 5/7/11), best-of-3 series with round results and Next Round, and alternate arena palettes (Nordic Classic / Violet Dusk / Ember Dawn).
 - **Nordic "giants' world"** — elevated grass terrain to the horizon, jagged grass-to-snow mountains, a cel lake with a detailed longship, a viking village with stone chimneys, torch towers, dirt path, pine forests, wind-sway clutter, drifting leaves/dust motes, god-ray shafts, and a deterministic 300 s sun/moon cycle with warm firelit nights, stars, and aurora.
 - **Cinematic feedback** — real-millisecond Impact Director (freeze → burst → optional slow-motion), fullscreen monochrome impact frames with speed lines, pooled shards/shockwave/sparks, camera director (side-isometric base, impact close-ups, point orbit, menu showcase, ball-safe blending, capped shake), and a composite post-FX pass (grading, vignette, edge chromatic aberration, contact radial blur).
@@ -30,6 +31,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 | F3 or Backquote | Debug free-fly camera (development builds): WASD + mouse look, Space/E up, C/Q down, Shift boost, Esc/F3 exit |
 
 - Default match: first to 7 points, automatic serve alternating every 2 points, one bounce on the receiver's side before returning.
+- Both rackets have 100 HP: PERFECT contact heals +8 (capped at 100), GOOD −4, EARLY/LATE −8, a shank or missed return −12, and valid Smash contact costs −6 extra (a PERFECT Smash nets +2 below the cap). At 0 HP the racket shatters and the opponent immediately wins the point; HP carries between points and resets at a new round/match.
 - If the ball meets your racket hitbox with bad or no timing, it shanks into the net or your own half. If your aim pulled the racket out of reach, the ball passes untouched.
 - A PERFECT Return against an incoming rival Smash is a **Perfect Counter** (140 ms slow-motion).
 - In a best-of-3 series, first to 2 round wins takes the series; local records update when the series is decided.
@@ -44,7 +46,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 | Reticle Size / Style | 60–160% · Minimal / Bold | Minimal is the clean default; Bold adds ink backing, ticks, and a gold lock ring |
 | Fog Distance | 65–135% | Scales the base near 11 / far 40 fog live |
 | Coach Hints | On / Off | First-rally hints: timing → marker → Smash |
-| Reduced Motion | On / Off (plus OS preference) | Freezes/hides motion, shake, cutaways, swirls; keeps play cues functional |
+| Reduced Motion | On / Off (plus OS preference) | Freezes/hides motion, shake, cutaways, swirls, bar slosh/bubbles; keeps play cues functional |
 | Timing Flash | On / Off | Hides the gold/red timing cue and timing gauge |
 | Quality | Auto / Low / High | Unified presets (textures, wind, god rays, post-FX taps, MSAA, DPR bounds, adaptive DPR) |
 | Starting AI | Rookie 25% / Balanced 45% / Veteran 70% / Legend 90% | Adaptive difficulty starts from the selected scalar (applies next round) |
@@ -75,19 +77,19 @@ npm run preview  # http://127.0.0.1:4173
 | Dev server (`http://127.0.0.1:5173`) | `npm run dev` | Vite dev server |
 | Lint | `npm run lint` | ESLint 10 |
 | Typecheck | `npm run typecheck` | TypeScript build check |
-| Unit tests | `npm test` | Vitest (jsdom), 376 tests across 48 files |
+| Unit tests | `npm test` | Vitest (jsdom), 411 tests across 50 files |
 | Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
 | Production build | `npm run build` | Emits `dist/` with relative asset URLs (`base: './'`) |
 | Preview build (`http://127.0.0.1:4173`) | `npm run preview` | Vite preview server |
 
 ## Testing & Quality
 
-- **Deterministic simulation/AI regression** (`src/game/regression.test.ts`): golden scripted full-match event digest for seed `20261225` (`bea7f254`), rerun determinism, seed divergence, per-frame adaptive bounds/step/profile consistency, finite-state invariants, and engine fault-path integration for `net`, `out`, `own_half`, and `second_bounce`. Update the golden digest only for deliberate simulation tuning changes.
-- **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, adaptive AI — no React, Three.js, DOM, or wall-clock imports.
-- **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
+- **Deterministic simulation/AI regression** (`src/game/regression.test.ts`): golden scripted full-match event digest for seed `20261225` (`55fa51a3`, including racket HP/break events), rerun determinism, seed divergence, per-frame adaptive bounds/step/profile consistency, finite-state invariants, and engine fault-path integration for `net`, `out`, `own_half`, and `second_bounce`. Update the golden digest only for deliberate simulation tuning changes.
+- **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, racket HP durability/break rules (`racketHp.ts`), adaptive AI — no React, Three.js, DOM, or wall-clock imports.
+- **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, racket HP bar layout/slosh helpers, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
 - **Accessibility audit**: focus-trapped modals (`src/ui/useFocusTrap.ts`), focus restoration to menu triggers, static Reduced Motion/focus/contrast CSS audit (`src/app/accessibilityAudit.test.ts`).
 - **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors. Verified 9/9 at the local production preview and 9/9 from a simulated `/ultimate-pingpong/` sub-path.
-- **CI (GitHub Actions):** the Pages workflow ran `npm ci`, lint, typecheck, all tests, and the production build successfully on `main`; only the Pages deploy step is pending Pages availability (see Deployment).
+- **CI (GitHub Actions):** the Pages workflow runs `npm ci`, lint, typecheck, all tests, and the production build on pushes to `main`, then deploys to GitHub Pages (verified live; see Deployment).
 
 ## Tech Stack & Architecture
 
@@ -95,14 +97,14 @@ React 19 · React Three Fiber 9 · Three.js 0.187 · `postprocessing` 6 · TypeS
 
 ```text
 src/
-  game/         Pure deterministic simulation: engine, physics, rules, racket, shot,
+  game/         Pure deterministic simulation: engine, physics, rules, racket, racketHp, shot,
                 prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng, tuning
   app/          App shell, MatchSimulation, MatchInput, MatchScene, store, timeController (ImpactDirector),
                 debugBridge, DebugFlyInput, onboarding, matchStats, timingGauge, AudioController,
                 WebGLSupport/WebGLContextGuard/webglCapability, AdaptiveDpr, Effects, TimingFlash
   render/       Arena, NordicWorld, dayNight, nordicLayout/nordicGeometry/nordicShaders, Ball, CometTrail,
-                rackets, AimReticle, PreferredAimMarker, WindAmbient, GodRays, PostFX, ImpactLayer,
-                CameraRig/cameraDirector/freeFlyCamera, textures, toon, performance
+                rackets, RacketHealthBar/racketHealthBarStyle, AimReticle, PreferredAimMarker, WindAmbient,
+                GodRays, PostFX, ImpactLayer, CameraRig/cameraDirector/freeFlyCamera, textures, toon, performance
   ui/           MainMenu, MatchOverlay, ScoreHud, AiIntensityMeter, TimingGauge, ReadyCue, CoachHint,
                 ControlsHint, ImpactCallout, PausePanel, SettingsPanel, MatchResult, DebugFlyOverlay, useFocusTrap
   audio/        AudioManager (Web Audio graph, samples, fallbacks), synth (procedural recipes)
@@ -123,7 +125,7 @@ docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS
 - **Local production check:** `npm run build && npm run preview` → `http://127.0.0.1:4173`; verify with `npm run smoke` (9/9 checks). The same build was also verified (9/9) from a temporary static server mounted at `/ultimate-pingpong/` to simulate the Pages sub-path.
 - **Deployed runtime check:** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (expects 9/9 and zero console/page/request errors).
 - **Note:** the repository is now public, so the three Master-provided MP3s are publicly hosted; `docs/ASSETS.md` still records their licensing as unspecified for Master confirmation. No paid services are used.
-- **Release:** package version `1.0.1`; tags `v1.0.0` (initial release) and `v1.0.1` (Act 2 `TASK-025` racket HP core, 2026-12-25) on `main` (release notes in `docs/CHANGELOG.md`).
+- **Release:** package version `1.0.1`; tags `v1.0.0` (initial release) and `v1.0.1` (Act 2 `TASK-025` racket HP core, 2026-12-25; Act 2 follow-up tasks continue on `main` under the same package version per Master's tagging instruction) (release notes in `docs/CHANGELOG.md`).
 
 ## Assets & Licensing
 

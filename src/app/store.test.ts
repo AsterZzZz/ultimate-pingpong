@@ -139,6 +139,8 @@ describe('ui store', () => {
       perfectCounters: 1,
       smashes: 4,
       onboarding: { playerReturns: 2, markerHits: 1, smashes: 0 },
+      playerHp: 84,
+      rivalHp: 100,
     });
 
     const state = useUiStore.getState();
@@ -155,7 +157,116 @@ describe('ui store', () => {
     expect(state.perfectCounters).toBe(1);
     expect(state.smashes).toBe(4);
     expect(state.onboarding).toEqual({ playerReturns: 2, markerHits: 1, smashes: 0 });
+    expect(state.playerHp).toBe(84);
+    expect(state.rivalHp).toBe(100);
     expect(state.lastPoint?.reason).toBe('floor');
+  });
+
+  it('tracks racket HP and event-driven B-17 feedback counters (TASK-026)', () => {
+    useUiStore.getState().startMatch();
+    expect(useUiStore.getState().playerHp).toBe(100);
+    expect(useUiStore.getState().rivalHp).toBe(100);
+
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketHp',
+      side: 'player',
+      hp: 92,
+      delta: -8,
+      cause: 'early_late',
+      tick: 10,
+    });
+    let state = useUiStore.getState();
+    expect(state.playerHp).toBe(92);
+    expect(state.playerHpFx).toMatchObject({ damages: 1, lastDamage: 8, heals: 0 });
+
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketHp',
+      side: 'player',
+      hp: 100,
+      delta: 8,
+      cause: 'perfect',
+      tick: 11,
+    });
+    state = useUiStore.getState();
+    expect(state.playerHp).toBe(100);
+    expect(state.playerHpFx).toMatchObject({ heals: 1, lastHeal: 8, damages: 1 });
+
+    // PERFECT at full HP still emits a heal cue with delta 0.
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketHp',
+      side: 'player',
+      hp: 100,
+      delta: 0,
+      cause: 'perfect',
+      tick: 12,
+    });
+    expect(useUiStore.getState().playerHpFx.heals).toBe(2);
+
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketHp',
+      side: 'rival',
+      hp: 94,
+      delta: -6,
+      cause: 'smash_cost',
+      tick: 13,
+    });
+    state = useUiStore.getState();
+    expect(state.rivalHp).toBe(94);
+    expect(state.rivalHpFx).toMatchObject({ damages: 1, lastDamage: 6 });
+
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketHp',
+      side: 'rival',
+      hp: 0,
+      delta: -94,
+      cause: 'shank',
+      tick: 14,
+    });
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketBreak',
+      side: 'rival',
+      tick: 14,
+      cause: 'shank',
+    });
+    state = useUiStore.getState();
+    expect(state.rivalHp).toBe(0);
+    expect(state.rivalHpFx).toMatchObject({ damages: 2, breaks: 1 });
+
+    // Round reset with delta 0 does not fire a refill cue; a real refill does.
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketHp',
+      side: 'player',
+      hp: 100,
+      delta: 0,
+      cause: 'round_reset',
+      tick: 15,
+    });
+    expect(useUiStore.getState().playerHpFx.resets).toBe(0);
+    useUiStore.getState().recordRacketHpEvent({
+      type: 'racketHp',
+      side: 'rival',
+      hp: 100,
+      delta: 100,
+      cause: 'break_reset',
+      tick: 16,
+    });
+    state = useUiStore.getState();
+    expect(state.rivalHp).toBe(100);
+    expect(state.rivalHpFx.resets).toBe(1);
+
+    // A new match restarts HP and feedback counters.
+    useUiStore.getState().startMatch();
+    state = useUiStore.getState();
+    expect(state.playerHp).toBe(100);
+    expect(state.rivalHp).toBe(100);
+    expect(state.playerHpFx).toEqual({
+      heals: 0,
+      damages: 0,
+      breaks: 0,
+      resets: 0,
+      lastHeal: 0,
+      lastDamage: 0,
+    });
   });
 
   it('resets first-rally onboarding progress on a new match or menu return', () => {
