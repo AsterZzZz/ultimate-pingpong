@@ -88,6 +88,10 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
           <dd>Watch for the rival's red aura before a Smash, then return that RIVAL SMASH with PERFECT timing.</dd>
         </div>
         <div>
+          <dt>Racket HP</dt>
+          <dd>Both rackets have 100 HP — shown on the blood vials beside each racket. PERFECT contact heals +8 (capped at 100), GOOD −4, EARLY/LATE −8, a shank or missed return −12, and valid Smash contact costs −6 extra (a PERFECT Smash nets +2). At 0 HP the racket shatters and the opponent wins the point; a fresh 100 HP racket starts the next point, while HP otherwise carries between points.</dd>
+        </div>
+        <div>
           <dt>Esc / P</dt>
           <dd>Pause the match. Losing window focus also pauses automatically.</dd>
         </div>
@@ -101,7 +105,8 @@ export function ControlsHint({ compact = false, onClose }: ControlsHintProps) {
         First to 7 points wins by default (match length, best-of-3 series, starting AI, and
         arena palette are adjustable in Settings). Serves are automatic and alternate every
         two points. Your first rallies show a short coach hint strip that retires as you land
-        each skill (hide it in Settings, where you can also resize and restyle the reticle).
+        each skill, including a reminder that a shattered racket costs the point (hide hints
+        in Settings, where you can also resize and restyle the reticle).
       </p>
     </section>
   );

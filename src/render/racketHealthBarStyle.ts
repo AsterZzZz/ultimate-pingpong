@@ -1,3 +1,4 @@
+import { RACKET_HP_WARNING } from '../game/tuning';
 import type { Side } from '../game/types';
 import type { QualitySetting } from '../persistence/storage';
 
@@ -23,7 +24,7 @@ export const RACKET_BAR = {
   maxDeltaSeconds: 0.05,
   followSubstepSeconds: 1 / 60,
   /** Low-HP warning begins at or below this value. */
-  lowHpThreshold: 30,
+  lowHpThreshold: RACKET_HP_WARNING,
   lowHpCrackMin: 0.35,
   /** Visual transition durations (real ms). */
   healDurationMs: 620,

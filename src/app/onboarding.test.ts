@@ -31,6 +31,7 @@ describe('first-rally onboarding', () => {
       playerReturns: 0,
       markerHits: 0,
       smashes: 0,
+      hpLearned: false,
     });
   });
 
@@ -43,28 +44,116 @@ describe('first-rally onboarding', () => {
     expect(recordOnboardingEvent(initial, makeHit({ grade: 'MISS' }))).toBe(initial);
 
     const first = recordOnboardingEvent(initial, makeHit());
-    expect(first).toEqual({ playerReturns: 1, markerHits: 0, smashes: 0 });
+    expect(first).toEqual({
+      playerReturns: 1,
+      markerHits: 0,
+      smashes: 0,
+      hpLearned: false,
+    });
 
     const marker = recordOnboardingEvent(
       first,
       makeHit({ aimPrecision: 0.8, tier: 'SMASH' }),
     );
-    expect(marker).toEqual({ playerReturns: 2, markerHits: 1, smashes: 1 });
-    expect(first).toEqual({ playerReturns: 1, markerHits: 0, smashes: 0 });
+    expect(marker).toEqual({
+      playerReturns: 2,
+      markerHits: 1,
+      smashes: 1,
+      hpLearned: false,
+    });
+    expect(first).toEqual({
+      playerReturns: 1,
+      markerHits: 0,
+      smashes: 0,
+      hpLearned: false,
+    });
   });
 
-  it('walks timing -> marker -> smash and then retires', () => {
+  it('retires the HP hint on a player PERFECT heal or racket break (TASK-027)', () => {
+    const initial = createOnboardingState();
+    const rivalHeal: GameEvent = {
+      type: 'racketHp',
+      side: 'rival',
+      hp: 100,
+      delta: 8,
+      cause: 'perfect',
+      tick: 10,
+    };
+    expect(recordOnboardingEvent(initial, rivalHeal)).toBe(initial);
+
+    const playerDamage: GameEvent = {
+      type: 'racketHp',
+      side: 'player',
+      hp: 92,
+      delta: -8,
+      cause: 'early_late',
+      tick: 11,
+    };
+    expect(recordOnboardingEvent(initial, playerDamage)).toBe(initial);
+
+    const perfectHeal: GameEvent = {
+      type: 'racketHp',
+      side: 'player',
+      hp: 100,
+      delta: 8,
+      cause: 'perfect',
+      tick: 12,
+    };
+    expect(recordOnboardingEvent(initial, perfectHeal).hpLearned).toBe(true);
+
+    const broke: GameEvent = {
+      type: 'racketBreak',
+      side: 'player',
+      tick: 13,
+      cause: 'shank',
+    };
+    expect(recordOnboardingEvent(initial, broke).hpLearned).toBe(true);
+    const rivalBroke: GameEvent = {
+      type: 'racketBreak',
+      side: 'rival',
+      tick: 14,
+      cause: 'good',
+    };
+    expect(recordOnboardingEvent(initial, rivalBroke)).toBe(initial);
+  });
+
+  it('walks timing -> marker -> smash -> hp and then retires', () => {
     const context = { phase: 'rally' as const, playerScore: 0, rivalScore: 0 };
     const initial = createOnboardingState();
     expect(getCoachHint(initial, context)).toEqual(COACH_HINTS.timing);
 
-    const returned = { playerReturns: 1, markerHits: 0, smashes: 0 };
+    const returned = {
+      playerReturns: 1,
+      markerHits: 0,
+      smashes: 0,
+      hpLearned: false,
+    };
     expect(getCoachHint(returned, context)).toEqual(COACH_HINTS.marker);
 
-    const marked = { playerReturns: 1, markerHits: 1, smashes: 0 };
+    const marked = {
+      playerReturns: 1,
+      markerHits: 1,
+      smashes: 0,
+      hpLearned: false,
+    };
     expect(getCoachHint(marked, context)).toEqual(COACH_HINTS.smash);
 
-    const complete = { playerReturns: 2, markerHits: 1, smashes: 1 };
+    const smashed = {
+      playerReturns: 2,
+      markerHits: 1,
+      smashes: 1,
+      hpLearned: false,
+    };
+    expect(getCoachHint(smashed, context)).toEqual(COACH_HINTS.hp);
+    expect(COACH_HINTS.hp.text).toContain('100 HP');
+    expect(COACH_HINTS.hp.text).toContain('0 HP');
+
+    const complete = {
+      playerReturns: 2,
+      markerHits: 1,
+      smashes: 1,
+      hpLearned: true,
+    };
     expect(getCoachHint(complete, context)).toBeNull();
   });
 

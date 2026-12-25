@@ -12,7 +12,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 - **Aim & preferred spot** — the reticle moves on the rival half; a small gold diamond relocates to a new spot each turn. Hitting with the reticle on it makes the rival 5–10% more likely to miss the next return.
 - **Smash & Perfect Counter** — hold to pull the racket back and charge a Smash; returning an incoming rival Smash with PERFECT timing is a cinematic Perfect Counter. The rival telegraphs its Smash with a pulsing red hex aura and a comet-trailed ball.
 - **Adaptive rival AI** — deterministic, seeded AI with reaction delay, noisy perception, corner aim bias, and bounded point-end difficulty adaptation (D 0.15–0.95) shown on the live intensity meter.
-- **Racket HP durability** — both rackets have 100 HP: PERFECT contacts heal +8, GOOD −4, EARLY/LATE −8, shanks and missed returns −12, and Smash contact costs −6 extra. At 0 HP the racket shatters and the opponent wins the point; a fresh racket starts the next point. Two billboarded blood-vial bars (`B-17`) track beside the rackets with sloshing fill, bubbles, HP ticks, low-HP cracks, heal ripples, damage jolts, shard shatter, and refill sweeps; HP is also announced in the screen-reader live score summary.
+- **Racket HP durability** — both rackets have 100 HP: PERFECT contacts heal +8, GOOD −4, EARLY/LATE −8, shanks and missed returns −12, and Smash contact costs −6 extra. At 0 HP the racket shatters and the opponent wins the point; a fresh racket starts the next point. Two billboarded blood-vial bars (`B-17`) track beside the rackets with sloshing fill, bubbles, HP ticks, low-HP cracks, heal ripples, damage jolts, shard shatter, and refill sweeps; `RACKET BROKE!` / `+HP` / `−HP` / `RACKET LOW!` cues, pooled shatter debris/splash FX, dedicated heal/drain/shatter SFX, coach/How-to-Play HP guidance, and screen-reader HP/break announcements complete the loop.
 - **Optional variants** — starting AI intensity (Rookie 25% / Balanced 45% / Veteran 70% / Legend 90%), match length (first to 5/7/11), best-of-3 series with round results and Next Round, and alternate arena palettes (Nordic Classic / Violet Dusk / Ember Dawn).
 - **Nordic "giants' world"** — elevated grass terrain to the horizon, jagged grass-to-snow mountains, a cel lake with a detailed longship, a viking village with stone chimneys, torch towers, dirt path, pine forests, wind-sway clutter, drifting leaves/dust motes, god-ray shafts, and a deterministic 300 s sun/moon cycle with warm firelit nights, stars, and aurora.
 - **Cinematic feedback** — real-millisecond Impact Director (freeze → burst → optional slow-motion), fullscreen monochrome impact frames with speed lines, pooled shards/shockwave/sparks, camera director (side-isometric base, impact close-ups, point orbit, menu showcase, ball-safe blending, capped shake), and a composite post-FX pass (grading, vignette, edge chromatic aberration, contact radial blur).
@@ -77,7 +77,7 @@ npm run preview  # http://127.0.0.1:4173
 | Dev server (`http://127.0.0.1:5173`) | `npm run dev` | Vite dev server |
 | Lint | `npm run lint` | ESLint 10 |
 | Typecheck | `npm run typecheck` | TypeScript build check |
-| Unit tests | `npm test` | Vitest (jsdom), 411 tests across 50 files |
+| Unit tests | `npm test` | Vitest (jsdom), 425 tests across 52 files |
 | Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
 | Production build | `npm run build` | Emits `dist/` with relative asset URLs (`base: './'`) |
 | Preview build (`http://127.0.0.1:4173`) | `npm run preview` | Vite preview server |
@@ -86,7 +86,7 @@ npm run preview  # http://127.0.0.1:4173
 
 - **Deterministic simulation/AI regression** (`src/game/regression.test.ts`): golden scripted full-match event digest for seed `20261225` (`55fa51a3`, including racket HP/break events), rerun determinism, seed divergence, per-frame adaptive bounds/step/profile consistency, finite-state invariants, and engine fault-path integration for `net`, `out`, `own_half`, and `second_bounce`. Update the golden digest only for deliberate simulation tuning changes.
 - **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, racket HP durability/break rules (`racketHp.ts`), adaptive AI — no React, Three.js, DOM, or wall-clock imports.
-- **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, racket HP bar layout/slosh helpers, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
+- **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, racket HP bar layout/slosh helpers, HP feedback plans/shatter FX counts, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
 - **Accessibility audit**: focus-trapped modals (`src/ui/useFocusTrap.ts`), focus restoration to menu triggers, static Reduced Motion/focus/contrast CSS audit (`src/app/accessibilityAudit.test.ts`).
 - **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors. Verified 9/9 at the local production preview and 9/9 from a simulated `/ultimate-pingpong/` sub-path.
 - **CI (GitHub Actions):** the Pages workflow runs `npm ci`, lint, typecheck, all tests, and the production build on pushes to `main`, then deploys to GitHub Pages (verified live; see Deployment).
@@ -100,11 +100,12 @@ src/
   game/         Pure deterministic simulation: engine, physics, rules, racket, racketHp, shot,
                 prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng, tuning
   app/          App shell, MatchSimulation, MatchInput, MatchScene, store, timeController (ImpactDirector),
-                debugBridge, DebugFlyInput, onboarding, matchStats, timingGauge, AudioController,
+                debugBridge, DebugFlyInput, onboarding, hpFeedback, matchStats, timingGauge, AudioController,
                 WebGLSupport/WebGLContextGuard/webglCapability, AdaptiveDpr, Effects, TimingFlash
   render/       Arena, NordicWorld, dayNight, nordicLayout/nordicGeometry/nordicShaders, Ball, CometTrail,
-                rackets, RacketHealthBar/racketHealthBarStyle, AimReticle, PreferredAimMarker, WindAmbient,
-                GodRays, PostFX, ImpactLayer, CameraRig/cameraDirector/freeFlyCamera, textures, toon, performance
+                rackets, RacketHealthBar/racketHealthBarStyle, RacketHpFeedbackLayer/racketHpFeedbackStyle,
+                AimReticle, PreferredAimMarker, WindAmbient, GodRays, PostFX, ImpactLayer,
+                CameraRig/cameraDirector/freeFlyCamera, textures, toon, performance
   ui/           MainMenu, MatchOverlay, ScoreHud, AiIntensityMeter, TimingGauge, ReadyCue, CoachHint,
                 ControlsHint, ImpactCallout, PausePanel, SettingsPanel, MatchResult, DebugFlyOverlay, useFocusTrap
   audio/        AudioManager (Web Audio graph, samples, fallbacks), synth (procedural recipes)

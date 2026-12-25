@@ -92,6 +92,47 @@ describe('ui store', () => {
     expect(useUiStore.getState().pauseRequested).toBe(false);
   });
 
+  it('handles HP cues, callout tones, and SR announcements (TASK-027)', () => {
+    useUiStore.getState().startMatch();
+    useUiStore.getState().showImpactCallout('RACKET BROKE!', 'RIVAL_SMASH', 'player', 'danger');
+    expect(useUiStore.getState().callout).toMatchObject({
+      text: 'RACKET BROKE!',
+      tier: 'RIVAL_SMASH',
+      side: 'player',
+      tone: 'danger',
+    });
+    useUiStore.getState().showImpactCallout('SMASH!', 'SMASH', 'player');
+    expect(useUiStore.getState().callout?.tone).toBe('default');
+
+    useUiStore.getState().showHpCue('RACKET LOW! −12 HP', 'warning', 'player');
+    const cue = useUiStore.getState().hpCue;
+    expect(cue).toMatchObject({
+      text: 'RACKET LOW! −12 HP',
+      tone: 'warning',
+      side: 'player',
+    });
+    useUiStore.getState().clearHpCue(-1);
+    expect(useUiStore.getState().hpCue).toBe(cue);
+    useUiStore.getState().clearHpCue(cue!.id);
+    expect(useUiStore.getState().hpCue).toBeNull();
+
+    useUiStore.getState().announceHp('Your racket healed 8 HP (92 HP).');
+    expect(useUiStore.getState().hpAnnouncement).toMatchObject({
+      text: 'Your racket healed 8 HP (92 HP).',
+      urgent: false,
+    });
+    useUiStore.getState().announceHp('Your racket broke! Rival wins the point.', true);
+    expect(useUiStore.getState().hpAnnouncement).toMatchObject({
+      text: 'Your racket broke! Rival wins the point.',
+      urgent: true,
+    });
+    expect(useUiStore.getState().hpAnnounceSeq).toBe(2);
+
+    useUiStore.getState().startMatch();
+    expect(useUiStore.getState().hpCue).toBeNull();
+    expect(useUiStore.getState().hpAnnouncement).toBeNull();
+  });
+
   it('clamps audio volumes and preserves them across match restarts and menus', () => {
     expect(useUiStore.getState().masterVolume).toBe(AUDIO.defaults.masterVolume);
     expect(useUiStore.getState().sfxVolume).toBe(AUDIO.defaults.sfxVolume);
@@ -138,7 +179,7 @@ describe('ui store', () => {
       },
       perfectCounters: 1,
       smashes: 4,
-      onboarding: { playerReturns: 2, markerHits: 1, smashes: 0 },
+      onboarding: { playerReturns: 2, markerHits: 1, smashes: 0, hpLearned: false },
       playerHp: 84,
       rivalHp: 100,
     });
@@ -156,7 +197,12 @@ describe('ui store', () => {
     expect(state.longestRally).toBe(9);
     expect(state.perfectCounters).toBe(1);
     expect(state.smashes).toBe(4);
-    expect(state.onboarding).toEqual({ playerReturns: 2, markerHits: 1, smashes: 0 });
+    expect(state.onboarding).toEqual({
+      playerReturns: 2,
+      markerHits: 1,
+      smashes: 0,
+      hpLearned: false,
+    });
     expect(state.playerHp).toBe(84);
     expect(state.rivalHp).toBe(100);
     expect(state.lastPoint?.reason).toBe('floor');
@@ -271,21 +317,27 @@ describe('ui store', () => {
 
   it('resets first-rally onboarding progress on a new match or menu return', () => {
     useUiStore.getState().startMatch();
-    useUiStore.setState({ onboarding: { playerReturns: 3, markerHits: 2, smashes: 1 } });
+    useUiStore.setState({
+      onboarding: { playerReturns: 3, markerHits: 2, smashes: 1, hpLearned: true },
+    });
 
     useUiStore.getState().startMatch();
     expect(useUiStore.getState().onboarding).toEqual({
       playerReturns: 0,
       markerHits: 0,
       smashes: 0,
+      hpLearned: false,
     });
 
-    useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 1, smashes: 0 } });
+    useUiStore.setState({
+      onboarding: { playerReturns: 1, markerHits: 1, smashes: 0, hpLearned: false },
+    });
     useUiStore.getState().returnToMenu();
     expect(useUiStore.getState().onboarding).toEqual({
       playerReturns: 0,
       markerHits: 0,
       smashes: 0,
+      hpLearned: false,
     });
   });
 

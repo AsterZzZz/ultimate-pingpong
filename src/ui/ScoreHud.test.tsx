@@ -60,4 +60,48 @@ describe('ScoreHud', () => {
     const live = container.querySelector('.sr-only[aria-live="polite"]');
     expect(live?.textContent).toContain('Your racket 84 HP, rival racket 0 HP.');
   });
+
+  it('routes polite HP updates and urgent break alerts to SR live regions (TASK-027)', () => {
+    const { container, rerender } = render(
+      <ScoreHud
+        playerScore={1}
+        rivalScore={1}
+        pointsToWin={7}
+        rallyCount={3}
+        server="player"
+        playerHp={92}
+        rivalHp={100}
+        hpAnnouncement={{ id: 1, text: 'Your racket healed 8 HP (92 HP).', urgent: false }}
+      />,
+    );
+    expect(
+      container.querySelector('.sr-only[aria-live="polite"][aria-atomic="true"]')?.textContent,
+    ).toBe('Your racket healed 8 HP (92 HP).');
+    expect(
+      container.querySelector('.sr-only[aria-live="assertive"]')?.textContent,
+    ).toBe('');
+
+    rerender(
+      <ScoreHud
+        playerScore={1}
+        rivalScore={2}
+        pointsToWin={7}
+        rallyCount={4}
+        server="rival"
+        playerHp={0}
+        rivalHp={100}
+        hpAnnouncement={{
+          id: 2,
+          text: 'Your racket broke! Rival wins the point.',
+          urgent: true,
+        }}
+      />,
+    );
+    expect(
+      container.querySelector('.sr-only[aria-live="assertive"]')?.textContent,
+    ).toBe('Your racket broke! Rival wins the point.');
+    expect(
+      container.querySelector('.sr-only[aria-live="polite"][aria-atomic="true"]')?.textContent,
+    ).toBe('');
+  });
 });

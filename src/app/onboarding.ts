@@ -10,12 +10,14 @@ import type { GameEvent, MatchPhase } from '../game/types';
  * total points, so they never nag for the whole match.
  */
 
-export type CoachHintId = 'timing' | 'marker' | 'smash';
+export type CoachHintId = 'timing' | 'marker' | 'smash' | 'hp';
 
 export interface OnboardingState {
   playerReturns: number;
   markerHits: number;
   smashes: number;
+  /** TASK-027: retires the HP hint once the player lands a PERFECT heal or breaks a racket. */
+  hpLearned: boolean;
 }
 
 export interface CoachHint {
@@ -42,10 +44,15 @@ export const COACH_HINTS: Record<CoachHintId, CoachHint> = {
     label: 'SMASH',
     text: 'Hold RMB / Shift to pull the racket back, then release a beat after the gold flash fires.',
   },
+  hp: {
+    id: 'hp',
+    label: 'HP',
+    text: 'Each racket has 100 HP. PERFECT contact heals +8, mistimes drain it — at 0 HP your racket shatters and the point is lost.',
+  },
 };
 
 export function createOnboardingState(): OnboardingState {
-  return { playerReturns: 0, markerHits: 0, smashes: 0 };
+  return { playerReturns: 0, markerHits: 0, smashes: 0, hpLearned: false };
 }
 
 /** Updates onboarding progress from one engine event (pure; returns same ref when unchanged). */
@@ -53,6 +60,18 @@ export function recordOnboardingEvent(
   state: OnboardingState,
   event: GameEvent,
 ): OnboardingState {
+  if (event.type === 'racketHp') {
+    if (event.side === 'player' && event.cause === 'perfect' && !state.hpLearned) {
+      return { ...state, hpLearned: true };
+    }
+    return state;
+  }
+  if (event.type === 'racketBreak') {
+    if (event.side === 'player' && !state.hpLearned) {
+      return { ...state, hpLearned: true };
+    }
+    return state;
+  }
   if (event.type !== 'hit') {
     return state;
   }
@@ -61,6 +80,7 @@ export function recordOnboardingEvent(
     return state;
   }
   return {
+    ...state,
     playerReturns: state.playerReturns + 1,
     markerHits: state.markerHits + (hit.aimPrecision > 0 ? 1 : 0),
     smashes: state.smashes + (hit.tier === 'SMASH' ? 1 : 0),
@@ -86,6 +106,9 @@ export function getCoachHint(
   }
   if (state.smashes === 0) {
     return COACH_HINTS.smash;
+  }
+  if (!state.hpLearned) {
+    return COACH_HINTS.hp;
   }
   return null;
 }

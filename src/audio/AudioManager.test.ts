@@ -410,6 +410,78 @@ describe('AudioManager', () => {
     );
   });
 
+  it('cues racket HP heal, drain, refill, and shatter events (TASK-027)', async () => {
+    const { manager, ctx } = createManager();
+    await manager.unlock();
+
+    const plays = () => manager.getDebugState().plays;
+    const before = plays();
+    manager.handleGameEvent({
+      type: 'racketHp',
+      side: 'player',
+      hp: 100,
+      delta: 8,
+      cause: 'perfect',
+      tick: 1,
+    });
+    expect(manager.getDebugState().lastSfx).toBe('hpHeal');
+    expect(plays()).toBe(before + 1);
+
+    manager.handleGameEvent({
+      type: 'racketHp',
+      side: 'player',
+      hp: 88,
+      delta: -12,
+      cause: 'missed_return',
+      tick: 2,
+    });
+    expect(manager.getDebugState().lastSfx).toBe('hpDrain');
+    expect(plays()).toBe(before + 2);
+
+    manager.handleGameEvent({
+      type: 'racketHp',
+      side: 'rival',
+      hp: 100,
+      delta: 100,
+      cause: 'break_reset',
+      tick: 3,
+    });
+    expect(manager.getDebugState().lastSfx).toBe('hpHeal');
+    expect(plays()).toBe(before + 3);
+
+    manager.handleGameEvent({
+      type: 'racketBreak',
+      side: 'rival',
+      tick: 4,
+      cause: 'shank',
+    });
+    expect(manager.getDebugState().lastSfx).toBe('racketShatter');
+    expect(plays()).toBe(before + 4);
+
+    // No cue for a zero-delta round reset.
+    manager.handleGameEvent({
+      type: 'racketHp',
+      side: 'player',
+      hp: 100,
+      delta: 0,
+      cause: 'round_reset',
+      tick: 5,
+    });
+    expect(plays()).toBe(before + 4);
+
+    // A decoded glass-smash sample overrides the synth fallback for the shatter.
+    const decoded = { id: 'decoded' } as unknown as AudioBuffer;
+    manager.registerSample('racketShatter', decoded);
+    manager.handleGameEvent({
+      type: 'racketBreak',
+      side: 'player',
+      tick: 6,
+      cause: 'good',
+    });
+    expect(manager.getDebugState().lastSfx).toBe('racketShatter');
+    expect(ctx.sources[ctx.sources.length - 1].buffer).toBe(decoded);
+  });
+
   it('layers the paddle-body thump under every valid hit but not under shanks', async () => {
     const { manager, ctx } = createManager();
     await manager.unlock();

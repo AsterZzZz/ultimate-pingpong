@@ -158,6 +158,9 @@ export const RACKET_HP = {
   smashCost: 6,
 } as const;
 
+/** Low-HP warning threshold (B-17 cracks/pulse, B-09 warning cue, SR notice). */
+export const RACKET_HP_WARNING = 30;
+
 /**
  * Preferred aim marker (`B-08`, TASK-008A/008B/008C).
  * A small gold diamond relocates to a deterministic random spot on the rival
