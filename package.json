@@ -14,6 +14,8 @@
     "build:all": "npm run build && npm run build:server",
     "server": "npm run build:server && node dist-server/index.js",
     "server:start": "node dist-server/index.js",
+    "host:prepare": "npm run build:all && node scripts/prepare-xampp.mjs",
+    "lan:ip": "node scripts/lan-ip.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc -b && tsc -p tsconfig.server.json --noEmit",

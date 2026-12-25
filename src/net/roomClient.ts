@@ -76,7 +76,7 @@ export interface RoomServerLocationLike {
   hostname?: string;
 }
 
-/** Derives the room-server WebSocket URL (env override → page host:8787/ws). */
+/** Derives the room-server WebSocket URL (explicit/runtime override → env → page host:8787/ws). */
 export function resolveRoomServerUrl(
   locationLike?: RoomServerLocationLike,
   override?: string,
@@ -93,10 +93,33 @@ export function resolveRoomServerUrl(
   return `${protocol}://${host}:${DEFAULT_SERVER_PORT}${WS_PATH}`;
 }
 
-/** Builds the shareable `?room=CODE` join link for the current page. */
+/**
+ * Reads an optional runtime `?ws=` WebSocket override from the page query
+ * (e.g. Apache `mod_proxy_wstunnel` single-port hosting → `?ws=ws://<host>/ws`).
+ * Only ws:// and wss:// URLs are accepted.
+ */
+export function readRoomServerOverride(search?: string): string | null {
+  const raw =
+    search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  try {
+    const candidate = new URLSearchParams(raw).get('ws');
+    if (!candidate) {
+      return null;
+    }
+    const url = new URL(candidate);
+    if (url.protocol !== 'ws:' && url.protocol !== 'wss:') {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Builds the shareable `?room=CODE` join link for the current page (preserves `?ws=`). */
 export function buildJoinLink(
   code: string,
-  locationLike?: { origin?: string; pathname?: string },
+  locationLike?: { origin?: string; pathname?: string; search?: string },
 ): string {
   const normalized = normalizeRoomCode(code) ?? code;
   const origin =
@@ -105,7 +128,20 @@ export function buildJoinLink(
   const pathname =
     locationLike?.pathname ??
     (typeof window !== 'undefined' ? window.location.pathname : '/');
-  return `${origin}${pathname}?room=${encodeURIComponent(normalized)}`;
+  const search =
+    locationLike?.search ??
+    (locationLike ? '' : typeof window !== 'undefined' ? window.location.search : '');
+  const params = new URLSearchParams();
+  params.set('room', normalized);
+  try {
+    const wsOverride = new URLSearchParams(search).get('ws');
+    if (wsOverride) {
+      params.set('ws', wsOverride);
+    }
+  } catch {
+    // Ignore malformed query strings.
+  }
+  return `${origin}${pathname}?${params.toString()}`;
 }
 
 /** Reads `?room=CODE` from a query string (or the current page). */
@@ -173,10 +209,15 @@ export class RoomClient {
   readonly pendingEvents: PendingEvent[] = [];
 
   constructor(options: RoomClientOptions = {}) {
+    const runtimeOverride =
+      typeof window !== 'undefined'
+        ? readRoomServerOverride(window.location.search) ?? undefined
+        : undefined;
     this.serverUrl =
       options.serverUrl ??
       resolveRoomServerUrl(
         typeof window !== 'undefined' ? window.location : undefined,
+        runtimeOverride,
       );
     this.socketFactory =
       options.socketFactory ?? ((url: string) => new WebSocket(url));

@@ -7,6 +7,7 @@ import {
   RoomClient,
   buildJoinLink,
   readRoomCodeFromSearch,
+  readRoomServerOverride,
   resolveRoomServerUrl,
 } from './roomClient';
 
@@ -50,6 +51,33 @@ describe('RoomClient URL and link helpers (TASK-029)', () => {
     expect(readRoomCodeFromSearch('?foo=1&room=H3P9RT')).toBe('H3P9RT');
     expect(readRoomCodeFromSearch('?room=bad')).toBeNull();
     expect(readRoomCodeFromSearch('')).toBeNull();
+
+    // Runtime ?ws= override is preserved in invite links (single-port proxy hosting).
+    expect(
+      buildJoinLink('K7M2QX', {
+        origin: 'http://192.168.1.20',
+        pathname: '/ultimate-pingpong/',
+        search: '?ws=ws%3A%2F%2F192.168.1.20%2Fws',
+      }),
+    ).toBe(
+      'http://192.168.1.20/ultimate-pingpong/?room=K7M2QX&ws=ws%3A%2F%2F192.168.1.20%2Fws',
+    );
+  });
+
+  it('reads runtime ?ws= overrides and rejects non-WebSocket schemes', () => {
+    expect(readRoomServerOverride('?ws=ws%3A%2F%2F192.168.1.20%2Fws')).toBe(
+      'ws://192.168.1.20/ws',
+    );
+    expect(readRoomServerOverride('?ws=wss%3A%2F%2Fpingpong.example.com%2Fws')).toBe(
+      'wss://pingpong.example.com/ws',
+    );
+    expect(readRoomServerOverride('?ws=ws://127.0.0.1:8787/ws')).toBe(
+      'ws://127.0.0.1:8787/ws',
+    );
+    expect(readRoomServerOverride('?ws=http%3A%2F%2F192.168.1.20%2Fws')).toBeNull();
+    expect(readRoomServerOverride('?ws=not-a-url')).toBeNull();
+    expect(readRoomServerOverride('?foo=1')).toBeNull();
+    expect(readRoomServerOverride('')).toBeNull();
   });
 });
 

@@ -18,7 +18,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 - **Cinematic feedback** — real-millisecond Impact Director (freeze → burst → optional slow-motion), fullscreen monochrome impact frames with speed lines, pooled shards/shockwave/sparks, camera director (side-isometric base, impact close-ups, point orbit, menu showcase, ball-safe blending, capped shake), and a composite post-FX pass (grading, vignette, edge chromatic aberration, contact radial blur).
 - **Audio** — Web Audio graph with limiter, buses, ducking, pooled voices, and Smash charge riser. Master-provided MP3s own Smash, Perfect Return, and Perfect Counter; CC0 Freesound recordings cover paddle/bounces/net/shank/UI/score/win/lose/shatter, with deterministic synthesized fallbacks.
 - **Accessibility & comfort** — OS and in-game Reduced Motion, Timing Flash toggle, reticle style/size, Coach Hints toggle, Fog Distance, high-quality/low/auto presets with adaptive DPR, focus-trapped modals, visible focus rings, SR live score summary, and `prefers-contrast: more` overrides.
-- **Online 1v1 (Act 2)** — Main Menu **Play Online**: create a private 6-character room (copyable `?room=CODE` join link) or join with a code (`?room=CODE` prefilled), see both players' ready state and ping, and play a server-authoritative 120 Hz duel with the full scene, camera, impact frames, audio, and `B-17` HP bars; snapshots render with 30 Hz interpolation + local own-racket/aim prediction, and rival-side players get the same perfect/counter/smash cinematics. In-match `B-10` is replaced by an online ping/status chip; Escape asks the server to pause for both, pause/result offer leave forfeit/rematch, disconnects pause the match with a token-reconnect countdown (forfeit on expiry). The self-hosted Node + `ws` room server (`server/`) provides 6-char codes, tick-stamped validated/rate-limited inputs, compact snapshots + ordered events, heartbeats, and room TTL. Single-player remains fully offline (no socket opens until Play Online).
+- **Online 1v1 (Act 2)** — Main Menu **Play Online**: create a private 6-character room (copyable `?room=CODE` join link) or join with a code (`?room=CODE` prefilled), see both players' ready state and ping, and play a server-authoritative 120 Hz duel with the full scene, camera, impact frames, audio, and `B-17` HP bars; snapshots render with 30 Hz interpolation + local own-racket/aim prediction, and rival-side players get the same perfect/counter/smash cinematics. In-match `B-10` is replaced by an online ping/status chip; Escape asks the server to pause for both, pause/result offer leave forfeit/rematch, disconnects pause the match with a token-reconnect countdown (forfeit on expiry). The self-hosted Node + `ws` room server (`server/`) provides 6-char codes, tick-stamped validated/rate-limited inputs, compact snapshots + ordered events, heartbeats, and room TTL. **Self-hosting (XAMPP + Node):** `npm run host:prepare` builds client + server and copies `dist/` to `C:/xampp/htdocs/ultimate-pingpong`; `npm run lan:ip` prints LAN URLs; start XAMPP Apache + the room server (`scripts\start-host.cmd` or `npm run server`) and open `http://<lan-ip>/ultimate-pingpong/`. The client resolves the room server as `?ws=` runtime override → `VITE_ROOM_SERVER_URL` → derived `ws://<page-host>:8787/ws` (join links preserve `?ws=`). See [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) for quick start, scripts, firewall, optional single-port Apache proxy, and TLS/WSS guidance. Single-player remains fully offline (no socket opens until Play Online).
 - **Robust & local-first** — WebGL 2 probe with a fallback screen, context-loss overlay + auto-resume, graceful storage/input failure handling, no backend for single-player, no runtime network calls, and all assets bundled locally.
 
 ## How to Play
@@ -36,7 +36,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 - If the ball meets your racket hitbox with bad or no timing, it shanks into the net or your own half. If your aim pulled the racket out of reach, the ball passes untouched.
 - A PERFECT Return against an incoming rival Smash is a **Perfect Counter** (140 ms slow-motion).
 - In a best-of-3 series, first to 2 round wins takes the series; local records update when the series is decided.
-- **Online 1v1:** start the room server (`npm run server`), then choose **Play Online** on the menu. Create Room shares a 6-character code + join link; both players press Ready to start. `Esc`/`P` pauses the match for both players through the server; pause or the footer lets you Leave Match (forfeit). Dropping connection pauses the match for 25 s with a reconnect countdown; the opponent wins by forfeit if you do not return. Online matches use the standard first-to-7 rules + racket HP (no AI meter).
+- **Online 1v1:** start the room server (`npm run server`), then choose **Play Online** on the menu. Create Room shares a 6-character code + join link; both players press Ready to start. `Esc`/`P` pauses the match for both players through the server; pause or the footer lets you Leave Match (forfeit). Dropping connection pauses the match for 25 s with a reconnect countdown; the opponent wins by forfeit if you do not return. Online matches use the standard first-to-7 rules + racket HP (no AI meter). For LAN play on your PC with XAMPP, run `npm run host:prepare` → start Apache in XAMPP → `scripts\start-host.cmd` (room server on port 8787) → share the `npm run lan:ip` client URL; see [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md).
 - Settings are saved in `localStorage` (`ultimate-pingpong.settings`, `ultimate-pingpong.records`) and survive restarts/reloads; storage failures fall back to defaults.
 - In development builds only, `window.__ultimatePingpong` exposes `{ session, director, cameraDirector, flyCamera, setDebugFly, audio }` for debugging. It is stripped from production builds.
 
@@ -72,6 +72,20 @@ npm run build
 npm run preview  # http://127.0.0.1:4173
 ```
 
+LAN online 1v1 self-hosting (Windows + XAMPP + Node):
+
+```powershell
+npm run host:prepare   # build client + server, copy dist/ to C:\xampp\htdocs\ultimate-pingpong
+npm run lan:ip         # print client / WS / health URLs to share
+# Start Apache in the XAMPP Control Panel, then:
+npm run server         # room server on 0.0.0.0:8787 (/ws, /health)
+# Verify the real deployment with two browsers:
+$env:SMOKE_ONLINE_URL = "http://<lan-ip>/ultimate-pingpong/"
+node scripts/smoke-online.mjs
+```
+
+Full guide: [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md).
+
 ## Commands
 
 | Purpose | Command | Notes |
@@ -79,13 +93,15 @@ npm run preview  # http://127.0.0.1:4173
 | Dev server (`http://127.0.0.1:5173`) | `npm run dev` | Vite dev server |
 | Lint | `npm run lint` | ESLint 10 |
 | Typecheck | `npm run typecheck` | TypeScript build check |
-| Unit tests | `npm test` | Vitest, 490 tests across 62 files (client jsdom + server/node tests) |
+| Unit tests | `npm test` | Vitest, 491 tests across 62 files (client jsdom + server/node tests) |
 | Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 single-player checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
-| Two-client online smoke | `npm run smoke:online` | Builds client + server, starts the built room server (`:8787`) + preview (`:4174`), and drives two local browsers through Play Online → create room → `?room=` join → ready → online HUD/ping → shared pause → leave forfeit → menu (7 checks, zero console/page/request errors). `CHROME_PATH` overrides browser discovery |
+| Two-client online smoke | `npm run smoke:online` | Builds client + server, starts the built room server (`:8787`) + preview (`:4174`), and drives two local browsers through Play Online → create room → `?room=` join → ready → online HUD/ping → shared pause → leave forfeit → menu (7 checks, zero console/page/request errors). `SMOKE_ONLINE_URL=http://<lan-ip>/ultimate-pingpong/` targets an existing XAMPP + Node deployment without spawning servers; `CHROME_PATH` overrides browser discovery |
 | Production build | `npm run build` | Emits `dist/` with relative asset URLs (`base: './'`) |
 | Room server bundle | `npm run build:server` | Bundles `server/index.ts` → `dist-server/index.js` (Vite SSR build; `ws` external) |
 | Build client + server | `npm run build:all` | `npm run build && npm run build:server` |
 | Run room server | `npm run server` | Builds + runs Node room server on `HOST`/`PORT` (default `0.0.0.0:8787`; `ws://<host>:8787/ws`, `http://<host>:8787/health`); `npm run server:start` runs the existing bundle |
+| Prepare XAMPP deployment | `npm run host:prepare` | `build:all`, then copies `dist/` to `C:/xampp/htdocs/ultimate-pingpong` (`XAMPP_HOME`/`XAMPP_HTDOCS`/`XAMPP_SUBPATH`/`XAMPP_TARGET` overrides); launchers in `scripts/*.cmd` |
+| LAN IP / URL helper | `npm run lan:ip` | Prints LAN IPv4 addresses + client, WebSocket, health, and proxy-override URLs (`WEB_PORT`/`ROOM_PORT`/`XAMPP_SUBPATH` overrides) |
 | Preview build (`http://127.0.0.1:4173`) | `npm run preview` | Vite preview server |
 
 ## Testing & Quality
@@ -94,10 +110,10 @@ npm run preview  # http://127.0.0.1:4173
 - **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, racket HP durability/break rules (`racketHp.ts`), adaptive AI — no React, Three.js, DOM, or wall-clock imports.
 - **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, racket HP bar layout/slosh helpers, HP feedback plans/shatter FX counts, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
 - **Multiplayer protocol/server tests** (`src/net/protocol.test.ts`, `server/roomManager.test.ts`, `server/wsServer.test.ts`): message validation and room-code generation, lobby lifecycle, 30 Hz snapshots + ordered events, aim/tick authority, sequence dedupe/rate limits, a deterministic two-client scripted first-to-7 match, pause/rematch, reconnect/grace-expiry forfeit, leave forfeit, heartbeat/TTL cleanup, and a second scripted match over real localhost WebSockets plus `/health`.
-- **Online client tests** (`src/net/onlineMatchSession.test.ts`, `src/net/roomClient.test.ts`, `src/net/onlineUi.test.ts`, `src/ui/OnlineLobby.test.tsx`, `src/ui/OnlineStatusChip.test.tsx`, `src/ui/MatchOverlayOnline.test.tsx`, `src/app/onlinePresentation.test.ts`): interpolation + own-racket/aim prediction and outbound tick-stamped inputs, URL/invite-link helpers, lobby/ready/ping/errors, token reconnect and grace expiry against a real local room server, online overlay/error copy, lobby focus/prefill/copy/join/close states, status chip/reconnect overlays, online pause/result/rematch/forfeit branches, and local-perspective hit/audio mapping.
+- **Online client tests** (`src/net/onlineMatchSession.test.ts`, `src/net/roomClient.test.ts`, `src/net/onlineUi.test.ts`, `src/ui/OnlineLobby.test.tsx`, `src/ui/OnlineStatusChip.test.tsx`, `src/ui/MatchOverlayOnline.test.tsx`, `src/app/onlinePresentation.test.ts`): interpolation + own-racket/aim prediction and outbound tick-stamped inputs, URL/invite-link helpers (including `?ws=` override precedence/rejection and join-link preservation), lobby/ready/ping/errors, token reconnect and grace expiry against a real local room server, online overlay/error copy, lobby focus/prefill/copy/join/close states, status chip/reconnect overlays, online pause/result/rematch/forfeit branches, and local-perspective hit/audio mapping.
 - **Accessibility audit**: focus-trapped modals (`src/ui/useFocusTrap.ts`), focus restoration to menu triggers, static Reduced Motion/focus/contrast CSS audit (`src/app/accessibilityAudit.test.ts`).
 - **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors. Verified 9/9 at the local production preview and 9/9 from a simulated `/ultimate-pingpong/` sub-path.
-- **Online smoke** (`scripts/smoke-online.mjs`): two browsers over the built room server + preview — Play Online/create room code + invite link, `?room=CODE` prefill + join, both ready → online HUD (no AI meter), ping chip, shared Escape pause/Resume, leave forfeit result, return to menu, and zero console/page/request errors.
+- **Online smoke** (`scripts/smoke-online.mjs`): two browsers over the built room server + preview — Play Online/create room code + invite link, `?room=CODE` prefill + join, both ready → online HUD (no AI meter), ping chip, shared Escape pause/Resume, leave forfeit result, return to menu, and zero console/page/request errors. Also verified 7/7 against a real XAMPP Apache (port 80) + built Node room server (`:8787`) deployment at `http://192.168.1.38/ultimate-pingpong/` via `SMOKE_ONLINE_URL`, while single-player production smoke passed 9/9 with the room server stopped (no socket opened).
 - **CI (GitHub Actions):** the Pages workflow runs `npm ci`, lint, typecheck, all tests, and the production build on pushes to `main`, then deploys to GitHub Pages (verified live; see Deployment).
 
 ## Tech Stack & Architecture
@@ -125,23 +141,26 @@ src/
   persistence/  Versioned localStorage settings + records with validation/fallbacks
   assets/       Bundled local audio recordings (logged in docs/ASSETS.md)
 server/         Authoritative Node + ws room server at 120 Hz: roomManager.ts, wsServer.ts, index.ts + tests
-scripts/        smoke.mjs — single-player production smoke; smoke-online.mjs — two-browser online smoke;
-                build-server.mjs — room-server bundle
+scripts/        smoke.mjs — single-player production smoke; smoke-online.mjs — two-browser online smoke
+                (local or SMOKE_ONLINE_URL); build-server.mjs — room-server bundle; lan-ip.mjs — LAN/URL
+                helper; prepare-xampp.mjs — host:prepare copier; start-host.cmd / prepare-xampp.cmd /
+                start-room-server.cmd — Windows launchers; apache-ultimate-pingpong.conf.example
 docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS, SELF_HOSTING (TASK-030)
 ```
 
 - **Single source of truth:** [`docs/SPEC_AND_LAYOUT.md`](docs/SPEC_AND_LAYOUT.md) (spec, diagrams, Block IDs) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (modules, invariants, task history).
 - **UI-facing state only in Zustand** — snapshots are event-driven; R3F components read the session/directors directly in `useFrame` (no per-frame React state).
-- **Block IDs** (`B-01`–`B-16`) annotate major UI/HUD/scene components in code and are registered in the spec/architecture docs.
+- **Block IDs** (`B-01`–`B-18`) annotate major UI/HUD/scene components in code and are registered in the spec/architecture docs.
 
 ## Deployment & Release
 
 - **GitHub Pages workflow:** `.github/workflows/deploy-pages.yml` runs on pushes to `main` and on manual `workflow_dispatch`: `npm ci`, lint, typecheck, tests, build, `actions/configure-pages@v5` (`enablement: true`), upload `dist/`, and `actions/deploy-pages@v4`. The production Vite config uses `base: './'`, so the same build works at the local preview root and under `/ultimate-pingpong/`.
 - **Live deployment (2026-12-25):** the repository is public and GitHub Pages is enabled with **Source: GitHub Actions** (`build_type: workflow`). Workflow run `51787294579` completed successfully (install, lint, typecheck, all 376 tests, production build, configure/upload/deploy). Deployed runtime verified at `https://asterzzzz.github.io/ultimate-pingpong/` with `SMOKE_URL=... node scripts/smoke.mjs`: **9/9 checks passed**, zero console/page/request errors. Every push to `main` redeploys automatically; manual runs use `workflow_dispatch`.
 - **Local production check:** `npm run build && npm run preview` → `http://127.0.0.1:4173`; verify with `npm run smoke` (9/9 checks). The same build was also verified (9/9) from a temporary static server mounted at `/ultimate-pingpong/` to simulate the Pages sub-path.
+- **Self-hosting (LAN online 1v1):** XAMPP Apache serves the built `dist/` (via `npm run host:prepare` → `C:/xampp/htdocs/ultimate-pingpong`) while the Node room server runs alongside on port 8787 (`/ws`, `/health`). Verified 2026-12-25 on a real XAMPP + Node setup: `http://192.168.1.38/ultimate-pingpong/` served HTTP 200, `/health` reported protocol v1 / 30 Hz, and `SMOKE_ONLINE_URL=http://192.168.1.38/ultimate-pingpong/ node scripts/smoke-online.mjs` passed **7/7** with zero console/page/request errors; single-player remained offline. Step-by-step instructions, firewall, optional Apache `/ws` proxy, and TLS/WSS guidance: [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md). GitHub Pages keeps hosting the static single-player build only.
 - **Deployed runtime check:** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (expects 9/9 and zero console/page/request errors).
 - **Note:** the repository is now public, so the three Master-provided MP3s are publicly hosted; `docs/ASSETS.md` still records their licensing as unspecified for Master confirmation. No paid services are used.
-- **Release:** package version `1.0.1`; tags `v1.0.0` (initial release) and `v1.0.1` (Act 2 `TASK-025` racket HP core, 2026-12-25; Act 2 follow-up tasks continue on `main` under the same package version per Master's tagging instruction) (release notes in `docs/CHANGELOG.md`).
+- **Release:** package version `1.0.1`; tags `v1.0.0` (initial release) and `v1.0.1` (Act 2 `TASK-025` racket HP core, 2026-12-25; Act 2 tasks `TASK-026`–`TASK-030` continue on `main` under the same package version per Master's tagging instruction) (release notes in `docs/CHANGELOG.md`).
 
 ## Assets & Licensing
 
