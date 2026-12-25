@@ -93,7 +93,7 @@ Full guide: [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md).
 | Dev server (`http://127.0.0.1:5173`) | `npm run dev` | Vite dev server |
 | Lint | `npm run lint` | ESLint 10 |
 | Typecheck | `npm run typecheck` | TypeScript build check |
-| Unit tests | `npm test` | Vitest, 496 tests across 64 files (client jsdom + server/node tests) |
+| Unit tests | `npm test` | Vitest, 497 tests across 64 files (client jsdom + server/node tests) |
 | Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 single-player checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
 | Two-client online smoke | `npm run smoke:online` | Builds client + server, starts the built room server (`:8787`) + preview (`:4174`), and drives two local browsers through Play Online → create room → `?room=` join → ready → online HUD/ping → shared pause → leave forfeit → menu (7 checks, zero console/page/request errors). `SMOKE_ONLINE_URL=http://<lan-ip>/ultimate-pingpong/` targets an existing XAMPP + Node deployment without spawning servers; `CHROME_PATH` overrides browser discovery |
 | Production build | `npm run build` | Emits `dist/` with relative asset URLs (`base: './'`) |
