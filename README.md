@@ -4,7 +4,7 @@
 
 The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits become mini cutscenes with hit-stop, monochrome impact frames, golden sparks, dynamic camera cuts, and crisp audio — all set in a miniature Nordic "giants' world" with a live sun/moon day-night cycle.
 
-**Hosted demo:** https://asterzzzz.github.io/ultimate-pingpong/ is wired to deploy automatically from `main` via [`deploy-pages.yml`](.github/workflows/deploy-pages.yml). **Current deployment status:** the deployment is pending — the repository is private and the current GitHub plan does not support Pages for private repositories, so the Pages URL returns “Site not found”. See [Deployment](#deployment--release) for the free options to enable it; the production build and sub-path runtime are verified locally.
+**Play online:** https://asterzzzz.github.io/ultimate-pingpong/ — deployed automatically from `main` via [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) and verified with the production smoke suite (9/9 checks, zero console/page/request errors).
 
 ## Features
 
@@ -119,12 +119,10 @@ docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS
 ## Deployment & Release
 
 - **GitHub Pages workflow:** `.github/workflows/deploy-pages.yml` runs on pushes to `main` and on manual `workflow_dispatch`: `npm ci`, lint, typecheck, tests, build, `actions/configure-pages@v5` (`enablement: true`), upload `dist/`, and `actions/deploy-pages@v4`. The production Vite config uses `base: './'`, so the same build works at the local preview root and under `/ultimate-pingpong/`.
-- **Current deployment status (2026-12-25): blocked by repository visibility/plan.** Workflow run `51785944566` passed setup, install, lint, typecheck, all 376 tests, and the production build, then failed at *Configure GitHub Pages*: the repository is private and GitHub returned `422 Your current plan does not support GitHub Pages for this repository.` No paid plan or repository visibility change was made (never pay; the Master-provided MP3s are flagged license-unconfirmed for public distribution in `docs/ASSETS.md`).
-- **To enable the hosted demo (free):**
-  1. Confirm the licensing of the Master-provided MP3s (or replace them), then make the repository public; or move the project to a public repository — the workflow will deploy automatically on the next push to `main` (or via `workflow_dispatch`, with Pages Source set to GitHub Actions).
-  2. Alternatively, upload the contents of `dist/` to any free static host (no backend needed; all asset paths are relative).
+- **Live deployment (2026-12-25):** the repository is public and GitHub Pages is enabled with **Source: GitHub Actions** (`build_type: workflow`). Workflow run `51787294579` completed successfully (install, lint, typecheck, all 376 tests, production build, configure/upload/deploy). Deployed runtime verified at `https://asterzzzz.github.io/ultimate-pingpong/` with `SMOKE_URL=... node scripts/smoke.mjs`: **9/9 checks passed**, zero console/page/request errors. Every push to `main` redeploys automatically; manual runs use `workflow_dispatch`.
 - **Local production check:** `npm run build && npm run preview` → `http://127.0.0.1:4173`; verify with `npm run smoke` (9/9 checks). The same build was also verified (9/9) from a temporary static server mounted at `/ultimate-pingpong/` to simulate the Pages sub-path.
-- **Deployed runtime check (once Pages is live):** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (expects 9/9 and zero console/page/request errors).
+- **Deployed runtime check:** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (expects 9/9 and zero console/page/request errors).
+- **Note:** the repository is now public, so the three Master-provided MP3s are publicly hosted; `docs/ASSETS.md` still records their licensing as unspecified for Master confirmation. No paid services are used.
 - **Release:** version `1.0.0`, annotated tag `v1.0.0` on `main` (release notes in `docs/CHANGELOG.md`).
 
 ## Assets & Licensing
