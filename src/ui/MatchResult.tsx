@@ -1,7 +1,12 @@
+import { useRef } from 'react';
 import { useUiStore } from '../app/store';
+import { useFocusTrap } from './useFocusTrap';
 
 // [B-13] Match Result (TASK-014 adds the best-of-3 series hook)
 export function MatchResult() {
+  const sectionRef = useRef<HTMLElement>(null);
+  // TASK-016: keep Tab focus inside the result modal while it is open.
+  useFocusTrap(sectionRef, true);
   const winner = useUiStore((state) => state.winner);
   const playerScore = useUiStore((state) => state.playerScore);
   const rivalScore = useUiStore((state) => state.rivalScore);
@@ -32,6 +37,7 @@ export function MatchResult() {
   return (
     <div className="modal-backdrop">
       <section
+        ref={sectionRef}
         className="match-modal match-result"
         role="dialog"
         aria-modal="true"

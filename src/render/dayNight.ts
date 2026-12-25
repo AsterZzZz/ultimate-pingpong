@@ -209,6 +209,8 @@ const SMOKE_DAY = hexToRgb01(DAY_NIGHT.smoke.dayColor);
 const SMOKE_NIGHT = hexToRgb01(DAY_NIGHT.smoke.nightColor);
 
 const TWO_PI = Math.PI * 2;
+/** Reused scratch for the day -> dusk -> night color mixes (no per-frame allocation). */
+const duskToneScratch: [number, number, number] = [0, 0, 0];
 
 function tintRgbInPlace(
   rgb: [number, number, number],
@@ -331,7 +333,7 @@ export function computeDayNightInto(
   lerpRgb(out.hemiGround, HEMI_GROUND_DAY, HEMI_GROUND_NIGHT, out.night);
 
   // Fog/zenith/clouds run day -> dusk -> night so sunsets get orange haze.
-  const duskTone: [number, number, number] = [0, 0, 0];
+  const duskTone = duskToneScratch;
   lerpRgb(duskTone, FOG_DAY, FOG_DUSK, out.dusk);
   lerpRgb(out.fogColor, duskTone, FOG_NIGHT, out.night);
   lerpRgb(duskTone, ZENITH_DAY, ZENITH_DUSK, out.dusk);

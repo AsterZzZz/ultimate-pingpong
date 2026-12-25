@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useUiStore } from '../app/store';
 import { ControlsHint } from './ControlsHint';
 import { SettingsPanel } from './SettingsPanel';
@@ -13,19 +13,47 @@ export function MainMenu() {
   const wins = useUiStore((state) => state.wins);
   const matchesPlayed = useUiStore((state) => state.matchesPlayed);
   const [showSettings, setShowSettings] = useState(false);
+  // TASK-016: return keyboard focus to the menu button that opened a modal.
+  const controlsButtonRef = useRef<HTMLButtonElement>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
+
+  const closeSettingsModal = () => {
+    setShowSettings(false);
+    settingsButtonRef.current?.focus();
+  };
+
+  const closeControlsModal = () => {
+    closeControls();
+    controlsButtonRef.current?.focus();
+  };
+
+  const handleToggleControls = () => {
+    if (showControls) {
+      closeControlsModal();
+    } else {
+      toggleControls();
+    }
+  };
 
   useEffect(() => {
-    if (!showSettings) {
+    if (!showSettings && !showControls) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (showSettings) {
         setShowSettings(false);
+        settingsButtonRef.current?.focus();
+      } else {
+        closeControls();
+        controlsButtonRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSettings]);
+  }, [showSettings, showControls, closeControls]);
 
   return (
     <main className="screen screen--menu">
@@ -41,14 +69,16 @@ export function MainMenu() {
             Start Match
           </button>
           <button
+            ref={controlsButtonRef}
             className="btn"
             type="button"
-            onClick={toggleControls}
+            onClick={handleToggleControls}
             aria-expanded={showControls}
           >
             How to Play
           </button>
           <button
+            ref={settingsButtonRef}
             className="btn btn--ghost"
             type="button"
             onClick={() => setShowSettings(true)}
@@ -74,13 +104,13 @@ export function MainMenu() {
 
       {showControls && (
         <div className="modal-backdrop">
-          <ControlsHint onClose={closeControls} />
+          <ControlsHint onClose={closeControlsModal} />
         </div>
       )}
 
       {showSettings && (
         <div className="modal-backdrop">
-          <SettingsPanel onClose={() => setShowSettings(false)} />
+          <SettingsPanel onClose={closeSettingsModal} />
         </div>
       )}
     </main>

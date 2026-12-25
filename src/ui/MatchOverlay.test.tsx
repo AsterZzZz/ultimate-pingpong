@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInitialUiState, useUiStore } from '../app/store';
 import { MatchSession } from '../game/matchSession';
 import { MatchOverlay } from './MatchOverlay';
+import { getFocusableElements } from './useFocusTrap';
 
 const session = new MatchSession();
 
@@ -283,6 +284,30 @@ describe('MatchOverlay UX', () => {
     });
     fireEvent.click(getByText('Main Menu'));
     expect(useUiStore.getState().screen).toBe('menu');
+  });
+
+  it('keeps Tab focus cycling inside the pause modal (TASK-016)', () => {
+    const { container } = render(<MatchOverlay session={session} />);
+    const dialog = container.querySelector('.pause-panel') as HTMLElement | null;
+    expect(dialog).not.toBeNull();
+    const focusable = getFocusableElements(dialog as HTMLElement);
+    expect(focusable.length).toBeGreaterThan(2);
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    // Resume opens with focus; Shift+Tab wraps to the last control.
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+
+    // Tab from the last control wraps back to the first.
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+
+    // Focus that escapes the dialog is recaptured on the next Tab.
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
   });
 
   it('renders TASK-014 variant selectors in settings and updates the store', () => {

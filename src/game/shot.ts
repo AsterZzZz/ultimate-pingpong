@@ -186,7 +186,10 @@ export function solveMishit(request: MishitRequest): MishitSolution {
   if (kind === 'net') {
     target = {
       x: clamp(from.x + lateral, -TABLE.halfWidth + 0.1, TABLE.halfWidth - 0.1),
-      y: TABLE.topY + TABLE.netHeight * 0.45,
+      // TASK-016: aim slightly above the table-contact line (0.05) so drag
+      // does not drop the ball onto the table edge right before the net; the
+      // ball crosses the net plane inside the net span and is ruled a net fault.
+      y: TABLE.topY + TABLE.netHeight * 0.62,
       z: 0,
     };
     flightTime = 0.55;

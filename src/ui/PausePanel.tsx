@@ -1,8 +1,13 @@
+import { useRef } from 'react';
 import { useUiStore } from '../app/store';
 import { SettingsPanel } from './SettingsPanel';
+import { useFocusTrap } from './useFocusTrap';
 
 // [B-11] Pause and settings panel
 export function PausePanel() {
+  const sectionRef = useRef<HTMLElement>(null);
+  // TASK-016: keep Tab focus inside the pause modal while it is open.
+  useFocusTrap(sectionRef, true);
   const togglePause = useUiStore((state) => state.togglePause);
   const startMatch = useUiStore((state) => state.startMatch);
   const returnToMenu = useUiStore((state) => state.returnToMenu);
@@ -10,6 +15,7 @@ export function PausePanel() {
   return (
     <div className="modal-backdrop">
       <section
+        ref={sectionRef}
         className="match-modal pause-panel"
         role="dialog"
         aria-modal="true"
