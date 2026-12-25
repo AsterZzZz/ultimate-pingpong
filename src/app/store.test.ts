@@ -126,6 +126,7 @@ describe('ui store', () => {
       rallyCount: 6,
       server: 'rival',
       aiIntensity: 0.72,
+      pointsToWin: 7,
       longestRally: 9,
       winner: null,
       lastPoint: {
@@ -149,6 +150,7 @@ describe('ui store', () => {
     expect(state.rallyCount).toBe(6);
     expect(state.server).toBe('rival');
     expect(state.aiIntensity).toBe(0.72);
+    expect(state.pointsToWin).toBe(7);
     expect(state.longestRally).toBe(9);
     expect(state.perfectCounters).toBe(1);
     expect(state.smashes).toBe(4);
@@ -413,5 +415,143 @@ describe('ui store', () => {
     } finally {
       getItemSpy.mockRestore();
     }
+  });
+
+  it('persists TASK-014 variants and applies them on match start', () => {
+    useUiStore.getState().setStartingAi('legend');
+    useUiStore.getState().setArenaPalette('twilight');
+    useUiStore.getState().setMatchLength('marathon');
+    useUiStore.getState().setMatchFormat('best-of-3');
+
+    expect(loadSettings()).toMatchObject({
+      startingAi: 'legend',
+      arenaPalette: 'twilight',
+      matchLength: 'marathon',
+      matchFormat: 'best-of-3',
+    });
+
+    useUiStore.getState().startMatch();
+    let state = useUiStore.getState();
+    expect(state.aiIntensity).toBe(AI.startingLevels.legend);
+    expect(state.pointsToWin).toBe(11);
+    expect(state.matchFormat).toBe('best-of-3');
+    expect(state.arenaPalette).toBe('twilight');
+    expect(state.seriesRoundsPlayer).toBe(0);
+    expect(state.seriesRoundsRival).toBe(0);
+    expect(state.seriesWinner).toBeNull();
+
+    // Settings reset to the neutral defaults sanitize bad writes.
+    useUiStore.getState().setStartingAi('grandmaster' as never);
+    useUiStore.getState().setArenaPalette('neon' as never);
+    useUiStore.getState().setMatchLength('eternal' as never);
+    useUiStore.getState().setMatchFormat('best-of-99' as never);
+    state = useUiStore.getState();
+    expect(state.startingAi).toBe('balanced');
+    expect(state.arenaPalette).toBe('classic');
+    expect(state.matchLength).toBe('standard');
+    expect(state.matchFormat).toBe('single');
+
+    const hydrated = createHydratedUiState();
+    expect(hydrated.startingAi).toBe('balanced');
+    expect(hydrated.pointsToWin).toBe(7);
+  });
+
+  it('hydrates TASK-014 variant settings and derives starting values', () => {
+    useUiStore.getState().setStartingAi('veteran');
+    useUiStore.getState().setMatchLength('rapid');
+    const hydrated = createHydratedUiState();
+    expect(hydrated.startingAi).toBe('veteran');
+    expect(hydrated.aiIntensity).toBeCloseTo(AI.startingLevels.veteran, 8);
+    expect(hydrated.matchLength).toBe('rapid');
+    expect(hydrated.pointsToWin).toBe(5);
+  });
+
+  it('runs a best-of-3 series and records records only when the series is decided', () => {
+    const result = {
+      winner: 'player' as const,
+      playerScore: 7,
+      rivalScore: 4,
+      longestRally: 9,
+      finalAiIntensity: 0.6,
+      perfectCounters: 2,
+      smashes: 5,
+    };
+    useUiStore.getState().setMatchFormat('best-of-3');
+    useUiStore.getState().startMatch();
+    const firstMatchId = useUiStore.getState().matchId;
+
+    // Round 1: player wins — series 1-0, records untouched.
+    useUiStore.getState().recordMatchResult(result);
+    let state = useUiStore.getState();
+    expect(state.seriesRoundsPlayer).toBe(1);
+    expect(state.seriesRoundsRival).toBe(0);
+    expect(state.seriesWinner).toBeNull();
+    expect(state.winner).toBe('player');
+    expect(state.winStreak).toBe(0);
+    expect(state.matchesPlayed).toBe(0);
+    expect(loadRecords().matchesPlayed).toBe(0);
+
+    // Next Round resets the round but keeps the series score.
+    useUiStore.getState().startNextRound();
+    state = useUiStore.getState();
+    expect(state.matchId).toBe(firstMatchId + 1);
+    expect(state.seriesRoundsPlayer).toBe(1);
+    expect(state.seriesRoundsRival).toBe(0);
+    expect(state.seriesWinner).toBeNull();
+    expect(state.winner).toBeNull();
+    expect(state.paused).toBe(false);
+    expect(state.screen).toBe('match');
+
+    // Round 2: rival wins — series 1-1, still no record.
+    useUiStore.getState().recordMatchResult({
+      ...result,
+      winner: 'rival',
+      playerScore: 3,
+      rivalScore: 7,
+    });
+    state = useUiStore.getState();
+    expect(state.seriesRoundsPlayer).toBe(1);
+    expect(state.seriesRoundsRival).toBe(1);
+    expect(state.seriesWinner).toBeNull();
+    expect(state.matchesPlayed).toBe(0);
+
+    // Round 3: player wins — series 2-1, series decided and recorded.
+    useUiStore.getState().startNextRound();
+    useUiStore.getState().recordMatchResult(result);
+    state = useUiStore.getState();
+    expect(state.seriesRoundsPlayer).toBe(2);
+    expect(state.seriesRoundsRival).toBe(1);
+    expect(state.seriesWinner).toBe('player');
+    expect(state.winner).toBe('player');
+    expect(state.winStreak).toBe(1);
+    expect(state.matchesPlayed).toBe(1);
+    expect(state.wins).toBe(1);
+    expect(state.newBestStreak).toBe(true);
+    expect(loadRecords()).toMatchObject({ matchesPlayed: 1, wins: 1, winStreak: 1 });
+
+    // A fresh match starts a new series.
+    useUiStore.getState().startMatch();
+    state = useUiStore.getState();
+    expect(state.seriesRoundsPlayer).toBe(0);
+    expect(state.seriesRoundsRival).toBe(0);
+    expect(state.seriesWinner).toBeNull();
+  });
+
+  it('keeps single-match behavior unchanged when matchFormat is single', () => {
+    useUiStore.getState().startMatch();
+    useUiStore.getState().recordMatchResult({
+      winner: 'player',
+      playerScore: 7,
+      rivalScore: 2,
+      longestRally: 5,
+      finalAiIntensity: 0.55,
+      perfectCounters: 1,
+      smashes: 3,
+    });
+    const state = useUiStore.getState();
+    expect(state.seriesRoundsPlayer).toBe(0);
+    expect(state.seriesWinner).toBeNull();
+    expect(state.matchesPlayed).toBe(1);
+    expect(state.wins).toBe(1);
   });
 });

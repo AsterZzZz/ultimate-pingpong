@@ -528,6 +528,15 @@ button {
   letter-spacing: 0.04em;
 }
 
+.match-result__series {
+  margin: 0 0 0.2rem;
+  color: var(--cyan);
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
 .match-modal__meta {
   margin: 0.8rem 0 1.3rem;
   color: var(--muted);

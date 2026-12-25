@@ -14,6 +14,41 @@
  * brazier light), never white, and keep enough luminance for play.
  */
 
+import type { ArenaPalette } from '../game/tuning';
+
+export interface ArenaPaletteTints {
+  /** Multipliers for fog, zenith, clouds, and hemisphere sky. */
+  sky: [number, number, number];
+  /** Multipliers for sun light and sun disc. */
+  sun: [number, number, number];
+  /** Multipliers for lake water and chimney smoke. */
+  water: [number, number, number];
+}
+
+/**
+ * TASK-014 alternate arena palettes (render-only). Applied after the base
+ * day-night colors are computed; `classic` is an identity palette so the
+ * default Nordic look is byte-for-byte unchanged. Night firelight (ambient,
+ * hemisphere ground, moon) is never tinted, keeping nights warm and playable.
+ */
+export const ARENA_PALETTES: Record<ArenaPalette, ArenaPaletteTints> = {
+  classic: {
+    sky: [1, 1, 1],
+    sun: [1, 1, 1],
+    water: [1, 1, 1],
+  },
+  twilight: {
+    sky: [0.88, 0.85, 1.15],
+    sun: [1.02, 0.86, 1.03],
+    water: [0.85, 0.95, 1.16],
+  },
+  ember: {
+    sky: [1.14, 0.9, 0.78],
+    sun: [1.08, 0.9, 0.72],
+    water: [1.1, 0.94, 0.82],
+  },
+};
+
 export const DAY_NIGHT = {
   /** Presentation delta clamp (ms), matching the wind and god-ray clocks. */
   maxFrameDeltaMs: 80,
@@ -175,6 +210,30 @@ const SMOKE_NIGHT = hexToRgb01(DAY_NIGHT.smoke.nightColor);
 
 const TWO_PI = Math.PI * 2;
 
+function tintRgbInPlace(
+  rgb: [number, number, number],
+  tint: readonly [number, number, number],
+): void {
+  rgb[0] = clamp01(rgb[0] * tint[0]);
+  rgb[1] = clamp01(rgb[1] * tint[1]);
+  rgb[2] = clamp01(rgb[2] * tint[2]);
+}
+
+function applyArenaPalette(out: DayNightState, palette: ArenaPalette): void {
+  if (palette === 'classic') {
+    return;
+  }
+  const tints = ARENA_PALETTES[palette];
+  tintRgbInPlace(out.fogColor, tints.sky);
+  tintRgbInPlace(out.zenithColor, tints.sky);
+  tintRgbInPlace(out.cloudColor, tints.sky);
+  tintRgbInPlace(out.hemiSky, tints.sky);
+  tintRgbInPlace(out.sunColor, tints.sun);
+  tintRgbInPlace(out.sunDiscColor, tints.sun);
+  tintRgbInPlace(out.waterColor, tints.water);
+  tintRgbInPlace(out.smokeColor, tints.water);
+}
+
 function sunDirection(u: number, out: [number, number, number]): void {
   const elevation = Math.sin(u * TWO_PI);
   const azimuth = TWO_PI * (u - 0.25) + DAY_NIGHT.sun.azimuthBase;
@@ -221,12 +280,14 @@ export function createDayNightState(): DayNightState {
 /**
  * Computes the day-night state for `elapsedSeconds` of presentation time and
  * writes it into `out`. `phaseOffset` (0..1) shifts the cycle phase and is
- * only used by the DEV time-of-day seek hook.
+ * only used by the DEV time-of-day seek hook. `palette` applies the persisted
+ * arena palette tint (TASK-014) without allocations.
  */
 export function computeDayNightInto(
   elapsedSeconds: number,
   out: DayNightState,
   phaseOffset = 0,
+  palette: ArenaPalette = 'classic',
 ): DayNightState {
   const cycle = DAY_NIGHT.cycleSeconds;
   const uRaw = elapsedSeconds / cycle + DAY_NIGHT.startPhase + phaseOffset;
@@ -284,6 +345,8 @@ export function computeDayNightInto(
   out.starsOpacity = DAY_NIGHT.stars.maxOpacity * out.night * (1 - out.dusk * 0.7);
   out.auroraIntensity = DAY_NIGHT.aurora.maxIntensity * out.night;
   out.warmLightIntensity = DAY_NIGHT.warmLight.maxIntensity * out.night;
+
+  applyArenaPalette(out, palette);
 
   return out;
 }

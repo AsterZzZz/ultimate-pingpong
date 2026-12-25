@@ -284,4 +284,103 @@ describe('MatchOverlay UX', () => {
     fireEvent.click(getByText('Main Menu'));
     expect(useUiStore.getState().screen).toBe('menu');
   });
+
+  it('renders TASK-014 variant selectors in settings and updates the store', () => {
+    const { container } = render(<MatchOverlay session={session} />);
+    const startingAi = container.querySelector(
+      'select[aria-label="Starting AI"]',
+    ) as HTMLSelectElement | null;
+    const matchLength = container.querySelector(
+      'select[aria-label="Match Length"]',
+    ) as HTMLSelectElement | null;
+    const matchFormat = container.querySelector(
+      'select[aria-label="Match Format"]',
+    ) as HTMLSelectElement | null;
+    const arenaPalette = container.querySelector(
+      'select[aria-label="Arena Palette"]',
+    ) as HTMLSelectElement | null;
+
+    expect(startingAi?.value).toBe('balanced');
+    expect(matchLength?.value).toBe('standard');
+    expect(matchFormat?.value).toBe('single');
+    expect(arenaPalette?.value).toBe('classic');
+
+    fireEvent.change(startingAi!, { target: { value: 'legend' } });
+    fireEvent.change(matchLength!, { target: { value: 'marathon' } });
+    fireEvent.change(matchFormat!, { target: { value: 'best-of-3' } });
+    fireEvent.change(arenaPalette!, { target: { value: 'twilight' } });
+
+    const state = useUiStore.getState();
+    expect(state.startingAi).toBe('legend');
+    expect(state.matchLength).toBe('marathon');
+    expect(state.matchFormat).toBe('best-of-3');
+    expect(state.arenaPalette).toBe('twilight');
+  });
+
+  it('shows best-of-3 round progress with Next Round between rounds', () => {
+    useUiStore.setState({
+      paused: false,
+      phase: 'matchEnd',
+      winner: 'player',
+      matchFormat: 'best-of-3',
+      seriesRoundsPlayer: 1,
+      seriesRoundsRival: 0,
+      seriesWinner: null,
+      playerScore: 7,
+      rivalScore: 4,
+      longestRally: 8,
+      aiIntensity: 0.64,
+      perfectCounters: 2,
+      smashes: 4,
+    });
+    const { container, getByText } = render(<MatchOverlay session={session} />);
+    expect(container.textContent).toContain('BEST OF 3 · ROUND 1');
+    expect(container.textContent).toContain('ROUND WON!');
+    expect(container.textContent).toContain('ROUNDS · 1 — 0');
+    expect(container.querySelector('.match-result__streak')).toBeNull();
+    expect(container.textContent).not.toContain('Rematch');
+
+    fireEvent.click(getByText('Next Round'));
+    const state = useUiStore.getState();
+    expect(state.screen).toBe('match');
+    expect(state.matchId).toBe(1);
+    expect(state.matchFormat).toBe('best-of-3');
+    expect(state.seriesRoundsPlayer).toBe(1);
+    expect(state.seriesRoundsRival).toBe(0);
+    expect(state.winner).toBeNull();
+    expect(state.phase).toBe('ready');
+  });
+
+  it('shows the series result and Rematch after the deciding round', () => {
+    useUiStore.setState({
+      paused: false,
+      phase: 'matchEnd',
+      winner: 'player',
+      matchFormat: 'best-of-3',
+      seriesRoundsPlayer: 2,
+      seriesRoundsRival: 1,
+      seriesWinner: 'player',
+      playerScore: 7,
+      rivalScore: 3,
+      longestRally: 10,
+      aiIntensity: 0.7,
+      perfectCounters: 1,
+      smashes: 6,
+      bestStreak: 2,
+      newBestStreak: true,
+    });
+    const { container, getByText } = render(<MatchOverlay session={session} />);
+    expect(container.textContent).toContain('SERIES COMPLETE · BEST OF 3');
+    expect(container.textContent).toContain('VICTORY!');
+    expect(container.textContent).toContain('SERIES WON · 2 — 1');
+    expect(container.textContent).toContain('NEW BEST STREAK: 2');
+    expect(container.textContent).not.toContain('Next Round');
+
+    fireEvent.click(getByText('Rematch'));
+    const state = useUiStore.getState();
+    expect(state.matchId).toBe(1);
+    expect(state.seriesRoundsPlayer).toBe(0);
+    expect(state.seriesRoundsRival).toBe(0);
+    expect(state.seriesWinner).toBeNull();
+  });
 });

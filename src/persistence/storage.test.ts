@@ -78,6 +78,10 @@ describe('persistence storage', () => {
         reticleSize: 5,
         coachHints: false,
         fogDistance: 99,
+        startingAi: 'legend',
+        arenaPalette: 'ember',
+        matchLength: 'marathon',
+        matchFormat: 'best-of-3',
       },
       storage,
     );
@@ -103,6 +107,10 @@ describe('persistence storage', () => {
       reticleSize: RETICLE_SIZE_MAX,
       coachHints: false,
       fogDistance: FOG_DISTANCE_MAX,
+      startingAi: 'legend',
+      arenaPalette: 'ember',
+      matchLength: 'marathon',
+      matchFormat: 'best-of-3',
     });
     expect(loadRecords(storage)).toEqual({
       version: STORAGE_VERSION,
@@ -179,6 +187,32 @@ describe('persistence storage', () => {
     expect(sanitizeSettings({ version: STORAGE_VERSION, fogDistance: 'long' })).toEqual(
       DEFAULT_SETTINGS,
     );
+
+    // TASK-014 variants fall back to defaults when unknown.
+    expect(
+      sanitizeSettings({
+        version: STORAGE_VERSION,
+        startingAi: 'grandmaster',
+        arenaPalette: 'neon',
+        matchLength: 'eternal',
+        matchFormat: 'best-of-99',
+      }),
+    ).toEqual(DEFAULT_SETTINGS);
+    expect(
+      sanitizeSettings({
+        version: STORAGE_VERSION,
+        startingAi: 'veteran',
+        arenaPalette: 'twilight',
+        matchLength: 'rapid',
+        matchFormat: 'best-of-3',
+      }),
+    ).toEqual({
+      ...DEFAULT_SETTINGS,
+      startingAi: 'veteran',
+      arenaPalette: 'twilight',
+      matchLength: 'rapid',
+      matchFormat: 'best-of-3',
+    });
   });
 
   it('never throws when localStorage is unavailable', () => {

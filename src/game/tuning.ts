@@ -94,8 +94,22 @@ export const PHYSICS = {
   },
 } as const;
 
+/** TASK-014: persisted variant settings and their tuning values. */
+export type StartingAiLevel = 'rookie' | 'balanced' | 'veteran' | 'legend';
+export type MatchLength = 'rapid' | 'standard' | 'marathon';
+export type MatchFormat = 'single' | 'best-of-3';
+export type ArenaPalette = 'classic' | 'twilight' | 'ember';
+
 export const RULES = {
   pointsToWin: 7,
+  /** TASK-014 match-stat variants (first to N points). */
+  matchLengths: {
+    rapid: 5,
+    standard: 7,
+    marathon: 11,
+  } as Record<MatchLength, number>,
+  /** TASK-014 best-of-3 hook: round wins needed to take the series. */
+  seriesWinsNeeded: 2,
   serveAlternationPoints: 2,
   readyDurationMs: READY_DURATION_MS,
   pointPauseMs: POINT_PAUSE_MS,
@@ -376,6 +390,13 @@ export const AI = {
   aimMaxX: 0.6,
   aimMinDepth: 0.5,
   aimMaxDepth: 1.15,
+  /** TASK-014 starting AI intensity selector presets (scalar D). */
+  startingLevels: {
+    rookie: 0.25,
+    balanced: 0.45,
+    veteran: 0.7,
+    legend: 0.9,
+  } as Record<StartingAiLevel, number>,
   /**
    * Adaptive AI (`TASK-009`).
    * Scalar D starts at 0.45, stays within 0.15–0.95, and changes only at

@@ -1,4 +1,10 @@
-import { AUDIO } from '../game/tuning';
+import {
+  AUDIO,
+  type ArenaPalette,
+  type MatchFormat,
+  type MatchLength,
+  type StartingAiLevel,
+} from '../game/tuning';
 
 /**
  * Versioned local persistence for settings and records (TASK-010).
@@ -13,6 +19,7 @@ export const RECORDS_STORAGE_KEY = 'ultimate-pingpong.records';
 
 export type QualitySetting = 'auto' | 'low' | 'high';
 export type ReticleStyle = 'minimal' | 'bold';
+export type { ArenaPalette, MatchFormat, MatchLength, StartingAiLevel };
 
 export const RETICLE_SIZE_MIN = 0.6;
 export const RETICLE_SIZE_MAX = 1.6;
@@ -31,6 +38,11 @@ export interface PersistedSettings {
   reticleSize: number;
   coachHints: boolean;
   fogDistance: number;
+  /** TASK-014 variants. */
+  startingAi: StartingAiLevel;
+  arenaPalette: ArenaPalette;
+  matchLength: MatchLength;
+  matchFormat: MatchFormat;
 }
 
 export interface PersistedRecords {
@@ -52,6 +64,10 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   reticleSize: 1,
   coachHints: true,
   fogDistance: 1,
+  startingAi: 'balanced',
+  arenaPalette: 'classic',
+  matchLength: 'standard',
+  matchFormat: 'single',
 };
 
 export const DEFAULT_RECORDS: PersistedRecords = {
@@ -64,6 +80,10 @@ export const DEFAULT_RECORDS: PersistedRecords = {
 
 const QUALITY_VALUES: readonly QualitySetting[] = ['auto', 'low', 'high'];
 const RETICLE_STYLE_VALUES: readonly ReticleStyle[] = ['minimal', 'bold'];
+const STARTING_AI_VALUES: readonly StartingAiLevel[] = ['rookie', 'balanced', 'veteran', 'legend'];
+const ARENA_PALETTE_VALUES: readonly ArenaPalette[] = ['classic', 'twilight', 'ember'];
+const MATCH_LENGTH_VALUES: readonly MatchLength[] = ['rapid', 'standard', 'marathon'];
+const MATCH_FORMAT_VALUES: readonly MatchFormat[] = ['single', 'best-of-3'];
 
 function getLocalStorage(): Storage | null {
   try {
@@ -101,6 +121,10 @@ function readReticleStyle(value: unknown, fallback: ReticleStyle): ReticleStyle 
   return typeof value === 'string' && RETICLE_STYLE_VALUES.includes(value as ReticleStyle)
     ? (value as ReticleStyle)
     : fallback;
+}
+
+function readEnum<T extends string>(value: unknown, values: readonly T[], fallback: T): T {
+  return typeof value === 'string' && values.includes(value as T) ? (value as T) : fallback;
 }
 
 function clampRange(value: unknown, min: number, max: number, fallback: number): number {
@@ -172,6 +196,14 @@ export function sanitizeSettings(value: unknown): PersistedSettings {
       FOG_DISTANCE_MAX,
       DEFAULT_SETTINGS.fogDistance,
     ),
+    startingAi: readEnum(value.startingAi, STARTING_AI_VALUES, DEFAULT_SETTINGS.startingAi),
+    arenaPalette: readEnum(
+      value.arenaPalette,
+      ARENA_PALETTE_VALUES,
+      DEFAULT_SETTINGS.arenaPalette,
+    ),
+    matchLength: readEnum(value.matchLength, MATCH_LENGTH_VALUES, DEFAULT_SETTINGS.matchLength),
+    matchFormat: readEnum(value.matchFormat, MATCH_FORMAT_VALUES, DEFAULT_SETTINGS.matchFormat),
   };
 }
 

@@ -229,3 +229,62 @@ describe('MatchSession adaptive AI', () => {
     expect(a.state).toEqual(b.state);
   });
 });
+
+describe('MatchSession TASK-014 variants', () => {
+  it('applies a custom starting AI intensity on reset', () => {
+    const session = new MatchSession({ seed: 42, readyTicks: 1, pointPauseTicks: 1 });
+    session.setInitialDifficulty(AI.startingLevels.legend);
+    session.reset(42);
+    expect(session.adaptive?.difficulty).toBeCloseTo(AI.startingLevels.legend, 8);
+    expect(session.rival.profile).toEqual(createAdaptiveAiProfile(AI.startingLevels.legend));
+  });
+
+  it('clamps and ignores invalid starting difficulty selections', () => {
+    const session = new MatchSession({ seed: 42 });
+    session.setInitialDifficulty(5);
+    session.reset(42);
+    expect(session.adaptive?.difficulty).toBe(AI.adaptive.maxDifficulty);
+
+    session.setInitialDifficulty(Number.NaN);
+    session.reset(42);
+    expect(session.adaptive?.difficulty).toBe(AI.adaptive.maxDifficulty);
+
+    session.setInitialDifficulty(-1);
+    session.reset(42);
+    expect(session.adaptive?.difficulty).toBe(AI.adaptive.minDifficulty);
+  });
+
+  it('plays a custom points-to-win match (first to 5)', () => {
+    const session = new MatchSession({
+      seed: 99,
+      readyTicks: 1,
+      pointPauseTicks: 1,
+      aiSkill: 0.5,
+    });
+    session.setPointsToWin(5);
+    session.reset(99);
+    expect(session.engine.state.pointsToWin).toBe(5);
+
+    for (
+      let frame = 0;
+      frame < 60 * 240 && session.engine.state.phase !== 'matchEnd';
+      frame += 1
+    ) {
+      session.advance(1000 / 60);
+    }
+    const state = session.engine.state;
+    expect(state.phase).toBe('matchEnd');
+    expect(Math.max(state.score.player, state.score.rival)).toBe(5);
+  });
+
+  it('ignores invalid points targets and clamps zero to one', () => {
+    const session = new MatchSession({ seed: 42 });
+    session.setPointsToWin(Number.NaN);
+    session.reset(42);
+    expect(session.engine.state.pointsToWin).toBe(7);
+
+    session.setPointsToWin(0);
+    session.reset(42);
+    expect(session.engine.state.pointsToWin).toBe(1);
+  });
+});

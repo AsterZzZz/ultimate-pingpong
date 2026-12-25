@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARENA_PALETTES,
   computeDayNightInto,
   createDayNightState,
   DAY_NIGHT,
@@ -123,5 +124,63 @@ describe('day-night cycle (TASK-021)', () => {
     writeFogRange(fog, 0.65);
     expect(fog.near).toBeCloseTo(DAY_NIGHT.fog.near * 0.65, 6);
     expect(fog.far).toBeCloseTo(DAY_NIGHT.fog.far * 0.65, 6);
+  });
+
+  it('applies TASK-014 arena palettes after the base cycle', () => {
+    // Classic is an identity palette: the default look is unchanged.
+    const base = at(37);
+    const classic = computeDayNightInto(37, createDayNightState(), 0, 'classic');
+    expect(classic).toEqual(base);
+    expect(ARENA_PALETTES.classic.sky).toEqual([1, 1, 1]);
+
+    const twilight = computeDayNightInto(37, createDayNightState(), 0, 'twilight');
+    const ember = computeDayNightInto(37, createDayNightState(), 0, 'ember');
+    // Palettes tint sky/fog/sun/water while keeping firelit ambient untouched.
+    expect(twilight.fogColor).not.toEqual(base.fogColor);
+    expect(ember.fogColor).not.toEqual(base.fogColor);
+    expect(twilight.fogColor).not.toEqual(ember.fogColor);
+    expect(twilight.zenithColor).not.toEqual(base.zenithColor);
+    expect(ember.sunColor).not.toEqual(base.sunColor);
+    expect(twilight.sunIntensity).toBe(base.sunIntensity);
+    expect(twilight.night).toBe(base.night);
+    expect(twilight.ambientColor).toEqual(base.ambientColor);
+    expect(twilight.hemiGround).toEqual(base.hemiGround);
+
+    // Every palette color stays a valid normalized RGB; night stays warm.
+    for (const palette of ['classic', 'twilight', 'ember'] as const) {
+      for (const elapsed of [0, 0.323, 0.57]) {
+        const state = computeDayNightInto(
+          elapsed * DAY_NIGHT.cycleSeconds,
+          createDayNightState(),
+          0,
+          palette,
+        );
+        for (const color of [
+          state.fogColor,
+          state.zenithColor,
+          state.cloudColor,
+          state.hemiSky,
+          state.sunColor,
+          state.sunDiscColor,
+          state.waterColor,
+          state.smokeColor,
+        ]) {
+          for (const channel of color) {
+            expect(channel).toBeGreaterThanOrEqual(0);
+            expect(channel).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }
+    // Firelit nights stay warm under every palette (ambient is never tinted).
+    for (const palette of ['classic', 'twilight', 'ember'] as const) {
+      const night = computeDayNightInto(
+        0.57 * DAY_NIGHT.cycleSeconds,
+        createDayNightState(),
+        0,
+        palette,
+      );
+      expect(night.ambientColor[0]).toBeGreaterThan(night.ambientColor[2]);
+    }
   });
 });

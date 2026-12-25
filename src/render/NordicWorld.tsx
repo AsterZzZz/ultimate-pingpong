@@ -118,6 +118,8 @@ const BRAZIER_LIGHT_Y = 1.95;
 export function NordicWorld() {
   const quality = useUiStore((state) => state.quality);
   const fogDistance = useUiStore((state) => state.fogDistance);
+  // TASK-014: alternate arena palette (render-only tint over the cycle).
+  const arenaPalette = useUiStore((state) => state.arenaPalette);
   const tier = resolveNordicTier(quality);
   const reducedMotion = useEffectiveReducedMotion();
   const strength = getWindStrength(reducedMotion);
@@ -657,7 +659,7 @@ export function NordicWorld() {
     const dtMs = Math.min(Math.max(delta * 1000, 0), DAY_NIGHT.maxFrameDeltaMs);
     elapsedRef.current += dtMs / 1000;
     const state = getDayNightSnapshot();
-    computeDayNightInto(elapsedRef.current, state, phaseOffsetRef.current);
+    computeDayNightInto(elapsedRef.current, state, phaseOffsetRef.current, arenaPalette);
 
     // Scene background + fog follow the cycle (reused Color instance in place).
     // TASK-022B: the Fog Distance setting scales fog near/far live.
