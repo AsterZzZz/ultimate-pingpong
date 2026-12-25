@@ -152,6 +152,22 @@ export interface MatchState {
   racketHp: RacketHpState;
 }
 
+export interface RacketHpEvent {
+  type: 'racketHp';
+  side: Side;
+  hp: number;
+  delta: number;
+  cause: RacketHpCause;
+  tick: number;
+}
+
+export interface RacketBreakEvent {
+  type: 'racketBreak';
+  side: Side;
+  tick: number;
+  cause: RacketHpCause;
+}
+
 export type GameEvent =
   | { type: 'serve'; server: Side; tick: number }
   | { type: 'strikeZone'; side: Side; tick: number; intercept: Vec3 }
@@ -177,17 +193,5 @@ export type GameEvent =
       score: Record<Side, number>;
       tick: number;
     }
-  | {
-      type: 'racketHp';
-      side: Side;
-      hp: number;
-      delta: number;
-      cause: RacketHpCause;
-      tick: number;
-    }
-  | {
-      type: 'racketBreak';
-      side: Side;
-      tick: number;
-      cause: RacketHpCause;
-    };
+  | RacketHpEvent
+  | RacketBreakEvent;

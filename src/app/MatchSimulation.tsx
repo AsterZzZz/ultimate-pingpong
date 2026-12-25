@@ -18,7 +18,9 @@ function isHudEvent(event: GameEvent): boolean {
     event.type === 'serve' ||
     event.type === 'hit' ||
     event.type === 'point' ||
-    event.type === 'matchEnd'
+    event.type === 'matchEnd' ||
+    event.type === 'racketHp' ||
+    event.type === 'racketBreak'
   );
 }
 
@@ -46,6 +48,8 @@ function syncMatchUi(
     perfectCounters: stats.perfectCounters,
     smashes: stats.smashes,
     onboarding,
+    playerHp: state.racketHp.player,
+    rivalHp: state.racketHp.rival,
   });
 }
 
@@ -132,6 +136,9 @@ export function MatchSimulation({
     for (const event of result.events) {
       audio.handleGameEvent(event);
       onboardingRef.current = recordOnboardingEvent(onboardingRef.current, event);
+      if (event.type === 'racketHp' || event.type === 'racketBreak') {
+        useUiStore.getState().recordRacketHpEvent(event);
+      }
       if (event.type === 'hit') {
         recordPlayerHit(stats, event.hit);
         if (director.trigger(event.hit)) {

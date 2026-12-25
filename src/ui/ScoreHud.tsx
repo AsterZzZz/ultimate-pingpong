@@ -7,6 +7,9 @@ interface ScoreHudProps {
   pointsToWin: number;
   rallyCount: number;
   server: Side;
+  /** TASK-026: racket HP (0–100), announced in the SR live summary. */
+  playerHp?: number;
+  rivalHp?: number;
 }
 
 interface ScorePipsProps {
@@ -39,6 +42,8 @@ export function ScoreHud({
   pointsToWin,
   rallyCount,
   server,
+  playerHp = 100,
+  rivalHp = 100,
 }: ScoreHudProps) {
   const rallyLabel = String(rallyCount).padStart(2, '0');
   const serveLabel = server === 'player' ? 'YOU' : 'RIVAL';
@@ -47,7 +52,8 @@ export function ScoreHud({
     <header className="score-hud" aria-label="Score HUD">
       <p className="sr-only" aria-live="polite">
         Score: you {playerScore}, rival {rivalScore}. Rally {rallyCount}.{' '}
-        {server === 'player' ? 'Your serve' : 'Rival serve'}.
+        {server === 'player' ? 'Your serve' : 'Rival serve'}. Your racket {playerHp} HP,
+        rival racket {rivalHp} HP.
       </p>
       <div className="score-hud__side score-hud__side--player">
         <span className="score-hud__label">YOU</span>
