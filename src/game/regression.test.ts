@@ -193,6 +193,15 @@ describe('MatchEngine fault-path integration (TASK-016)', () => {
       surface: 'table',
       side: 'rival',
     });
+    // TASK-025: failing to return the second bounce drains the receiver 12 HP.
+    expect(events.find((event) => event.type === 'racketHp')).toMatchObject({
+      type: 'racketHp',
+      side: 'rival',
+      hp: 88,
+      delta: -12,
+      cause: 'missed_return',
+    });
+    expect(engine.state.racketHp.rival).toBe(88);
     expect(TABLE.ballRadius).toBeGreaterThan(0);
   });
 });
@@ -292,6 +301,14 @@ function digestEvents(events: GameEvent[]): string {
       case 'impactEnd':
         feed(`impactEnd:${event.tier};`);
         break;
+      case 'racketHp':
+        feed(
+          `hp:${event.side}:${event.hp}:${event.delta}:${event.cause}:${event.tick};`,
+        );
+        break;
+      case 'racketBreak':
+        feed(`break:${event.side}:${event.cause}:${event.tick};`);
+        break;
     }
   }
   return hash.toString(16).padStart(8, '0');
@@ -300,7 +317,8 @@ function digestEvents(events: GameEvent[]): string {
 const SCRIPTED_SEED = 20261225;
 // Golden FNV-1a digest of the scripted full-match event stream (seed above).
 // Update ONLY when a deliberate tuning/AI change alters the simulation.
-const GOLDEN_DIGEST = 'bea7f254';
+// TASK-025: updated from bea7f254 to include racketHp/racketBreak events.
+const GOLDEN_DIGEST = '55fa51a3';
 
 describe('Deterministic simulation and AI regression (TASK-016)', () => {
   it('reproduces the golden scripted full match for the same seed', () => {
@@ -324,6 +342,17 @@ describe('Deterministic simulation and AI regression (TASK-016)', () => {
     expect(hits.some((event) => event.hit.grade === 'PERFECT')).toBe(true);
     expect(hits.some((event) => event.hit.tier === 'SMASH')).toBe(true);
     expect(hits.some((event) => event.hit.aimPrecision === 1)).toBe(true);
+
+    // TASK-025: HP stays in bounds and the event stream carries both types.
+    const hpEvents = first.events.filter((event) => event.type === 'racketHp');
+    expect(hpEvents.length).toBeGreaterThan(0);
+    expect(
+      hpEvents.every((event) => event.hp >= 0 && event.hp <= 100),
+    ).toBe(true);
+    expect(
+      hpEvents.some((event) => event.cause === 'perfect') &&
+        hpEvents.some((event) => event.cause === 'smash_cost'),
+    ).toBe(true);
   });
 
   it('diverges for a different seed', () => {
@@ -347,6 +376,10 @@ describe('Deterministic simulation and AI regression (TASK-016)', () => {
       expect(state.score.player).toBeGreaterThanOrEqual(0);
       expect(state.score.rival).toBeGreaterThanOrEqual(0);
       expect(state.rallyCount).toBeGreaterThanOrEqual(0);
+      expect(state.racketHp.player).toBeGreaterThanOrEqual(0);
+      expect(state.racketHp.player).toBeLessThanOrEqual(100);
+      expect(state.racketHp.rival).toBeGreaterThanOrEqual(0);
+      expect(state.racketHp.rival).toBeLessThanOrEqual(100);
 
       const adaptive = session.adaptive;
       expect(adaptive).not.toBeNull();
