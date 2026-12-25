@@ -10,7 +10,8 @@
  * leave forfeit → result → back to menu, with zero console/page/request errors.
  *
  * Run with:  npm run smoke:online
- * Options:   CHROME_PATH, ROOM_PORT (default 8787 — the client's derived default), WEB_PORT (default 4174)
+ * Options:   CHROME_PATH, ROOM_PORT (default 8787 — the client's derived default), WEB_PORT (default 4174),
+ *            SMOKE_ONLINE_URL (existing deployment, e.g. http://<lan-ip>/ultimate-pingpong/ — skips spawning servers)
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -20,7 +21,12 @@ import { preview } from 'vite';
 const HOST = '127.0.0.1';
 const ROOM_PORT = Number(process.env.ROOM_PORT || 8787);
 const WEB_PORT = Number(process.env.WEB_PORT || 4174);
-const BASE_URL = `http://${HOST}:${WEB_PORT}/`;
+const EXTERNAL_URL = process.env.SMOKE_ONLINE_URL || '';
+const BASE_URL = EXTERNAL_URL
+  ? EXTERNAL_URL.endsWith('/')
+    ? EXTERNAL_URL
+    : `${EXTERNAL_URL}/`
+  : `http://${HOST}:${WEB_PORT}/`;
 const HEALTH_URL = `http://${HOST}:${ROOM_PORT}/health`;
 
 function findBrowserExecutable() {
@@ -131,17 +137,19 @@ let currentStep = 'startup';
 
 try {
   const executablePath = findBrowserExecutable();
-  roomProcess = spawn(process.execPath, ['dist-server/index.js'], {
-    env: { ...process.env, PORT: String(ROOM_PORT), HOST },
-    stdio: 'ignore',
-  });
-  roomProcess.on('error', () => undefined);
+  if (!EXTERNAL_URL) {
+    roomProcess = spawn(process.execPath, ['dist-server/index.js'], {
+      env: { ...process.env, PORT: String(ROOM_PORT), HOST },
+      stdio: 'ignore',
+    });
+    roomProcess.on('error', () => undefined);
 
-  await waitForHttp(HEALTH_URL);
-  previewServer = await preview({
-    preview: { host: HOST, port: WEB_PORT, strictPort: true },
-    logLevel: 'error',
-  });
+    await waitForHttp(HEALTH_URL);
+    previewServer = await preview({
+      preview: { host: HOST, port: WEB_PORT, strictPort: true },
+      logLevel: 'error',
+    });
+  }
 
   const a = await launchClient(executablePath, 'A', errors);
   const b = await launchClient(executablePath, 'B', errors);

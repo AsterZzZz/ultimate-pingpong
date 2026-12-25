@@ -1,0 +1,41 @@
+# Optional XAMPP Apache snippet for Ultimate Pingpong (TASK-030).
+#
+# Default setup: copy `dist/` to `C:/xampp/htdocs/ultimate-pingpong/` (done by
+# `npm run host:prepare`). Apache's default DocumentRoot already serves it at
+# `http://<lan-ip>/ultimate-pingpong/` — no config edit is required.
+#
+# Use this snippet only if you want an explicit Alias (e.g. serving from
+# another folder) and/or single-port WebSocket reverse proxying.
+# Put it in `C:/xampp/apache/conf/extra/httpd-vhosts.conf` (inside the
+# VirtualHost) or at the end of `C:/xampp/apache/conf/httpd.conf`, then restart
+# Apache from the XAMPP Control Panel.
+
+# --- Optional explicit Alias (use your own path) --------------------------
+# Alias /ultimate-pingpong "C:/xampp/htdocs/ultimate-pingpong"
+# <Directory "C:/xampp/htdocs/ultimate-pingpong">
+#   Options Indexes FollowSymLinks
+#   AllowOverride None
+#   Require all granted
+# </Directory>
+
+# --- Optional single-port WebSocket proxy (mod_proxy_wstunnel) -------------
+# In C:/xampp/apache/conf/httpd.conf make sure these modules are enabled
+# (uncomment the LoadModule lines):
+#   LoadModule proxy_module modules/mod_proxy.so
+#   LoadModule proxy_http_module modules/mod_proxy_http.so
+#   LoadModule proxy_wstunnel_module modules/mod_proxy_wstunnel.so
+#
+# Then open the game with an explicit same-origin WebSocket override:
+#   http://<lan-ip>/ultimate-pingpong/?ws=ws://<lan-ip>/ws
+# (The join link copied from the lobby preserves the `?ws=` parameter.)
+#
+# ProxyPass /ws ws://127.0.0.1:8787/ws
+# ProxyPassReverse /ws ws://127.0.0.1:8787/ws
+# ProxyPass /health http://127.0.0.1:8787/health
+# ProxyPassReverse /health http://127.0.0.1:8787/health
+#
+# For HTTPS/WSS behind Apache SSL (port 443), use `wss://<host>/ws`:
+#   ProxyPass /ws ws://127.0.0.1:8787/ws
+#   ProxyPassReverse /ws ws://127.0.0.1:8787/ws
+# and open: https://<host>/ultimate-pingpong/?ws=wss://<host>/ws
+# Never expose the plain ws:// Node server directly to the internet.
