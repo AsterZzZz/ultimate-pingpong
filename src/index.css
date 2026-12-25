@@ -1459,6 +1459,9 @@ button {
 }
 
 .online-lobby {
+  /* B-18 sits directly under .ui-layer (pointer-events: none), unlike modal
+     backdrops, so the card must re-enable clicks for its room-code input. */
+  pointer-events: auto;
   width: min(50rem, 100%);
   max-height: calc(100vh - 2rem);
   overflow-y: auto;

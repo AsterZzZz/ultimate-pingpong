@@ -32,4 +32,12 @@ describe('accessibility and Reduced Motion static audit', () => {
     expect(css).not.toMatch(/outline:\s*(none|0)\b/);
     expect(css).toMatch(/\.sr-only\s*\{/);
   });
+
+  it('re-enables pointer events on the online lobby card inside the ui layer', () => {
+    // The lobby is not wrapped in .modal-backdrop; without pointer-events:auto
+    // the room-code input falls through to the canvas and cannot be clicked.
+    expect(css).toMatch(/\.ui-layer\s*\{[^}]*pointer-events:\s*none/);
+    expect(css).toMatch(/\.online-lobby\s*\{[^}]*pointer-events:\s*auto/);
+    expect(css).toMatch(/\.online-lobby__input\s*\{/);
+  });
 });
