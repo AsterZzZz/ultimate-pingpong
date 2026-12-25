@@ -6,7 +6,7 @@ import { RULES } from '../game/tuning';
  * Shown during every `ready` phase (match start and after each point) with
  * who serves and a short sweep bar; hidden while paused or once the match ends.
  */
-export function ReadyCue() {
+export function ReadyCue({ rivalLabel = 'RIVAL' }: { rivalLabel?: string } = {}) {
   const phase = useUiStore((state) => state.phase);
   const paused = useUiStore((state) => state.paused);
   const server = useUiStore((state) => state.server);
@@ -20,14 +20,15 @@ export function ReadyCue() {
   }
 
   const cueKey = `${matchId}-${playerScore}-${rivalScore}-${server}`;
-  const serveText = server === 'player' ? 'YOUR SERVE' : 'RIVAL SERVE';
+  const serveText = server === 'player' ? 'YOUR SERVE' : `${rivalLabel} SERVE`;
+  const rivalWord = rivalLabel === 'RIVAL' ? 'Rival' : 'Opponent';
 
   return (
     <div
       className="ready-cue serve-hint"
       role="status"
       aria-live="polite"
-      aria-label={`Ready. ${serveText === 'YOUR SERVE' ? 'Your serve' : 'Rival serve'}. Auto-serve.`}
+      aria-label={`Ready. ${serveText === 'YOUR SERVE' ? 'Your serve' : `${rivalWord} serve`}. Auto-serve.`}
     >
       <span className="ready-cue__eyebrow" aria-hidden="true">
         READY

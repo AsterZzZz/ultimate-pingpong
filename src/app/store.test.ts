@@ -315,6 +315,61 @@ describe('ui store', () => {
     });
   });
 
+  it('transitions between menu, online lobby, online match, and local match (TASK-029)', () => {
+    useUiStore.getState().startMatch();
+    const localMatchId = useUiStore.getState().matchId;
+    expect(useUiStore.getState().matchMode).toBe('local');
+
+    useUiStore.getState().openOnlineLobby();
+    expect(useUiStore.getState().screen).toBe('online');
+    expect(useUiStore.getState().matchMode).toBe('local');
+    expect(useUiStore.getState().matchId).toBe(localMatchId);
+    expect(useUiStore.getState().playerScore).toBe(0);
+
+    useUiStore.getState().enterOnlineMatch();
+    let state = useUiStore.getState();
+    expect(state.screen).toBe('match');
+    expect(state.matchMode).toBe('online');
+    expect(state.matchId).toBe(localMatchId + 1);
+    expect(state.playerScore).toBe(0);
+    expect(state.rivalScore).toBe(0);
+    expect(state.paused).toBe(false);
+    expect(state.winner).toBeNull();
+    expect(state.aiIntensity).toBe(0);
+
+    useUiStore.getState().syncMatchSnapshot({
+      phase: 'rally',
+      playerScore: 2,
+      rivalScore: 1,
+      rallyCount: 3,
+      server: 'rival',
+      aiIntensity: 0,
+      pointsToWin: 7,
+      longestRally: 3,
+      winner: null,
+      lastPoint: null,
+      perfectCounters: 1,
+      smashes: 2,
+      onboarding: { playerReturns: 0, markerHits: 0, smashes: 0, hpLearned: false },
+      playerHp: 80,
+      rivalHp: 64,
+    });
+    state = useUiStore.getState();
+    expect(state.playerScore).toBe(2);
+    expect(state.matchMode).toBe('online');
+
+    useUiStore.getState().returnToMenu();
+    state = useUiStore.getState();
+    expect(state.screen).toBe('menu');
+    expect(state.matchMode).toBe('local');
+    expect(state.playerScore).toBe(0);
+    expect(state.playerHp).toBe(100);
+
+    useUiStore.getState().startMatch();
+    expect(useUiStore.getState().screen).toBe('match');
+    expect(useUiStore.getState().matchMode).toBe('local');
+  });
+
   it('resets first-rally onboarding progress on a new match or menu return', () => {
     useUiStore.getState().startMatch();
     useUiStore.setState({

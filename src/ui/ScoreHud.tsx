@@ -12,6 +12,8 @@ interface ScoreHudProps {
   rivalHp?: number;
   /** TASK-027: latest HP/break SR announcement (polite or assertive). */
   hpAnnouncement?: HpAnnouncementState | null;
+  /** TASK-029: `OPPONENT` in online play, `RIVAL` in single-player. */
+  rivalLabel?: string;
 }
 
 interface ScorePipsProps {
@@ -47,16 +49,19 @@ export function ScoreHud({
   playerHp = 100,
   rivalHp = 100,
   hpAnnouncement = null,
+  rivalLabel = 'RIVAL',
 }: ScoreHudProps) {
   const rallyLabel = String(rallyCount).padStart(2, '0');
-  const serveLabel = server === 'player' ? 'YOU' : 'RIVAL';
+  const serveLabel = server === 'player' ? 'YOU' : rivalLabel;
+  const rivalWord = rivalLabel === 'RIVAL' ? 'rival' : 'opponent';
+  const rivalCap = rivalLabel === 'RIVAL' ? 'Rival' : 'Opponent';
 
   return (
     <header className="score-hud" aria-label="Score HUD">
       <p className="sr-only" aria-live="polite">
-        Score: you {playerScore}, rival {rivalScore}. Rally {rallyCount}.{' '}
-        {server === 'player' ? 'Your serve' : 'Rival serve'}. Your racket {playerHp} HP,
-        rival racket {rivalHp} HP.
+        Score: you {playerScore}, {rivalWord} {rivalScore}. Rally {rallyCount}.{' '}
+        {server === 'player' ? 'Your serve' : `${rivalCap} serve`}. Your racket {playerHp} HP,{' '}
+        {rivalWord} racket {rivalHp} HP.
       </p>
       {/* TASK-027: dedicated persistent live regions for HP/break announcements. */}
       <p className="sr-only" aria-live="assertive" aria-atomic="true">
@@ -87,7 +92,7 @@ export function ScoreHud({
 
       <div className="score-hud__side score-hud__side--rival">
         <ScorePips score={rivalScore} total={pointsToWin} tone="rival" />
-        <span className="score-hud__label">RIVAL</span>
+        <span className="score-hud__label">{rivalLabel}</span>
       </div>
     </header>
   );

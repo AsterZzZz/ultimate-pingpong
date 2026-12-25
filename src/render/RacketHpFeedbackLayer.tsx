@@ -10,7 +10,7 @@ import {
 import type { InstancedMesh, Mesh, MeshBasicMaterial } from 'three';
 import { useEffectiveReducedMotion } from '../app/useReducedMotion';
 import { useUiStore } from '../app/store';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import type { Side } from '../game/types';
 import { RACKET_BAR, getRacketHealthBarOffsetZ } from './racketHealthBarStyle';
 import { RACKET_HP_FX, getRacketHpFxCounts, racketFxHash } from './racketHpFeedbackStyle';
@@ -87,7 +87,7 @@ function seedBurst(
   shards: InstancedMesh,
   droplets: InstancedMesh,
   side: Side,
-  session: MatchSession,
+  session: MatchViewSession,
   cameraQuaternion: Quaternion,
   reducedMotion: boolean,
   shardCount: number,
@@ -187,7 +187,7 @@ function seedBurst(
  * seeded placement; quality-tiered counts; Reduced Motion keeps only the ring
  * (debris hidden).
  */
-export function RacketHpFeedbackLayer({ session }: { session: MatchSession }) {
+export function RacketHpFeedbackLayer({ session }: { session: MatchViewSession }) {
   const sessionRef = useRef(session);
   const camera = useThree((state) => state.camera);
   const reducedMotion = useEffectiveReducedMotion();

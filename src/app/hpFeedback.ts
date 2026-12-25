@@ -47,8 +47,11 @@ const EMPTY_PLAN: RacketHpFeedbackPlan = {
   announcement: null,
 };
 
-function sideLabel(side: Side): string {
-  return side === 'player' ? 'Your racket' : 'Rival racket';
+function sideLabel(isOwn: boolean, opponentWording: 'rival' | 'opponent' = 'rival'): string {
+  if (isOwn) {
+    return 'Your racket';
+  }
+  return opponentWording === 'opponent' ? 'Opponent racket' : 'Rival racket';
 }
 
 function finiteOr(value: number, fallback: number): number {
@@ -63,9 +66,11 @@ function finiteOr(value: number, fallback: number): number {
 export function planRacketHpFeedback(
   event: RacketHpEvent,
   previousHp: number,
+  ownSide: Side = 'player',
+  opponentWording: 'rival' | 'opponent' = 'rival',
 ): RacketHpFeedbackPlan {
-  const side = event.side;
-  const label = sideLabel(side);
+  const side: Side = event.side === ownSide ? 'player' : 'rival';
+  const label = sideLabel(side === 'player', opponentWording);
   const hp = finiteOr(event.hp, 0);
   const delta = finiteOr(event.delta, 0);
   const previous = finiteOr(previousHp, hp - delta);
@@ -117,15 +122,19 @@ export function planRacketHpFeedback(
 }
 
 /** Builds the big `RACKET BROKE!` callout + urgent SR announcement. */
-export function planRacketBreakFeedback(event: RacketBreakEvent): RacketBreakFeedbackPlan {
-  const side = event.side;
-  const label = sideLabel(side);
+export function planRacketBreakFeedback(
+  event: RacketBreakEvent,
+  ownSide: Side = 'player',
+  opponentWording: 'rival' | 'opponent' = 'rival',
+): RacketBreakFeedbackPlan {
+  const side: Side = event.side === ownSide ? 'player' : 'rival';
+  const label = sideLabel(side === 'player', opponentWording);
   return {
     callout: { text: 'RACKET BROKE!', tone: 'danger', side },
     announcement: {
       text:
         side === 'player'
-          ? `${label} broke! Rival wins the point.`
+          ? `${label} broke! ${opponentWording === 'opponent' ? 'Opponent wins' : 'Rival wins'} the point.`
           : `${label} broke! You win the point.`,
       urgent: true,
     },

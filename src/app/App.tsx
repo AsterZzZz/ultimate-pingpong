@@ -1,7 +1,10 @@
 import { Canvas } from '@react-three/fiber';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { AudioManager } from '../audio/AudioManager';
 import { MatchSession } from '../game/matchSession';
+import { OnlineMatchSession } from '../net/onlineMatchSession';
+import { buildOnlineOverlayInfo } from '../net/onlineUi';
+import { RoomClient } from '../net/roomClient';
 import { CameraDirector } from '../render/cameraDirector';
 import { CameraRig } from '../render/CameraRig';
 import { FreeFlyCamera } from '../render/freeFlyCamera';
@@ -9,6 +12,7 @@ import { getQualityPreset } from '../render/performance';
 import { DebugFlyOverlay } from '../ui/DebugFlyOverlay';
 import { MainMenu } from '../ui/MainMenu';
 import { MatchOverlay } from '../ui/MatchOverlay';
+import { OnlineLobby } from '../ui/OnlineLobby';
 import { AdaptiveDpr } from './AdaptiveDpr';
 import { AudioController, AudioDomSync } from './AudioController';
 import { DebugFlyInput } from './DebugFlyInput';
@@ -16,6 +20,8 @@ import { Effects } from './Effects';
 import { MatchInput } from './MatchInput';
 import { MatchScene } from './MatchScene';
 import { MatchSimulation } from './MatchSimulation';
+import { OnlineMatchController } from './OnlineMatchController';
+import { OnlineMatchInput } from './OnlineMatchInput';
 import { TimingFlash } from './TimingFlash';
 import { WebGLContextGuard } from './WebGLContextGuard';
 import {
@@ -31,6 +37,20 @@ import { probeWebGL2Support } from './webglCapability';
 
 export function App() {
   const [session] = useState(() => new MatchSession());
+  const [roomClient] = useState(() => new RoomClient());
+  const [onlineSession] = useState(
+    () =>
+      new OnlineMatchSession({
+        send: (message) => {
+          roomClient.send(message);
+        },
+      }),
+  );
+  const roomPublic = useSyncExternalStore(
+    roomClient.subscribe,
+    roomClient.getPublicState,
+    roomClient.getPublicState,
+  );
   const [director] = useState(() => new ImpactDirector());
   const [cameraDirector] = useState(() => new CameraDirector());
   const [flyCamera] = useState(() => new FreeFlyCamera());
@@ -42,6 +62,7 @@ export function App() {
     setWebglAvailable(probeWebGL2Support());
   }, []);
   const screen = useUiStore((state) => state.screen);
+  const matchMode = useUiStore((state) => state.matchMode);
   const debugFly = useUiStore((state) => state.debugFly);
   const quality = useUiStore((state) => state.quality);
   const qualityPreset = getQualityPreset(quality);
@@ -51,6 +72,35 @@ export function App() {
   );
   const reducedMotion = useEffectiveReducedMotion();
   useDevDebugBridge(session, director, cameraDirector, flyCamera, audio);
+
+  const handleOnlinePauseToggle = useCallback(() => {
+    if (roomClient.status === 'connected') {
+      roomClient.requestPauseToggle();
+    }
+  }, [roomClient]);
+  const handleOnlineRematch = useCallback(() => {
+    roomClient.requestRematch();
+  }, [roomClient]);
+  const handleOnlineLeave = useCallback(() => {
+    roomClient.leaveRoom();
+    useUiStore.getState().returnToMenu();
+  }, [roomClient]);
+  const handleOnlineLobbyBack = useCallback(() => {
+    useUiStore.getState().returnToMenu();
+  }, []);
+
+  const onlineOverlay = useMemo(
+    () =>
+      buildOnlineOverlayInfo(roomPublic, {
+        onPauseToggle: handleOnlinePauseToggle,
+        onRematch: handleOnlineRematch,
+        onLeave: handleOnlineLeave,
+      }),
+    [roomPublic, handleOnlinePauseToggle, handleOnlineRematch, handleOnlineLeave],
+  );
+
+  const isOnline = matchMode === 'online';
+  const activeSession = isOnline ? onlineSession : session;
 
   return (
     <div
@@ -71,17 +121,34 @@ export function App() {
               >
                 <WebGLContextGuard />
                 <AdaptiveDpr director={director} />
-                <MatchSimulation session={session} director={director} audio={audio} />
-                <AudioController session={session} impact={director} audio={audio} />
+                {!isOnline && (
+                  <MatchSimulation session={session} director={director} audio={audio} />
+                )}
+                <OnlineMatchController
+                  client={roomClient}
+                  session={onlineSession}
+                  director={director}
+                  audio={audio}
+                />
+                <AudioController
+                  session={activeSession}
+                  impact={director}
+                  audio={audio}
+                  chargeRacket={isOnline ? onlineSession.ownRacket : undefined}
+                />
                 <CameraRig
-                  session={session}
+                  session={activeSession}
                   impact={director}
                   director={cameraDirector}
                   fly={flyCamera}
                 />
-                <MatchScene session={session} director={director} />
-                <TimingFlash session={session} director={director} />
-                <MatchInput session={session} />
+                <MatchScene session={activeSession} director={director} />
+                <TimingFlash session={activeSession} director={director} />
+                {isOnline ? (
+                  <OnlineMatchInput client={roomClient} session={onlineSession} />
+                ) : (
+                  <MatchInput session={session} />
+                )}
                 <DebugFlyInput fly={flyCamera} />
                 <Effects director={director} />
               </Canvas>
@@ -90,7 +157,16 @@ export function App() {
 
           <div className="ui-layer">
             {!debugFly && (
-              screen === 'menu' ? <MainMenu /> : <MatchOverlay session={session} />
+              screen === 'menu' ? (
+                <MainMenu />
+              ) : screen === 'online' ? (
+                <OnlineLobby client={roomClient} onBack={handleOnlineLobbyBack} />
+              ) : (
+                <MatchOverlay
+                  session={activeSession}
+                  online={isOnline ? onlineOverlay ?? undefined : undefined}
+                />
+              )
             )}
             {debugFly && <DebugFlyOverlay />}
             <ContextLostOverlay />

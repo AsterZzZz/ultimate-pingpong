@@ -1,9 +1,10 @@
 import { useRef } from 'react';
 import { useUiStore } from '../app/store';
+import type { OnlineOverlayInfo } from '../net/onlineUi';
 import { useFocusTrap } from './useFocusTrap';
 
-// [B-13] Match Result (TASK-014 adds the best-of-3 series hook)
-export function MatchResult() {
+// [B-13] Match Result (TASK-014 best-of-3 series hook; TASK-029 online branch)
+export function MatchResult({ online }: { online?: OnlineOverlayInfo }) {
   const sectionRef = useRef<HTMLElement>(null);
   // TASK-016: keep Tab focus inside the result modal while it is open.
   useFocusTrap(sectionRef, true);
@@ -26,6 +27,88 @@ export function MatchResult() {
 
   if (!winner) {
     return null;
+  }
+
+  if (online) {
+    const won = winner === 'player';
+    const opponentPresent = Boolean(
+      online.room?.players.some(
+        (player) => player.id !== online.joined?.playerId,
+      ),
+    );
+    const rematchDisabled =
+      !opponentPresent ||
+      online.rematchReady ||
+      online.status !== 'connected' ||
+      Boolean(online.opponentLeft);
+    const rematchLabel = online.rematchReady
+      ? online.opponentRematchReady
+        ? 'Starting…'
+        : 'Waiting for Opponent…'
+      : 'Rematch';
+    return (
+      <div className="modal-backdrop">
+        <section
+          ref={sectionRef}
+          className="match-modal match-result match-result--online"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="result-title"
+        >
+          <p className="eyebrow">
+            {online.opponentLeft?.forfeit ? 'ONLINE MATCH · FORFEIT' : 'ONLINE MATCH'}
+          </p>
+          <h2 className="match-modal__title" id="result-title">
+            {won ? 'VICTORY!' : 'DEFEAT'}
+          </h2>
+          <p className="match-result__score">
+            YOU {playerScore} — {rivalScore} OPPONENT
+          </p>
+          {online.opponentLeft && (
+            <p className="match-result__series" role="status">
+              {online.opponentLeft.forfeit
+                ? 'Opponent left — victory by forfeit.'
+                : 'Opponent left the room.'}
+            </p>
+          )}
+          <div className="match-result__stats">
+            <p>
+              Perfect Counters {perfectCounters} · Smashes {smashes}
+            </p>
+            <p>Longest Rally {longestRally}</p>
+          </div>
+          {online.rematchReady &&
+            !online.opponentRematchReady &&
+            opponentPresent &&
+            !online.opponentLeft && (
+              <p className="match-result__streak" role="status" aria-live="polite">
+                You are ready for a rematch — waiting for your opponent…
+              </p>
+            )}
+          <div className="match-modal__actions">
+            {opponentPresent && !online.opponentLeft && (
+              <button
+                className="btn btn--primary"
+                type="button"
+                onClick={online.onRematch}
+                disabled={rematchDisabled}
+                autoFocus={!rematchDisabled}
+              >
+                {rematchLabel}
+              </button>
+            )}
+            <button
+              className="btn btn--ghost"
+              type="button"
+              onClick={online.onLeave}
+              autoFocus={rematchDisabled}
+            >
+              Leave
+            </button>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   const isSeries = matchFormat === 'best-of-3';

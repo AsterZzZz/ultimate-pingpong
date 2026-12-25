@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["server/**/*.ts", "src/net/**/*.ts"]
+  "include": ["server/**/*.ts", "src/net/protocol.ts"]
 }

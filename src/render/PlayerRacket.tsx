@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { BackSide } from 'three';
 import type { Group } from 'three';
 import { useUiStore } from '../app/store';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import {
   getRacketScale,
   getRacketSwing,
@@ -22,7 +22,7 @@ import { getToonRamp, INK, PAPER } from './toon';
  * toward the side camera so the hitting face reads clearly. While charging a
  * Smash, the racket pulls back along +Z; at the strike it lunges toward -Z.
  */
-export function PlayerRacket({ session }: { session: MatchSession }) {
+export function PlayerRacket({ session }: { session: MatchViewSession }) {
   const sessionRef = useRef(session);
   const racketRef = useRef<Group>(null);
   const ramp = getToonRamp();

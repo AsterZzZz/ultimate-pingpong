@@ -132,6 +132,46 @@ describe('racket HP feedback plans (TASK-027)', () => {
     expect(noop).toEqual({ cue: null, callout: null, announcement: null });
   });
 
+  it('uses local-perspective and online "opponent" wording when requested (TASK-029)', () => {
+    const ownRivalHeal = planRacketHpFeedback(
+      hpEvent({ side: 'rival', hp: 80, delta: 8, cause: 'perfect' }),
+      72,
+      'rival',
+      'opponent',
+    );
+    expect(ownRivalHeal.cue).toEqual({ text: '+8 HP', tone: 'heal', side: 'player' });
+    expect(ownRivalHeal.announcement?.text).toBe('Your racket healed 8 HP (80 HP).');
+
+    const opponentDamage = planRacketHpFeedback(
+      hpEvent({ side: 'player', hp: 88, delta: -12, cause: 'missed_return' }),
+      100,
+      'rival',
+      'opponent',
+    );
+    expect(opponentDamage.cue).toEqual({ text: '−12 HP', tone: 'drain', side: 'rival' });
+    expect(opponentDamage.announcement?.text).toBe(
+      'Opponent racket took 12 damage (88 HP).',
+    );
+
+    const ownBreak = planRacketBreakFeedback(
+      { type: 'racketBreak', side: 'rival', tick: 1, cause: 'shank' },
+      'rival',
+      'opponent',
+    );
+    expect(ownBreak.callout.side).toBe('player');
+    expect(ownBreak.announcement.text).toBe(
+      'Your racket broke! Opponent wins the point.',
+    );
+    const opponentBreak = planRacketBreakFeedback(
+      { type: 'racketBreak', side: 'player', tick: 2, cause: 'good' },
+      'rival',
+      'opponent',
+    );
+    expect(opponentBreak.announcement.text).toBe(
+      'Opponent racket broke! You win the point.',
+    );
+  });
+
   it('plans the RACKET BROKE! callout and urgent SR announcement', () => {
     const playerBreak: RacketBreakEvent = {
       type: 'racketBreak',

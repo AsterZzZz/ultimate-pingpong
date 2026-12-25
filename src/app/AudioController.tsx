@@ -15,7 +15,8 @@ import tableBounceUrl from '../assets/audio/table_bounce.mp3';
 import uiBackUrl from '../assets/audio/ui_back.mp3';
 import uiClickUrl from '../assets/audio/ui_click.mp3';
 import type { AudioFrameState, AudioManager } from '../audio/AudioManager';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
+import type { RacketState } from '../game/types';
 import { getSmashChargeRatio } from '../render/racketPose';
 import { useUiStore } from './store';
 import type { ImpactDirector } from './timeController';
@@ -125,10 +126,13 @@ export function AudioController({
   session,
   impact,
   audio,
+  chargeRacket,
 }: {
-  session: MatchSession;
+  session: MatchViewSession;
   impact: ImpactDirector;
   audio: AudioManager;
+  /** TASK-029: in online play the local human may control the physical rival racket. */
+  chargeRacket?: RacketState;
 }) {
   // TASK-013: reusable frame state (no per-frame object allocation).
   const frameStateRef = useRef<AudioFrameState>({
@@ -150,7 +154,7 @@ export function AudioController({
     frameState.impactSequence = impact.sequence;
     frameState.chargeRatio =
       ui.screen === 'match' && !ui.paused
-        ? getSmashChargeRatio(session.player.racket)
+        ? getSmashChargeRatio(chargeRacket ?? session.player.racket)
         : 0;
     audio.updateFrame(delta, frameState);
   });

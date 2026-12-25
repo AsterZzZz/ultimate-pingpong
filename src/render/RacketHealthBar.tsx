@@ -4,7 +4,7 @@ import { DoubleSide, ShaderMaterial } from 'three';
 import type { Group, Mesh } from 'three';
 import { useEffectiveReducedMotion } from '../app/useReducedMotion';
 import { useUiStore } from '../app/store';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import type { Side } from '../game/types';
 import { RACKET_BAR } from './racketHealthBarStyle';
 import {
@@ -414,7 +414,7 @@ function RacketHealthBarVial({
   session,
 }: {
   side: Side;
-  session: MatchSession;
+  session: MatchViewSession;
 }) {
   const sessionRef = useRef(session);
   const groupRef = useRef<Group>(null);
@@ -444,7 +444,13 @@ function RacketHealthBarVial({
     const runtime = runtimeRef.current;
     const store = useUiStore.getState();
     const state = sessionRef.current.engine.state;
-    if (!isRacketBarVisible(store.screen, state.phase, store.debugFly)) {
+    if (
+      !isRacketBarVisible(
+        store.screen === 'match' ? 'match' : 'menu',
+        state.phase,
+        store.debugFly,
+      )
+    ) {
       group.visible = false;
       runtime.visible = false;
       return;
@@ -595,7 +601,7 @@ function RacketHealthBarVial({
  * uniforms/geometry, direct writes), below the bloom threshold, quality-tiered
  * bubbles/crack detail, Reduced Motion calms slosh and freezes bubble time.
  */
-export function RacketHealthBar({ session }: { session: MatchSession }) {
+export function RacketHealthBar({ session }: { session: MatchViewSession }) {
   return (
     <>
       {BAR_SIDES.map((side) => (
