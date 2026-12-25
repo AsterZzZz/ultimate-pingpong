@@ -4,7 +4,7 @@
 
 The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits become mini cutscenes with hit-stop, monochrome impact frames, golden sparks, dynamic camera cuts, and crisp audio — all set in a miniature Nordic "giants' world" with a live sun/moon day-night cycle.
 
-**Play online (GitHub Pages):** https://asterzzzz.github.io/ultimate-pingpong/ — deployed automatically from `main` by [`deploy-pages.yml`](.github/workflows/deploy-pages.yml). See [Deployment](#deployment--release) if the site is unavailable (the repository must be public or on a plan that allows Pages, with Pages enabled).
+**Hosted demo:** https://asterzzzz.github.io/ultimate-pingpong/ is wired to deploy automatically from `main` via [`deploy-pages.yml`](.github/workflows/deploy-pages.yml). **Current deployment status:** the deployment is pending — the repository is private and the current GitHub plan does not support Pages for private repositories, so the Pages URL returns “Site not found”. See [Deployment](#deployment--release) for the free options to enable it; the production build and sub-path runtime are verified locally.
 
 ## Features
 
@@ -86,7 +86,8 @@ npm run preview  # http://127.0.0.1:4173
 - **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, adaptive AI — no React, Three.js, DOM, or wall-clock imports.
 - **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
 - **Accessibility audit**: focus-trapped modals (`src/ui/useFocusTrap.ts`), focus restoration to menu triggers, static Reduced Motion/focus/contrast CSS audit (`src/app/accessibilityAudit.test.ts`).
-- **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors.
+- **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors. Verified 9/9 at the local production preview and 9/9 from a simulated `/ultimate-pingpong/` sub-path.
+- **CI (GitHub Actions):** the Pages workflow ran `npm ci`, lint, typecheck, all tests, and the production build successfully on `main`; only the Pages deploy step is pending Pages availability (see Deployment).
 
 ## Tech Stack & Architecture
 
@@ -117,11 +118,14 @@ docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS
 
 ## Deployment & Release
 
-- **GitHub Pages:** `.github/workflows/deploy-pages.yml` runs on pushes to `main` and on manual `workflow_dispatch`: installs, lints, typechecks, tests, builds, configures Pages (`enablement: true`), uploads `dist/`, and deploys via `actions/deploy-pages`. The production Vite config uses `base: './'`, so the same build works at the local preview root and under `/ultimate-pingpong/`.
-- **Repository requirement:** GitHub Pages must be available/enabled for the repository (Source: GitHub Actions); the workflow attempts to enable it automatically. For private repositories, GitHub may require a paid plan for Pages — this project never pays for hosting/services, so make the repository public or serve `dist/` on any free static host instead.
-- **Local production check:** `npm run build && npm run preview` → `http://127.0.0.1:4173`; verify with `npm run smoke`.
-- **Deployed runtime check:** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (or `npm run build && SMOKE_URL=... node scripts/smoke.mjs`).
-- **Release:** version `1.0.0`, tagged `v1.0.0` on `main`.
+- **GitHub Pages workflow:** `.github/workflows/deploy-pages.yml` runs on pushes to `main` and on manual `workflow_dispatch`: `npm ci`, lint, typecheck, tests, build, `actions/configure-pages@v5` (`enablement: true`), upload `dist/`, and `actions/deploy-pages@v4`. The production Vite config uses `base: './'`, so the same build works at the local preview root and under `/ultimate-pingpong/`.
+- **Current deployment status (2026-12-25): blocked by repository visibility/plan.** Workflow run `51785944566` passed setup, install, lint, typecheck, all 376 tests, and the production build, then failed at *Configure GitHub Pages*: the repository is private and GitHub returned `422 Your current plan does not support GitHub Pages for this repository.` No paid plan or repository visibility change was made (never pay; the Master-provided MP3s are flagged license-unconfirmed for public distribution in `docs/ASSETS.md`).
+- **To enable the hosted demo (free):**
+  1. Confirm the licensing of the Master-provided MP3s (or replace them), then make the repository public; or move the project to a public repository — the workflow will deploy automatically on the next push to `main` (or via `workflow_dispatch`, with Pages Source set to GitHub Actions).
+  2. Alternatively, upload the contents of `dist/` to any free static host (no backend needed; all asset paths are relative).
+- **Local production check:** `npm run build && npm run preview` → `http://127.0.0.1:4173`; verify with `npm run smoke` (9/9 checks). The same build was also verified (9/9) from a temporary static server mounted at `/ultimate-pingpong/` to simulate the Pages sub-path.
+- **Deployed runtime check (once Pages is live):** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (expects 9/9 and zero console/page/request errors).
+- **Release:** version `1.0.0`, annotated tag `v1.0.0` on `main` (release notes in `docs/CHANGELOG.md`).
 
 ## Assets & Licensing
 
