@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import { isAimAligned } from '../game/aim';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import { AIM, TABLE } from '../game/tuning';
 import { INK } from './toon';
 
@@ -37,7 +37,7 @@ function easeInOutCubic(t: number): number {
  * changes the marker hops in an arc to the new spot, spins once, and leaves a
  * landing ripple; it pulses and brightens while the reticle is on it.
  */
-export function PreferredAimMarker({ session }: { session: MatchSession }) {
+export function PreferredAimMarker({ session }: { session: MatchViewSession }) {
   const sessionRef = useRef(session);
   const markerRef = useRef<Group>(null);
   const ringMatRef = useRef<MeshBasicMaterial>(null);

@@ -29,7 +29,8 @@ import type {
 import { createOnboardingState, type OnboardingState } from './onboarding';
 import type { HpCueTone, ImpactCalloutTone } from './hpFeedback';
 
-export type AppScreen = 'menu' | 'match';
+export type AppScreen = 'menu' | 'online' | 'match';
+export type MatchMode = 'local' | 'online';
 export type Side = 'player' | 'rival';
 export type {
   ArenaPalette,
@@ -113,6 +114,8 @@ export interface MatchResultSummary {
 
 export interface UiState extends MatchUiSnapshot {
   screen: AppScreen;
+  /** TASK-029: local single-player session vs authoritative online match. */
+  matchMode: MatchMode;
   matchId: number;
   paused: boolean;
   pointsToWin: number;
@@ -157,6 +160,8 @@ export interface UiState extends MatchUiSnapshot {
   hpAnnounceSeq: number;
   startMatch: () => void;
   startNextRound: () => void;
+  openOnlineLobby: () => void;
+  enterOnlineMatch: () => void;
   returnToMenu: () => void;
   toggleControls: () => void;
   closeControls: () => void;
@@ -197,6 +202,7 @@ export interface UiState extends MatchUiSnapshot {
 export function createInitialUiState() {
   return {
     screen: 'menu' as AppScreen,
+    matchMode: 'local' as MatchMode,
     matchId: 0,
     paused: false,
     phase: 'ready' as MatchPhase,
@@ -401,6 +407,29 @@ export const useUiStore = create<UiState>((set, get) => ({
       seriesRoundsPlayer: state.seriesRoundsPlayer,
       seriesRoundsRival: state.seriesRoundsRival,
       seriesWinner: null,
+    })),
+  openOnlineLobby: () =>
+    set((state) => ({
+      ...createInitialUiState(),
+      screen: 'online',
+      matchId: state.matchId,
+      contextLost: state.contextLost,
+      ...pickSettings(state),
+      ...pickRecords(state),
+      pointsToWin: RULES.matchLengths[state.matchLength],
+      aiIntensity: AI.startingLevels[state.startingAi],
+    })),
+  enterOnlineMatch: () =>
+    set((state) => ({
+      ...createInitialUiState(),
+      screen: 'match',
+      matchMode: 'online',
+      matchId: state.matchId + 1,
+      contextLost: state.contextLost,
+      ...pickSettings(state),
+      ...pickRecords(state),
+      pointsToWin: RULES.pointsToWin,
+      aiIntensity: 0,
     })),
   returnToMenu: () =>
     set((state) => ({

@@ -29,6 +29,13 @@ describe('MainMenu', () => {
     expect(container.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it('opens the online lobby from Play Online (TASK-029)', () => {
+    const { getByText } = render(<MainMenu />);
+    fireEvent.click(getByText('Play Online'));
+    expect(useUiStore.getState().screen).toBe('online');
+    expect(useUiStore.getState().matchMode).toBe('local');
+  });
+
   it('closes the settings panel with Escape', () => {
     const { container, getByText } = render(<MainMenu />);
     fireEvent.click(getByText('Settings'));

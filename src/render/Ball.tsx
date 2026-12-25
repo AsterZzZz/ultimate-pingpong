@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react';
 import { BackSide, Object3D } from 'three';
 import type { Group, InstancedMesh, Mesh } from 'three';
 import { useUiStore } from '../app/store';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import { TABLE } from '../game/tuning';
 import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK } from './toon';
@@ -11,7 +11,7 @@ import { getToonRamp, INK } from './toon';
 const TRAIL_COUNT = 5;
 
 /** [B-02] White toon ping-pong ball, ink outline, instanced speed trail, table shadow. */
-export function Ball({ session }: { session: MatchSession }) {
+export function Ball({ session }: { session: MatchViewSession }) {
   const sessionRef = useRef(session);
   const ballRef = useRef<Group>(null);
   const shadowRef = useRef<Mesh>(null);

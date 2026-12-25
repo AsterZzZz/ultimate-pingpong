@@ -18,7 +18,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 - **Cinematic feedback** — real-millisecond Impact Director (freeze → burst → optional slow-motion), fullscreen monochrome impact frames with speed lines, pooled shards/shockwave/sparks, camera director (side-isometric base, impact close-ups, point orbit, menu showcase, ball-safe blending, capped shake), and a composite post-FX pass (grading, vignette, edge chromatic aberration, contact radial blur).
 - **Audio** — Web Audio graph with limiter, buses, ducking, pooled voices, and Smash charge riser. Master-provided MP3s own Smash, Perfect Return, and Perfect Counter; CC0 Freesound recordings cover paddle/bounces/net/shank/UI/score/win/lose/shatter, with deterministic synthesized fallbacks.
 - **Accessibility & comfort** — OS and in-game Reduced Motion, Timing Flash toggle, reticle style/size, Coach Hints toggle, Fog Distance, high-quality/low/auto presets with adaptive DPR, focus-trapped modals, visible focus rings, SR live score summary, and `prefers-contrast: more` overrides.
-- **Online 1v1 foundation (Act 2)** — self-hosted Node + `ws` authoritative 120 Hz room server (`server/`) with 6-character room codes, tick-stamped input validation/sequence dedupe/rate limits, 30 Hz compact snapshots + ordered event stream, shared pause, 25 s reconnect grace with token resume, forfeits, heartbeats, and room TTL; `src/net/protocol.ts` v1 protocol shared with the client. The browser lobby/client (`B-18`, `TASK-029`) is the next task; single-player remains fully offline.
+- **Online 1v1 (Act 2)** — Main Menu **Play Online**: create a private 6-character room (copyable `?room=CODE` join link) or join with a code (`?room=CODE` prefilled), see both players' ready state and ping, and play a server-authoritative 120 Hz duel with the full scene, camera, impact frames, audio, and `B-17` HP bars; snapshots render with 30 Hz interpolation + local own-racket/aim prediction, and rival-side players get the same perfect/counter/smash cinematics. In-match `B-10` is replaced by an online ping/status chip; Escape asks the server to pause for both, pause/result offer leave forfeit/rematch, disconnects pause the match with a token-reconnect countdown (forfeit on expiry). The self-hosted Node + `ws` room server (`server/`) provides 6-char codes, tick-stamped validated/rate-limited inputs, compact snapshots + ordered events, heartbeats, and room TTL. Single-player remains fully offline (no socket opens until Play Online).
 - **Robust & local-first** — WebGL 2 probe with a fallback screen, context-loss overlay + auto-resume, graceful storage/input failure handling, no backend for single-player, no runtime network calls, and all assets bundled locally.
 
 ## How to Play
@@ -28,7 +28,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 | Move mouse | Aim the reticle on the rival half. The racket shifts opposite your aim — extreme aim pulls it off the ball |
 | Left click / Space | Swing. Wait for the vertical + horizontal gold streaks to flash from the ball, then press a beat later. Gold timing gauge: press as the slider reaches the gold centre |
 | Hold right click / Shift | Charge a Smash — the racket pulls back — then release a beat after the flash. Hold ≥120 ms for a valid Smash |
-| Esc / P | Pause / resume (Resume, Restart Match, Settings, Quit to Menu) |
+| Esc / P | Pause / resume (Resume, Restart Match, Settings, Quit to Menu); online: asks the server to pause/resume for both players |
 | F3 or Backquote | Debug free-fly camera (development builds): WASD + mouse look, Space/E up, C/Q down, Shift boost, Esc/F3 exit |
 
 - Default match: first to 7 points, automatic serve alternating every 2 points, one bounce on the receiver's side before returning.
@@ -36,6 +36,7 @@ The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits 
 - If the ball meets your racket hitbox with bad or no timing, it shanks into the net or your own half. If your aim pulled the racket out of reach, the ball passes untouched.
 - A PERFECT Return against an incoming rival Smash is a **Perfect Counter** (140 ms slow-motion).
 - In a best-of-3 series, first to 2 round wins takes the series; local records update when the series is decided.
+- **Online 1v1:** start the room server (`npm run server`), then choose **Play Online** on the menu. Create Room shares a 6-character code + join link; both players press Ready to start. `Esc`/`P` pauses the match for both players through the server; pause or the footer lets you Leave Match (forfeit). Dropping connection pauses the match for 25 s with a reconnect countdown; the opponent wins by forfeit if you do not return. Online matches use the standard first-to-7 rules + racket HP (no AI meter).
 - Settings are saved in `localStorage` (`ultimate-pingpong.settings`, `ultimate-pingpong.records`) and survive restarts/reloads; storage failures fall back to defaults.
 - In development builds only, `window.__ultimatePingpong` exposes `{ session, director, cameraDirector, flyCamera, setDebugFly, audio }` for debugging. It is stripped from production builds.
 
@@ -78,8 +79,9 @@ npm run preview  # http://127.0.0.1:4173
 | Dev server (`http://127.0.0.1:5173`) | `npm run dev` | Vite dev server |
 | Lint | `npm run lint` | ESLint 10 |
 | Typecheck | `npm run typecheck` | TypeScript build check |
-| Unit tests | `npm test` | Vitest, 450 tests across 55 files (client jsdom + server node tests) |
-| Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
+| Unit tests | `npm test` | Vitest, 490 tests across 62 files (client jsdom + server/node tests) |
+| Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 single-player checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
+| Two-client online smoke | `npm run smoke:online` | Builds client + server, starts the built room server (`:8787`) + preview (`:4174`), and drives two local browsers through Play Online → create room → `?room=` join → ready → online HUD/ping → shared pause → leave forfeit → menu (7 checks, zero console/page/request errors). `CHROME_PATH` overrides browser discovery |
 | Production build | `npm run build` | Emits `dist/` with relative asset URLs (`base: './'`) |
 | Room server bundle | `npm run build:server` | Bundles `server/index.ts` → `dist-server/index.js` (Vite SSR build; `ws` external) |
 | Build client + server | `npm run build:all` | `npm run build && npm run build:server` |
@@ -92,8 +94,10 @@ npm run preview  # http://127.0.0.1:4173
 - **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, racket HP durability/break rules (`racketHp.ts`), adaptive AI — no React, Three.js, DOM, or wall-clock imports.
 - **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, racket HP bar layout/slosh helpers, HP feedback plans/shatter FX counts, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
 - **Multiplayer protocol/server tests** (`src/net/protocol.test.ts`, `server/roomManager.test.ts`, `server/wsServer.test.ts`): message validation and room-code generation, lobby lifecycle, 30 Hz snapshots + ordered events, aim/tick authority, sequence dedupe/rate limits, a deterministic two-client scripted first-to-7 match, pause/rematch, reconnect/grace-expiry forfeit, leave forfeit, heartbeat/TTL cleanup, and a second scripted match over real localhost WebSockets plus `/health`.
+- **Online client tests** (`src/net/onlineMatchSession.test.ts`, `src/net/roomClient.test.ts`, `src/net/onlineUi.test.ts`, `src/ui/OnlineLobby.test.tsx`, `src/ui/OnlineStatusChip.test.tsx`, `src/ui/MatchOverlayOnline.test.tsx`, `src/app/onlinePresentation.test.ts`): interpolation + own-racket/aim prediction and outbound tick-stamped inputs, URL/invite-link helpers, lobby/ready/ping/errors, token reconnect and grace expiry against a real local room server, online overlay/error copy, lobby focus/prefill/copy/join/close states, status chip/reconnect overlays, online pause/result/rematch/forfeit branches, and local-perspective hit/audio mapping.
 - **Accessibility audit**: focus-trapped modals (`src/ui/useFocusTrap.ts`), focus restoration to menu triggers, static Reduced Motion/focus/contrast CSS audit (`src/app/accessibilityAudit.test.ts`).
 - **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors. Verified 9/9 at the local production preview and 9/9 from a simulated `/ultimate-pingpong/` sub-path.
+- **Online smoke** (`scripts/smoke-online.mjs`): two browsers over the built room server + preview — Play Online/create room code + invite link, `?room=CODE` prefill + join, both ready → online HUD (no AI meter), ping chip, shared Escape pause/Resume, leave forfeit result, return to menu, and zero console/page/request errors.
 - **CI (GitHub Actions):** the Pages workflow runs `npm ci`, lint, typecheck, all tests, and the production build on pushes to `main`, then deploys to GitHub Pages (verified live; see Deployment).
 
 ## Tech Stack & Architecture
@@ -104,21 +108,25 @@ React 19 · React Three Fiber 9 · Three.js 0.187 · `postprocessing` 6 · TypeS
 src/
   game/         Pure deterministic simulation: engine, physics, rules, racket, racketHp, shot,
                 prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng, tuning
-  app/          App shell, MatchSimulation, MatchInput, MatchScene, store, timeController (ImpactDirector),
-                debugBridge, DebugFlyInput, onboarding, hpFeedback, matchStats, timingGauge, AudioController,
+  app/          App shell, MatchSimulation, MatchInput, MatchScene, OnlineMatchController, OnlineMatchInput,
+                onlinePresentation, store, timeController (ImpactDirector), debugBridge, DebugFlyInput,
+                onboarding, hpFeedback, matchStats, timingGauge, AudioController,
                 WebGLSupport/WebGLContextGuard/webglCapability, AdaptiveDpr, Effects, TimingFlash
   render/       Arena, NordicWorld, dayNight, nordicLayout/nordicGeometry/nordicShaders, Ball, CometTrail,
                 rackets, RacketHealthBar/racketHealthBarStyle, RacketHpFeedbackLayer/racketHpFeedbackStyle,
                 AimReticle, PreferredAimMarker, WindAmbient, GodRays, PostFX, ImpactLayer,
                 CameraRig/cameraDirector/freeFlyCamera, textures, toon, performance
   ui/           MainMenu, MatchOverlay, ScoreHud, AiIntensityMeter, TimingGauge, ReadyCue, CoachHint,
-                ControlsHint, ImpactCallout, PausePanel, SettingsPanel, MatchResult, DebugFlyOverlay, useFocusTrap
-  net/          protocol.ts — shared v1 online protocol, validation, room codes, snapshot helpers
+                ControlsHint, ImpactCallout, PausePanel, SettingsPanel, MatchResult, DebugFlyOverlay, useFocusTrap,
+                OnlineLobby, OnlineStatusChip (+ OnlineConnectionOverlay)
+  net/          protocol.ts — shared v1 protocol/validation/room codes/snapshots; roomClient.ts — WS client,
+                reconnect, ping, invite links; onlineMatchSession.ts — interpolation + local prediction; onlineUi.ts
   audio/        AudioManager (Web Audio graph, samples, fallbacks), synth (procedural recipes)
   persistence/  Versioned localStorage settings + records with validation/fallbacks
   assets/       Bundled local audio recordings (logged in docs/ASSETS.md)
 server/         Authoritative Node + ws room server at 120 Hz: roomManager.ts, wsServer.ts, index.ts + tests
-scripts/        smoke.mjs — production browser smoke runner; build-server.mjs — room-server bundle
+scripts/        smoke.mjs — single-player production smoke; smoke-online.mjs — two-browser online smoke;
+                build-server.mjs — room-server bundle
 docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS, SELF_HOSTING (TASK-030)
 ```
 

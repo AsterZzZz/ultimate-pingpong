@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { PlaneGeometry, Vector3 } from 'three';
 import type { BufferAttribute, Mesh, ShaderMaterial } from 'three';
 import { useEffectiveReducedMotion } from '../app/useReducedMotion';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import {
   COMET_TRAIL,
   createCometHeadMaterial,
@@ -73,7 +73,7 @@ function pushTrailSample(
  * trail holds its shape during hit-stop freezes; flame time freezes under
  * Reduced Motion.
  */
-export function CometTrail({ session }: { session: MatchSession }) {
+export function CometTrail({ session }: { session: MatchViewSession }) {
   const sessionRef = useRef(session);
   const trailRef = useRef<Mesh>(null);
   const headRef = useRef<Mesh>(null);

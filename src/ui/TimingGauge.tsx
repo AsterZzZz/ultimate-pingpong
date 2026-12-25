@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { getTimingGaugeState } from '../app/timingGauge';
 import { useUiStore } from '../app/store';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 
 /**
  * [B-07] Bottom timing gauge (`TASK-020F`, presentation-only).
@@ -13,7 +13,7 @@ import type { MatchSession } from '../game/matchSession';
  * rival-Smash red flashes) and driven per frame by requestAnimationFrame with
  * direct DOM writes (no per-frame React state).
  */
-export function TimingGauge({ session }: { session: MatchSession }) {
+export function TimingGauge({ session }: { session: MatchViewSession }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef(session);

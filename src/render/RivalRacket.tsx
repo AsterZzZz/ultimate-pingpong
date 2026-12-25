@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { BackSide, Color, DoubleSide } from 'three';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import { useUiStore } from '../app/store';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import { getRacketScale, getRacketSwing } from './racketPose';
 import { getSurfaceTextures } from './textures';
 import { getToonRamp, INK } from './toon';
@@ -28,7 +28,7 @@ const AURA_OUTER_COLOR = new Color('#d10f0c');
  * (core glow + rotating hexagonal rings) flashes around the racket so the
  * player can prepare to counter it.
  */
-export function RivalRacket({ session }: { session: MatchSession }) {
+export function RivalRacket({ session }: { session: MatchViewSession }) {
   const sessionRef = useRef(session);
   const racketRef = useRef<Group>(null);
   const auraRef = useRef<Group>(null);

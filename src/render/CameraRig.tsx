@@ -5,7 +5,7 @@ import type { Camera } from 'three';
 import { useUiStore } from '../app/store';
 import type { ImpactDirector } from '../app/timeController';
 import { useEffectiveReducedMotion } from '../app/useReducedMotion';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import type { CameraDirector } from './cameraDirector';
 import {
   applySceneryClearance,
@@ -32,7 +32,7 @@ export function CameraRig({
   director,
   fly,
 }: {
-  session: MatchSession;
+  session: MatchViewSession;
   impact: ImpactDirector;
   director: CameraDirector;
   fly: FreeFlyCamera;
@@ -76,7 +76,7 @@ export function CameraRig({
     const state = session.engine.state;
     const frameInput = frameInputRef.current;
 
-    frameInput.screen = ui.screen;
+    frameInput.screen = ui.screen === 'match' ? 'match' : 'menu';
     frameInput.phase = state.phase;
     frameInput.paused = ui.paused;
     frameInput.reducedMotion = reducedMotion;

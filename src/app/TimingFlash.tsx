@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { PlaneGeometry } from 'three';
 import type { Group, Mesh, ShaderMaterial } from 'three';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import { RULES, TABLE } from '../game/tuning';
 import {
   createTimingFlashBeamGeometry,
@@ -34,7 +34,7 @@ export function TimingFlash({
   session,
   director,
 }: {
-  session: MatchSession;
+  session: MatchViewSession;
   director: ImpactDirector;
 }) {
   const sessionRef = useRef(session);

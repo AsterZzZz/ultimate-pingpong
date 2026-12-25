@@ -4,7 +4,7 @@ import { Color } from 'three';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import { useUiStore } from '../app/store';
 import { isAimAligned } from '../game/aim';
-import type { MatchSession } from '../game/matchSession';
+import type { MatchViewSession } from '../game/matchView';
 import { TABLE } from '../game/tuning';
 import type { ReticleStyle } from '../persistence/storage';
 import { INK, PAPER } from './toon';
@@ -58,7 +58,7 @@ const RETICLE_SPECS: Record<ReticleStyle, ReticleSpec> = {
  * Player-configurable (TASK-011B): style `minimal` (default, clean ring) or
  * `bold` (ink-backed + outer gold lock ring), plus a size scale.
  */
-export function AimReticle({ session }: { session: MatchSession }) {
+export function AimReticle({ session }: { session: MatchViewSession }) {
   const reticleStyle = useUiStore((state) => state.reticleStyle);
   const reticleSize = useUiStore((state) => state.reticleSize);
   const spec = RETICLE_SPECS[reticleStyle];

@@ -18,7 +18,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -b && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
-    "smoke": "npm run build && node scripts/smoke.mjs"
+    "smoke": "npm run build && node scripts/smoke.mjs",
+    "smoke:online": "npm run build && npm run build:server && node scripts/smoke-online.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
