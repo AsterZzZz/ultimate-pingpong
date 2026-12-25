@@ -1,50 +1,139 @@
 # Ultimate Pingpong
 
-Anime-impact 3D arcade ping pong built with React Three Fiber, Three.js, TypeScript, and Vite.
+**Anime-impact 3D arcade ping pong** — a browser-based single-player duel built with React Three Fiber, Three.js, TypeScript, and Vite.
 
-The racket auto-positions; the player owns timing, aim, and smash decisions. Strong hits become mini cutscenes with hit-stop, monochrome impact frames, dynamic camera cuts, and synthesized audio.
+The racket auto-positions; you own timing, aim, and Smash decisions. Clean hits become mini cutscenes with hit-stop, monochrome impact frames, golden sparks, dynamic camera cuts, and crisp audio — all set in a miniature Nordic "giants' world" with a live sun/moon day-night cycle.
 
-## Status
+**Play online (GitHub Pages):** https://asterzzzz.github.io/ultimate-pingpong/ — deployed automatically from `main` by [`deploy-pages.yml`](.github/workflows/deploy-pages.yml). See [Deployment](#deployment--release) if the site is unavailable (the repository must be public or on a plan that allows Pages, with Pages enabled).
 
-**TASK-005B — Playtest polish.** The playable loop renders a stylized grassland arena with a traditional green ping-pong table (white border/center lines), white net, handleless toon rackets whose blades face the ball/opponents, a white toon ball with trail and shadow, an ink-backed aim reticle, and a golden vertical+horizontal timing flare with selective bloom from a side-isometric camera. Smash charging visibly pulls the racket back instead of showing a ring. Gameplay includes baseline rival AI, first-to-7 matches, opposite aim steering, racket hitbox collision + mistimed shanks, tick-stamped timing, pause, match result, and rematch. Impact frames/audio/dynamic camera/adaptive AI/full UX arrive in TASK-006–TASK-010. Backed by **113 unit tests across 16 files**.
+## Features
 
-## How to Play (Debug Loop)
+- **Timing-first racket control** — the racket predicts the intercept and counter-steers opposite your aim. Press/release a beat after the early gold (or red vs rival Smash) ball flash; PERFECT ±45 ms, GOOD ±95 ms, EARLY/LATE ±200 ms. A bottom timing gauge sweeps to the gold centre at the ideal press.
+- **Aim & preferred spot** — the reticle moves on the rival half; a small gold diamond relocates to a new spot each turn. Hitting with the reticle on it makes the rival 5–10% more likely to miss the next return.
+- **Smash & Perfect Counter** — hold to pull the racket back and charge a Smash; returning an incoming rival Smash with PERFECT timing is a cinematic Perfect Counter. The rival telegraphs its Smash with a pulsing red hex aura and a comet-trailed ball.
+- **Adaptive rival AI** — deterministic, seeded AI with reaction delay, noisy perception, corner aim bias, and bounded point-end difficulty adaptation (D 0.15–0.95) shown on the live intensity meter.
+- **Optional variants** — starting AI intensity (Rookie 25% / Balanced 45% / Veteran 70% / Legend 90%), match length (first to 5/7/11), best-of-3 series with round results and Next Round, and alternate arena palettes (Nordic Classic / Violet Dusk / Ember Dawn).
+- **Nordic "giants' world"** — elevated grass terrain to the horizon, jagged grass-to-snow mountains, a cel lake with a detailed longship, a viking village with stone chimneys, torch towers, dirt path, pine forests, wind-sway clutter, drifting leaves/dust motes, god-ray shafts, and a deterministic 300 s sun/moon cycle with warm firelit nights, stars, and aurora.
+- **Cinematic feedback** — real-millisecond Impact Director (freeze → burst → optional slow-motion), fullscreen monochrome impact frames with speed lines, pooled shards/shockwave/sparks, camera director (side-isometric base, impact close-ups, point orbit, menu showcase, ball-safe blending, capped shake), and a composite post-FX pass (grading, vignette, edge chromatic aberration, contact radial blur).
+- **Audio** — Web Audio graph with limiter, buses, ducking, pooled voices, and Smash charge riser. Master-provided MP3s own Smash, Perfect Return, and Perfect Counter; CC0 Freesound recordings cover paddle/bounces/net/shank/UI/score/win/lose/shatter, with deterministic synthesized fallbacks.
+- **Accessibility & comfort** — OS and in-game Reduced Motion, Timing Flash toggle, reticle style/size, Coach Hints toggle, Fog Distance, high-quality/low/auto presets with adaptive DPR, focus-trapped modals, visible focus rings, SR live score summary, and `prefers-contrast: more` overrides.
+- **Robust & local-first** — WebGL 2 probe with a fallback screen, context-loss overlay + auto-resume, graceful storage/input failure handling, no backend, no runtime network calls, and all assets bundled locally.
+
+## How to Play
 
 | Input | Action |
 |---|---|
-| Move mouse | Aim the cyan reticle on the rival half. The racket shifts opposite your aim — extreme aim pulls it off the ball |
-| Left click / Space | Swing (tap). Press when vertical and horizontal gold streaks flash from the ball; that marks the PERFECT window. Timing grades: PERFECT ±50 ms, GOOD ±130 ms, EARLY/LATE ±230 ms |
-| Hold right click / Shift | Charge a Smash — the racket pulls back — then release at the golden flash. Hold ≥120 ms for a valid Smash |
-| Esc / P | Pause / resume (Resume, Restart Match, Quit to Menu) |
+| Move mouse | Aim the reticle on the rival half. The racket shifts opposite your aim — extreme aim pulls it off the ball |
+| Left click / Space | Swing. Wait for the vertical + horizontal gold streaks to flash from the ball, then press a beat later. Gold timing gauge: press as the slider reaches the gold centre |
+| Hold right click / Shift | Charge a Smash — the racket pulls back — then release a beat after the flash. Hold ≥120 ms for a valid Smash |
+| Esc / P | Pause / resume (Resume, Restart Match, Settings, Quit to Menu) |
+| F3 or Backquote | Debug free-fly camera (development builds): WASD + mouse look, Space/E up, C/Q down, Shift boost, Esc/F3 exit |
 
-- First to 7 points wins. Serves alternate every 2 points.
-- If the ball meets your racket hitbox with bad or no timing, it shanks weakly into the net or your own half. If your aim has pulled the racket out of reach, the ball passes untouched — a true miss.
-- A PERFECT Return against an incoming RIVAL SMASH is a PERFECT COUNTER.
-- After a match ends, choose **Rematch** or **Main Menu**.
-- In development builds only, `window.__ultimatePingpong.session` exposes the live `MatchSession` for debugging and smoke tests.
+- Default match: first to 7 points, automatic serve alternating every 2 points, one bounce on the receiver's side before returning.
+- If the ball meets your racket hitbox with bad or no timing, it shanks into the net or your own half. If your aim pulled the racket out of reach, the ball passes untouched.
+- A PERFECT Return against an incoming rival Smash is a **Perfect Counter** (140 ms slow-motion).
+- In a best-of-3 series, first to 2 round wins takes the series; local records update when the series is decided.
+- Settings are saved in `localStorage` (`ultimate-pingpong.settings`, `ultimate-pingpong.records`) and survive restarts/reloads; storage failures fall back to defaults.
+- In development builds only, `window.__ultimatePingpong` exposes `{ session, director, cameraDirector, flyCamera, setDebugFly, audio }` for debugging. It is stripped from production builds.
 
-See `ROADMAP.md` for the full plan and `docs/SPEC_AND_LAYOUT.md` for the approved specification.
+## Settings
 
-## Requirements
+| Setting | Options / Range | Notes |
+|---|---|---|
+| Master Volume / SFX Volume | 0–100% | Persisted; limiter-protected Web Audio graph |
+| Reticle Size / Style | 60–160% · Minimal / Bold | Minimal is the clean default; Bold adds ink backing, ticks, and a gold lock ring |
+| Fog Distance | 65–135% | Scales the base near 11 / far 40 fog live |
+| Coach Hints | On / Off | First-rally hints: timing → marker → Smash |
+| Reduced Motion | On / Off (plus OS preference) | Freezes/hides motion, shake, cutaways, swirls; keeps play cues functional |
+| Timing Flash | On / Off | Hides the gold/red timing cue and timing gauge |
+| Quality | Auto / Low / High | Unified presets (textures, wind, god rays, post-FX taps, MSAA, DPR bounds, adaptive DPR) |
+| Starting AI | Rookie 25% / Balanced 45% / Veteran 70% / Legend 90% | Adaptive difficulty starts from the selected scalar (applies next round) |
+| Match Length | Rapid (5) / Standard (7) / Marathon (11) | Points needed to win a round (applies next round) |
+| Match Format | Single Match / Best of 3 | Series with Next Round + series score (applies next round) |
+| Arena Palette | Nordic Classic / Violet Dusk / Ember Dawn | Render-only night-light-safe tint over the day-night cycle (applies live) |
 
-- Node.js >= 22.12.0
-- npm
+## Getting Started
+
+**Requirements:** Node.js ≥ 22.12.0 (verified with Node 24.24.0 / npm 11.11.1) and npm.
+
+```bash
+npm install
+npm run dev      # http://127.0.0.1:5173
+```
+
+Production preview:
+
+```bash
+npm run build
+npm run preview  # http://127.0.0.1:4173
+```
 
 ## Commands
 
-| Purpose | Command |
-|---|---|
-| Run dev server (`http://127.0.0.1:5173`) | `npm run dev` |
-| Lint | `npm run lint` |
-| Typecheck | `npm run typecheck` |
-| Unit tests | `npm test` |
-| Production build | `npm run build` |
-| Preview production build (`http://127.0.0.1:4173`) | `npm run preview` |
+| Purpose | Command | Notes |
+|---|---|---|
+| Dev server (`http://127.0.0.1:5173`) | `npm run dev` | Vite dev server |
+| Lint | `npm run lint` | ESLint 10 |
+| Typecheck | `npm run typecheck` | TypeScript build check |
+| Unit tests | `npm test` | Vitest (jsdom), 376 tests across 48 files |
+| Production browser smoke | `npm run smoke` | Builds, serves `dist` on `127.0.0.1:4173`, drives a locally installed Chrome/Edge/Chromium via `playwright-core` (9 checks). Set `CHROME_PATH` to choose a browser or `SMOKE_URL` to test an existing server/deployment. No browser download or network beyond localhost |
+| Production build | `npm run build` | Emits `dist/` with relative asset URLs (`base: './'`) |
+| Preview build (`http://127.0.0.1:4173`) | `npm run preview` | Vite preview server |
+
+## Testing & Quality
+
+- **Deterministic simulation/AI regression** (`src/game/regression.test.ts`): golden scripted full-match event digest for seed `20261225` (`bea7f254`), rerun determinism, seed divergence, per-frame adaptive bounds/step/profile consistency, finite-state invariants, and engine fault-path integration for `net`, `out`, `own_half`, and `second_bounce`. Update the golden digest only for deliberate simulation tuning changes.
+- **Pure simulation** (`src/game/`): fixed 120 Hz accumulator, seeded Mulberry32 RNG, swept collisions, arcade shot/mishit solvers, racket hit model, adaptive AI — no React, Three.js, DOM, or wall-clock imports.
+- **Presentation tests**: camera director, timing flash/gauge, impact timeline, post-FX, day/night cycle + palettes, Nordic layout/geometry/shaders, wind, free-fly camera, audio manager/synth, storage, store, HUD/menu/result/overlay tests.
+- **Accessibility audit**: focus-trapped modals (`src/ui/useFocusTrap.ts`), focus restoration to menu triggers, static Reduced Motion/focus/contrast CSS audit (`src/app/accessibilityAudit.test.ts`).
+- **Smoke checks** (`scripts/smoke.mjs`): menu + WebGL canvas, DEV bridge stripped, Settings variants/persistence/focus restore, How-to-Play Escape/focus, match start + auto-serve scoring, pause modal focus trap + Escape resume, OS Reduced Motion class toggle, resize canvas buffers (900×600 → 1400×820), and zero console/page/request errors.
+
+## Tech Stack & Architecture
+
+React 19 · React Three Fiber 9 · Three.js 0.187 · `postprocessing` 6 · TypeScript 5.9 · Vite 8 · Zustand 5 · Web Audio · Vitest 5 · ESLint 10.
+
+```text
+src/
+  game/         Pure deterministic simulation: engine, physics, rules, racket, shot,
+                prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng, tuning
+  app/          App shell, MatchSimulation, MatchInput, MatchScene, store, timeController (ImpactDirector),
+                debugBridge, DebugFlyInput, onboarding, matchStats, timingGauge, AudioController,
+                WebGLSupport/WebGLContextGuard/webglCapability, AdaptiveDpr, Effects, TimingFlash
+  render/       Arena, NordicWorld, dayNight, nordicLayout/nordicGeometry/nordicShaders, Ball, CometTrail,
+                rackets, AimReticle, PreferredAimMarker, WindAmbient, GodRays, PostFX, ImpactLayer,
+                CameraRig/cameraDirector/freeFlyCamera, textures, toon, performance
+  ui/           MainMenu, MatchOverlay, ScoreHud, AiIntensityMeter, TimingGauge, ReadyCue, CoachHint,
+                ControlsHint, ImpactCallout, PausePanel, SettingsPanel, MatchResult, DebugFlyOverlay, useFocusTrap
+  audio/        AudioManager (Web Audio graph, samples, fallbacks), synth (procedural recipes)
+  persistence/  Versioned localStorage settings + records with validation/fallbacks
+  assets/       Bundled local audio recordings (logged in docs/ASSETS.md)
+scripts/        smoke.mjs — production browser smoke runner
+docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS
+```
+
+- **Single source of truth:** [`docs/SPEC_AND_LAYOUT.md`](docs/SPEC_AND_LAYOUT.md) (spec, diagrams, Block IDs) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (modules, invariants, task history).
+- **UI-facing state only in Zustand** — snapshots are event-driven; R3F components read the session/directors directly in `useFrame` (no per-frame React state).
+- **Block IDs** (`B-01`–`B-16`) annotate major UI/HUD/scene components in code and are registered in the spec/architecture docs.
+
+## Deployment & Release
+
+- **GitHub Pages:** `.github/workflows/deploy-pages.yml` runs on pushes to `main` and on manual `workflow_dispatch`: installs, lints, typechecks, tests, builds, configures Pages (`enablement: true`), uploads `dist/`, and deploys via `actions/deploy-pages`. The production Vite config uses `base: './'`, so the same build works at the local preview root and under `/ultimate-pingpong/`.
+- **Repository requirement:** GitHub Pages must be available/enabled for the repository (Source: GitHub Actions); the workflow attempts to enable it automatically. For private repositories, GitHub may require a paid plan for Pages — this project never pays for hosting/services, so make the repository public or serve `dist/` on any free static host instead.
+- **Local production check:** `npm run build && npm run preview` → `http://127.0.0.1:4173`; verify with `npm run smoke`.
+- **Deployed runtime check:** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (or `npm run build && SMOKE_URL=... node scripts/smoke.mjs`).
+- **Release:** version `1.0.0`, tagged `v1.0.0` on `main`.
+
+## Assets & Licensing
+
+- Geometry, textures, shaders, fonts, particles, and fallback sounds are procedural/local. Third-party audio recordings are free (CC0 Freesound or Master-provided local MP3s), bundled locally, and registered with source/license/author/purpose in [`docs/ASSETS.md`](docs/ASSETS.md). No paid assets, subscriptions, CDNs, or runtime network fetches are used.
+- The three Master-provided MP3s (`smash.mp3`, `perfect.mp3`, `perfect_counter.mp3`) have unspecified licensing and are flagged in `docs/ASSETS.md` for confirmation before public distribution.
+- `playwright-core` (Apache-2.0) is a dev-only dependency for the local smoke script; no browsers are downloaded by this project.
 
 ## Project Docs
 
-- `AGENTS.md` — operating rules, DoD, and verified commands
-- `ROADMAP.md` — phased task checklist and backlog
-- `docs/SPEC_AND_LAYOUT.md` — approved spec, diagrams, data blueprint, Block IDs, wireframes
-- `docs/ARCHITECTURE.md` — module registry, invariants, and Block ID registry
-- `docs/CHANGELOG.md` — task-level history
+- [`AGENTS.md`](AGENTS.md) — operating rules, conventions, verified commands
+- [`ROADMAP.md`](ROADMAP.md) — phased task checklist and deferred backlog
+- [`docs/SPEC_AND_LAYOUT.md`](docs/SPEC_AND_LAYOUT.md) — approved spec, diagrams, data blueprint, Block IDs, wireframes
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module registry, invariants, task-by-task implementation notes
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — task-level history
+- [`docs/ASSETS.md`](docs/ASSETS.md) — asset registry and policy

@@ -3,6 +3,9 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  // TASK-017: relative asset URLs so the same production build works at the
+  // local preview root and under a GitHub Pages project sub-path.
+  base: './',
   build: {
     // TASK-013: split the vendor libraries into cacheable chunks so no single
     // bundle dominates the app payload (three / postprocessing / react).
