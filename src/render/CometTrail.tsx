@@ -74,7 +74,6 @@ function pushTrailSample(
  * Reduced Motion.
  */
 export function CometTrail({ session }: { session: MatchViewSession }) {
-  const sessionRef = useRef(session);
   const trailRef = useRef<Mesh>(null);
   const headRef = useRef<Mesh>(null);
   const runtimeRef = useRef<TrailRuntime>(createTrailRuntime());
@@ -114,7 +113,7 @@ export function CometTrail({ session }: { session: MatchViewSession }) {
     }
 
     const runtime = runtimeRef.current;
-    const ball = sessionRef.current.engine.state.ball;
+    const ball = session.engine.state.ball;
     const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z);
     const profile = writeCometTrailProfile(speed, ball.power, runtime.profile);
 

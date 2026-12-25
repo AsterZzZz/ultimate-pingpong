@@ -86,6 +86,7 @@ describe('MatchOverlay online mode (TASK-029, B-18)', () => {
     expect(pause).not.toBeUndefined();
     fireEvent.click(pause!);
     expect(online.onPauseToggle).toHaveBeenCalledTimes(1);
+    expect(online.onPauseToggle).toHaveBeenCalledWith(true);
     // Local pause state is owned by server snapshots in online mode.
     expect(useUiStore.getState().paused).toBe(false);
 
@@ -116,6 +117,7 @@ describe('MatchOverlay online mode (TASK-029, B-18)', () => {
     expect(panel.textContent).not.toContain('Restart Match');
     fireEvent.click(within(panel).getByRole('button', { name: 'Resume' }));
     expect(online.onPauseToggle).toHaveBeenCalledTimes(1);
+    expect(online.onPauseToggle).toHaveBeenCalledWith(false);
     fireEvent.click(within(panel).getByRole('button', { name: 'Leave Match (Forfeit)' }));
     expect(online.onLeave).toHaveBeenCalledTimes(1);
 

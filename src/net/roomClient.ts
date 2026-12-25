@@ -414,8 +414,14 @@ export class RoomClient {
     this.send({ v: PROTOCOL_VERSION, t: 'ready', ready });
   }
 
+  /** Requests an explicit, idempotent shared pause state (TASK-031). */
+  requestPause(paused: boolean): void {
+    this.send({ v: PROTOCOL_VERSION, t: 'pauseRequest', paused });
+  }
+
+  /** Requests the opposite of the last known server pause state. */
   requestPauseToggle(): void {
-    this.send({ v: PROTOCOL_VERSION, t: 'pauseRequest' });
+    this.requestPause(!(this.roomValue?.paused ?? false));
   }
 
   requestRematch(): void {

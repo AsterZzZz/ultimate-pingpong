@@ -37,7 +37,6 @@ export function TimingFlash({
   session: MatchViewSession;
   director: ImpactDirector;
 }) {
-  const sessionRef = useRef(session);
   const groupRef = useRef<Group>(null);
   const glowRef = useRef<Mesh>(null);
   const coreRef = useRef<Mesh>(null);
@@ -81,7 +80,7 @@ export function TimingFlash({
       return;
     }
 
-    const activeSession = sessionRef.current;
+    const activeSession = session;
     const player = activeSession.player;
     const state = activeSession.engine.state;
     const ideal = player.idealSwingTick;

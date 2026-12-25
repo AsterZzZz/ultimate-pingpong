@@ -23,7 +23,6 @@ import { getToonRamp, INK, PAPER } from './toon';
  * Smash, the racket pulls back along +Z; at the strike it lunges toward -Z.
  */
 export function PlayerRacket({ session }: { session: MatchViewSession }) {
-  const sessionRef = useRef(session);
   const racketRef = useRef<Group>(null);
   const ramp = getToonRamp();
   // TASK-018: procedural blade sheen map.
@@ -31,7 +30,7 @@ export function PlayerRacket({ session }: { session: MatchViewSession }) {
   const textures = getSurfaceTextures(quality);
 
   useFrame(({ clock }) => {
-    const activeSession = sessionRef.current;
+    const activeSession = session;
     const racket = activeSession.player.racket;
     const elapsed = clock.getElapsedTime();
     const group = racketRef.current;

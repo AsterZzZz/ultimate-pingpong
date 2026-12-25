@@ -53,9 +53,9 @@ export function MatchOverlay({
   const oppHp = online?.ownSide === 'rival' ? playerHp : rivalHp;
   const rivalLabel = isOnline ? 'OPPONENT' : 'RIVAL';
 
-  const handlePauseToggle = (): void => {
+  const handlePauseToggle = (desiredPaused?: boolean): void => {
     if (online) {
-      online.onPauseToggle();
+      online.onPauseToggle(desiredPaused);
     } else {
       togglePause();
     }
@@ -106,7 +106,7 @@ export function MatchOverlay({
             <button
               className="btn btn--ghost"
               type="button"
-              onClick={handlePauseToggle}
+              onClick={() => handlePauseToggle(!paused)}
               aria-pressed={paused}
               disabled={isOnline && online?.status !== 'connected'}
             >

@@ -272,7 +272,13 @@ try {
 
   await check('resize updates the canvas drawing buffer', async () => {
     await page.setViewportSize({ width: 900, height: 600 });
-    await page.waitForTimeout(300);
+    // TASK-031 QA hardening: poll for the async resize/R3F buffer update
+    // instead of a fixed 300 ms sleep (failed sporadically under headless).
+    await page.waitForFunction(
+      () => document.querySelector('canvas')?.clientWidth === 900,
+      undefined,
+      { timeout: 5000 },
+    );
     const small = await page.evaluate(() => {
       const canvas = document.querySelector('canvas');
       return canvas
@@ -284,7 +290,12 @@ try {
     assert(small.width >= 900 && small.height >= 600, `unexpected buffer ${small.width}x${small.height}`);
 
     await page.setViewportSize({ width: 1400, height: 820 });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(
+      () => document.querySelector('canvas')?.clientWidth === 1400,
+      undefined,
+      { timeout: 5000 },
+    );
+    await page.waitForTimeout(100);
     const large = await page.evaluate(() => {
       const canvas = document.querySelector('canvas');
       return canvas

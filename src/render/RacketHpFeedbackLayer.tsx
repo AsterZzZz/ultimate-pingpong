@@ -188,7 +188,6 @@ function seedBurst(
  * (debris hidden).
  */
 export function RacketHpFeedbackLayer({ session }: { session: MatchViewSession }) {
-  const sessionRef = useRef(session);
   const camera = useThree((state) => state.camera);
   const reducedMotion = useEffectiveReducedMotion();
   const shardsRef = useRef<InstancedMesh>(null);
@@ -243,7 +242,7 @@ export function RacketHpFeedbackLayer({ session }: { session: MatchViewSession }
         shards,
         droplets,
         breakSide,
-        sessionRef.current,
+        session,
         camera.quaternion,
         reducedMotion,
         counts.shards,

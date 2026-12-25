@@ -29,7 +29,6 @@ const AURA_OUTER_COLOR = new Color('#d10f0c');
  * player can prepare to counter it.
  */
 export function RivalRacket({ session }: { session: MatchViewSession }) {
-  const sessionRef = useRef(session);
   const racketRef = useRef<Group>(null);
   const auraRef = useRef<Group>(null);
   const auraRingRef = useRef<Mesh>(null);
@@ -44,7 +43,7 @@ export function RivalRacket({ session }: { session: MatchViewSession }) {
   const textures = getSurfaceTextures(quality);
 
   useFrame(({ clock }) => {
-    const activeSession = sessionRef.current;
+    const activeSession = session;
     const racket = activeSession.rival.racket;
     const elapsed = clock.getElapsedTime();
     const group = racketRef.current;

@@ -126,6 +126,14 @@ export function OnlineLobby({
       : state.status === 'reconnecting'
         ? 'Reconnecting…'
         : 'Connecting…';
+  // TASK-031: the live region announces connection status only, never the 2 s
+  // ping refresh (TASK-029's aria-live wrapping ping caused repeat chatter).
+  const serverSrLabel =
+    state.status === 'connected'
+      ? `Connected to room server ${state.serverUrl}`
+      : state.status === 'reconnecting'
+        ? `Reconnecting to room server ${state.serverUrl}`
+        : `Connecting to room server ${state.serverUrl}`;
 
   let lobbyStatus = '';
   if (joined && room) {
@@ -325,13 +333,16 @@ export function OnlineLobby({
             </p>
 
             <p className="online-lobby__server" aria-live="polite">
+              <span className="sr-only">{serverSrLabel}</span>
               <span
                 className={`online-status-dot ${
                   state.status === 'connected' ? 'online-status-dot--on' : ''
                 }`}
                 aria-hidden="true"
               />
-              {connectedLabel} · Server: <code>{state.serverUrl}</code>
+              <span aria-hidden="true">
+                {connectedLabel} · Server: <code>{state.serverUrl}</code>
+              </span>
             </p>
 
             {room?.phase === 'lobby' && (

@@ -157,7 +157,7 @@ export function OnlineMatchInput({
         ) {
           event.preventDefault();
           releaseSmash();
-          client.requestPauseToggle();
+          client.requestPause(!ui.paused);
         }
         return;
       }
