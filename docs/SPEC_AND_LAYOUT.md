@@ -15,7 +15,13 @@
 | AI | Performance + score adaptive, bounded and fair |
 | Stack | React Three Fiber + Three.js + TypeScript + Vite + Zustand; custom fixed-step arcade physics; Web Audio; Vitest |
 | Match | First to 7 points, single game, one arena, automatic serve alternating every 2 points (defaults; `TASK-014` optional variants: first to 5/7/11, best-of-3 series, starting AI intensity, alternate arena palette) |
-| Assets | Procedural geometry/shaders/SFX preferred; free (never paid), openly licensed third-party assets allowed when minimal, license-logged in `docs/ASSETS.md`, and bundled locally; no backend or runtime network calls |
+| Assets | Procedural geometry/shaders/SFX preferred; free (never paid), openly licensed third-party assets allowed when minimal, license-logged in `docs/ASSETS.md`, and bundled locally; no backend or runtime network calls in single-player |
+
+**Act 2 locked decisions (Master, 2026-12-25 — planned, `TASK-025`–`TASK-031`):**
+- **Platform:** stay on Web + TypeScript (R3F + Three.js + Vite + Zustand); no Unity migration. The pure deterministic `src/game/` simulation is reused on a Node room server.
+- **Racket HP:** both sides have 100 HP rackets; every non-PERFECT hit drains HP and every PERFECT hit heals; at 0 HP the racket shatters, the opponent wins the point, and a fresh 100 HP racket starts the next point. A vertical liquid-blood HP bar (`B-17`) tracks beside each racket.
+- **Multiplayer:** private room-code 1v1 first (6-character code, no accounts); public server listing ranked/deferred.
+- **Hosting:** self-hosted on Master's PC — XAMPP Apache serves the built client (`dist/`), Node runs the WebSocket room server. No paid services/CDNs; single-player stays fully offline.
 
 ## 2. Gameplay Specification
 
@@ -99,6 +105,25 @@ All variants are persisted settings in the shared `B-11` Settings panel; default
 - **Match-stat variants — match length (`matchLength`):** Rapid · First to 5 / **Standard · First to 7 (default)** / Marathon · First to 11 (`RULES.matchLengths`). On round start `MatchSimulation` calls `session.setPointsToWin(...)` so the `MatchEngine` uses the selected target score; `B-07` pips and the SR score summary follow `pointsToWin`, and the snapshot syncs the live engine target.
 - **Best-of-3 hook (`matchFormat`):** **Single Match (default)** / Best of 3 (`RULES.seriesWinsNeeded = 2`). Each round is a full match with the selected length/AI. After a non-deciding round the store increments `seriesRoundsPlayer`/`seriesRoundsRival` without touching local records; `B-13` shows `BEST OF 3 · ROUND N`, `ROUND WON!`/`ROUND LOST`, the round score, `ROUNDS · p — r`, the round stats, and **Next Round** (`startNextRound` — new `matchId`, simulation reset, series score and settings preserved) plus Main Menu. When a side reaches 2 round wins the series is decided: `B-13` shows `SERIES COMPLETE · BEST OF 3`, `VICTORY!`/`RIVAL WINS`, `SERIES WON/LOST · p — r`, the deciding round's stats, the streak, and **Rematch** (`startMatch` starts a new series) / Main Menu; only then do `matchesPlayed`/`wins`/`winStreak`/`bestStreak` update and persist. Settings apply at the next round start.
 - **Alternate arena palette (`arenaPalette`):** Nordic Classic (default, identity) / Violet Dusk / Ember Dawn. Pure render-only tint tables `ARENA_PALETTES` in `src/render/dayNight.ts` are applied inside `computeDayNightInto` after the base day-night colors: `sky` tints fog, zenith, clouds, and hemisphere sky; `sun` tints sun light and disc; `water` tints lake water and smoke (clamped to `[0, 1]`). Ambient, hemisphere ground, and moon are never tinted, so firelit nights stay warm and playable and `classic` is byte-identical to the original look. The setting applies live (`NordicWorld` passes it each frame; `GodRays`/`Arena` read the shared snapshot).
+
+### Racket HP / Durability (`TASK-025`–`TASK-027`, Act 2 — planned, Master-approved 2026-12-25)
+
+Both the player and the rival wield a racket with **100 HP** (`RACKET_HP.maxHp = 100`). Racket HP is pure simulation state in `src/game/` (deterministic, tick-stamped, event-driven); presentation only reads snapshots and events. The mechanic applies identically to player and rival, in single-player and online 1v1.
+
+| Outcome of the side's swing/attempt | HP change |
+|---|---|
+| PERFECT contact | **+8** (clamped at 100) |
+| GOOD contact | **−4** |
+| EARLY / LATE contact | **−8** |
+| Shank (mistimed contact) or failed/no-contact return (ball passes on that side) | **−12** |
+| Smash contact (any valid Smash tier) | **−6 extra**, stacked on the grade change (PERFECT Smash = +8 − 6 = **+2** net) |
+
+- **Break rule:** when a side's HP reaches **0** (≤ 0 after applying the change), the racket shatters immediately: a `racketBreak` event fires, the **opponent wins the point immediately** (the rally ends even if the ball was still in play), and a fresh **100 HP** racket starts for the broken side on the next point. If both sides somehow reach 0, hit resolution order decides (only the acting side's racket changes on a contact).
+- **Persistence:** HP carries across points within a round/series (heals bank, misses accumulate). Both rackets reset to 100 at the start of every round/series (`reset`); a break resets only the broken side's racket on the next point. Auto-serve is not a graded hit and never changes HP. A point already lost via EARLY/LATE out/net or a shank takes only the hit's drain (no extra failure penalty).
+- **Events:** typed `racketHp` events carry `{ side, hp, delta, cause, tick }` (causes: `perfect`, `good`, `early_late`, `shank`, `missed_return`, `smash_cost`, `break_reset`, `round_reset`) and `racketBreak` carries `{ side, tick, cause }`; presentation, audio, and `B-17` consume them.
+- **Determinism:** the HP economy consumes no randomness of its own; the golden full-match digest is deliberately updated in `TASK-025` (recorded in `docs/CHANGELOG.md`). Tuning lives in `RACKET_HP` in `src/game/tuning.ts`.
+- **AI:** the rival follows the same HP rules and events; no HP-targeted AI decision changes are required in `TASK-025` (optional HP-aware risk/reward AI is an Act 2 follow-up, `TASK-031` if Master wants it).
+- **Online:** in room-code 1v1 both sides are human players; the server applies the same HP rules, and the local `B-10` AI intensity meter is replaced by connection status (`B-18`).
 
 ### Special Hits
 - **Perfect Return:** PERFECT-timed Return against a non-Smash ball. Slight speed and accuracy boost; short impact frame.
@@ -205,6 +230,14 @@ CONTACT
 Freeze holds the simulation, racket pose, and ball at contact while the monochrome frame animates. Burst restores color, fires shatter pieces/shockwave/speed lines, and keeps simulation paused briefly. Resume releases the hit-stop; Perfect Counter additionally runs a short slow-motion beat. All durations live in one tuning module.
 
 **Implemented (`TASK-006`):** `ImpactDirector` (`src/app/timeController.ts`) runs the real-ms timeline from `IMPACT.tiers` in `src/game/tuning.ts`. `MatchSimulation` holds the session delta at 0 during freeze/burst and applies `slomoScale = 0.25` during the Perfect Counter beat; tick-stamped input queued during hit-stop resolves on resume. `Pause` toggles during an active sequence are deferred and applied when it ends. Freeze/burst visuals come from a fullscreen `ImpactFrameEffect` inside the existing `EffectComposer` buffer (posterized ink/paper duotone, ink edges, radial speed lines from the projected contact, white snap, accent burst flash) plus pooled 3D shards, a shockwave ring, and 3D speed lines fired on burst (`IMPACT.burstFxMs = 420`). Callouts come from the `IMPACT` tuning table via `B-09` (visible `IMPACT.calloutMs = 900`, auto-cleared; `NORMAL` has none). Restricted Motion removes speed lines and softens the burst flash; callouts stay visible without animation. Mistimed shanks use a muted ink accent with no callout. **FX density polish (`TASK-012`):** `NORMAL` and shank hits fire no speed lines (clean readable contact), `PERFECT_RETURN` 8 shards / 5 lines, `SMASH` 16 / 8, `RIVAL_SMASH` 9 / 4, `PERFECT_COUNTER` 20 / 11 (pool max 24 / 12); flash strengths and shard scales keep Perfect Counter strongest. **Golden sparks (`TASK-020B`):** perfect hits also fire pooled HDR gold diamond sparks (`PERFECT_RETURN` 22, `PERFECT_COUNTER` 38, pool max 40) at burst with outward arcs, gravity, drag, and twinkle; hidden under Reduced Motion.
+
+### Online 1v1 & Self-Hosting (Act 2, `TASK-028`–`TASK-030`, planned)
+
+- **Topology:** a self-hosted **Node room server** (`server/`, TypeScript + `ws`, MIT-licensed dependency, free) runs authoritative 120 Hz matches by importing the pure `src/game/` simulation directly (no Three.js/React/DOM on the server). The static web client (served by XAMPP Apache from Master's PC) connects only when the player enters online play; **single-player remains 100% offline with zero network calls**.
+- **Room flow:** Main Menu → Play Online (`B-18`) → Create Room (server allocates a 6-character uppercase code from an unambiguous alphabet) or Join Room (enter code or open `?room=CODE`). Two players max; host/guest roles; both ready → server starts the match with a server-owned seed and the standard first-to-7 single rules plus `RACKET_HP`. No accounts, no database, no paid services.
+- **Protocol (`src/net/` + `server/` shared types):** versioned JSON (or compact binary later) over WebSocket. Client → server: tick-stamped inputs (`aim` vector clamped to the aim bounds, `swing`, `smashDown`, `smashUp`, `pauseRequest`, `ready`, `rematch`, `leave`) validated and rate-limited server-side. Server → client: compact match snapshots (~20–30 Hz by default: tick, phase, score, rally, server, ball, both rackets, both HP values) + ordered event stream (hits with grades/tiers, `racketHp`, `racketBreak`, `point`, `ready`, `matchEnd`), plus room/lobby/ping/heartbeat messages. Client renders snapshots with interpolation and local own-racket/aim prediction; the server is the only authority for physics, timing grades, rules, HP, and score.
+- **Disconnects & housekeeping:** heartbeat + timeouts, reconnect grace (e.g., 20–30 s) with the match paused or forfeited on expiry (final policy in `TASK-028`/`029`), room TTL and cleanup, and host/guest leave handling. Input validation prevents malformed or out-of-bounds commands.
+- **Hosting:** XAMPP Apache serves the built `dist/` over LAN (e.g., `http://<lan-ip>/ultimate-pingpong/`); the Node server listens on a separate port (default `8787`, path `/ws`, plus `/health`). The client derives `ws://<page-host>:8787/ws` by default with an optional build/env override; Apache `mod_proxy_wstunnel` can reverse-proxy `/ws` for single-port setups. Windows launcher scripts, LAN IP helper, firewall notes, and TLS/WSS guidance for any non-LAN exposure live in `docs/SELF_HOSTING.md`. GitHub Pages keeps hosting the static single-player build.
 
 ## 4. Data, State & Asset Strategy
 
@@ -511,6 +544,8 @@ Every major component gets a stable Block ID. Code files carry the matching head
 | `B-14` | DOM Overlay | READY/serve cue (every ready phase), first-rally coach hint strip (toggleable in Settings), controls hint, how-to-play, SR match instructions | `src/ui/ReadyCue.tsx`, `src/ui/CoachHint.tsx`, `src/ui/ControlsHint.tsx`, `src/ui/MatchOverlay.tsx`; hints in `src/app/onboarding.ts` |
 | `B-15` | DOM Overlay | Debug free-fly overlay (`TASK-023`): replaces menu/HUD while flying — `DEBUG FLY · FREE CAMERA` badge, pointer-lock/capture status, centre crosshair, control legend (WASD, Mouse, Space/E, C/Q, Shift), F3/Esc hint, Exit Fly button | `src/ui/DebugFlyOverlay.tsx`; styles in `src/index.css`; state in `src/app/store.ts` (`debugFly`) |
 | `B-16` | DOM Screen/Overlay | Environment fallback (`TASK-015`): WebGL 2 unavailable screen (`GRAPHICS UNAVAILABLE` / `WEBGL 2 REQUIRED` + `Try Again`) replacing the app when the probe fails or the Canvas throws at startup; and the WebGL context-lost overlay (`RENDERING PAUSED` / `GRAPHICS INTERRUPTED` alertdialog + `Reload Page`) shown above all screens while rendering is lost | `src/app/WebGLSupport.tsx`, `src/app/WebGLContextGuard.tsx`, `src/app/webglCapability.ts`; styles in `src/index.css`; state in `src/app/store.ts` (`contextLost`) |
+| `B-17` | 3D | Racket HP liquid bar (Act 2, `TASK-026`, planned): vertical stylish glass vial floating/tracking beside each racket (player and rival); blood-red liquid fill with sloshing surface driven by racket motion/impacts, meniscus, bubbles/highlights, ink outline, low-HP cracks/pulse, heal ripple, shatter transition; fill height = HP/100, numeric/tick readout for color-independent readability; billboarded 3D scene object, read-only from simulation snapshot/events, zero per-frame allocations, below bloom cut, quality-tiered, Reduced Motion damps slosh | `src/render/RacketHealthBar.tsx`, `src/render/racketHealthBarStyle.ts` (planned); HP state/events from `src/game/` (`RACKET_HP`), mount in `src/app/MatchScene.tsx` |
+| `B-18` | DOM Screen/Overlay | Online 1v1 lobby & connection overlay (Act 2, `TASK-029`, planned): Main Menu "Play Online"; create room (shows 6-char code + copy join link `?room=CODE`), join by code, host/guest ready state, ping/RTT + connection status, error states (room not found/full, server offline), opponent-left/reconnect countdown, online rematch/leave; replaces `B-10` AI meter during online play with ping/connection status; modal focus trap, SR announcements, Reduced Motion support | `src/ui/OnlineLobby.tsx`, `src/net/` client (planned); store state in `src/app/store.ts`; styles in `src/index.css` |
 
 ### Main Menu — `B-12`
 
@@ -607,6 +642,45 @@ Every major component gets a stable Block ID. Code files carry the matching head
 - **Context loss:** on `webglcontextlost` (`preventDefault` so restore is possible) store `contextLost` becomes true: `MatchSimulation` stops stepping, `MatchInput`/`DebugFlyInput`/audio are gated/suspended, a held Smash is released, and the alertdialog appears above all UI. On `webglcontextrestored` the overlay clears, Three.js re-initializes GL, and play resumes from the frozen tick; existing store pause state is preserved.
 - **Resize & device DPR:** the Canvas CSS size and drawing buffer follow the viewport (including very small collapsed viewports; aim raycasts skip zero-size rects); `AdaptiveDpr` reseeds its bounds when `devicePixelRatio` changes on resize. Input edge cases: pause keys ignore auto-repeat/modifier chords, `pointercancel` and pause/context-loss/debug-fly releases clear a held Smash, and `Shift` keyup is honored while paused. Storage failures (throwing `localStorage` getter, quota writes, corrupt payloads) fall back to defaults and settings still apply in memory.
 - **Accessibility:** the context-lost overlay is a modal `alertdialog` with `aria-labelledby`/`aria-describedby`; the fallback is a heading + explanatory copy + focused primary action; both use static styling under Reduced Motion and `prefers-contrast: more` borders/backgrounds.
+
+### Racket HP Liquid Bar — `B-17` (Act 2, `TASK-026`, planned)
+
+```text
+Side-isometric match view: each racket carries a slim vertical glass vial billboarded beside it.
+
+      ( beside player racket )                    ( beside rival racket )
+        +--------+                                   +--------+
+        |  ........  |  glass rim / cap             |  ........  |  ink outline + glass highlight
+        |  |      |  |                              |  |      |  |
+        |  | ~~~~ |  |  <- sloshing blood surface   |  | ~~~~ |  |  meniscus tilts with racket motion
+        |  | #### |  |                              |  | #### |  |
+        |  | #### |  |  red liquid fill = HP%       |  |      |  |  low HP: cracks + pulse
+        |  | #### |  |  (7/8 full = 87 HP)          |  +--------+  empty = shattered
+        +--------+
+```
+
+- **Placement:** a slim vertical 3D bar anchored beside each racket head (offset outward from the ball path, camera-facing billboard, smoothed spring follow so it tracks the racket without jitter). Visible during `ready`/`rally`/`point` in single-player and online; hidden on the menu, while `B-15` debug-fly is active, and during the result screen.
+- **Look:** stylish dark-glass/ink-rimmed vial with a metal/wood cap matching the table trim, crimson blood liquid with darker inner shade and bright meniscus highlight, subtle bubbles and glass sheen, 4 small tick marks (25/50/75/100). Fill height maps HP 0–100. At ≤ 30 HP hairline cracks appear and the bar pulses gently; at 0 HP it bursts into shards/liquid splash and refills as a fresh vial on the next point. Heals show a rising ripple/glint; damage shows a quick liquid jolt.
+- **Slosh:** liquid surface tilt/wave is a function of racket lateral velocity/acceleration and recent impact impulses plus deterministic presentation time; it is render-only and never reads or writes physics. No HDR values (kept below the 1.05 bloom threshold); zero per-frame allocations (shared shader material/uniforms); low quality reduces shader segments/effects; Reduced Motion freezes slosh to a calm level.
+- **Readability & accessibility:** HP also appears in the SR live score summary (e.g., "Your racket 84 HP, rival racket 100 HP") and break/heal events are announced; fill height + cracks + tick marks keep state readable without relying on red/green color alone; contrast-safe over day and night palettes and both arena tints.
+
+### Online Lobby — `B-18` (Act 2, `TASK-029`, planned)
+
+```text
++----------------------------------------------------------------------+
+| [B-18 PLAY ONLINE]                                                   |
+|                         PLAY ONLINE                                  |
+|   [ CREATE ROOM ]  ->  ROOM CODE  K7M2QX   [ COPY LINK ]             |
+|                         waiting for opponent...   (ping 24 ms)       |
+|   [ JOIN ROOM ]    ->  [ ENTER CODE   ]   [ JOIN ]                   |
+|   status: READY / WAITING FOR HOST / ROOM NOT FOUND / SERVER OFFLINE |
+|   [ BACK ]                                                           |
++----------------------------------------------------------------------+
+```
+
+- **Main menu (`B-12`):** adds **Play Online** alongside Start Match / How to Play / Settings (single-player stays one click away).
+- **Lobby:** Create Room shows the 6-character code and a copyable join link (`?room=CODE` opens the lobby with the code prefilled); Join Room accepts a code (auto-uppercase, 6 chars). Lobby shows both players, ready state, RTT/ping, and clear errors (room not found, room full, server offline, version mismatch). Both ready → match starts; host can start after both ready; Leave/Back returns to the menu. `B-18` uses the same modal focus-trap, `:focus-visible`, `prefers-contrast: more`, and Reduced Motion rules as other overlays.
+- **In match:** `B-10` AI intensity meter is replaced by a compact online status chip (ping + connection state); `B-07` shows player labels (`YOU` / opponent) and both `B-17` HP bars are visible; local pause/quit asks to leave (opponent gets a forfeit/leave notice); disconnect shows a reconnect countdown; opponent leaving/forfeit shows a result state with Rematch/Leave when both remain.
 
 ### Camera Shots & Safety
 - **Default (`TASK-005A`, framed in `TASK-005`/`TASK-005B`):** `SIDE_ISO` — elevated side view from the −X side looking at the table center (camera `[-5.1, 3.25, 0.35]`, fov 40, lookAt `[0, 0.3, 0]`). The table length reads roughly horizontally, both handleless rackets (angled slightly toward camera) and the golden timing flash stay unobstructed, and mouse aim rays are cast from this camera.
@@ -707,7 +781,7 @@ Between rounds (best-of-3 only):
 
 ## 6. Roadmap
 
-The full task checklist, statuses, dates, and backlog live in `ROADMAP.md` (TASK-001 through TASK-020C, Phases 0–4; graphics upgrades TASK-018–TASK-020C sit in Phase 2). Vertical-slice milestone completes at the end of Phase 1.
+The full task checklist, statuses, dates, and backlog live in `ROADMAP.md` (TASK-001 through TASK-024 and TASK-013–TASK-017 in Phases 0–4; graphics upgrades TASK-018–TASK-020C sit in Phase 2). Vertical-slice milestone completes at the end of Phase 1. **Act 2 (planned, Master-approved 2026-12-25):** `TASK-025`–`TASK-031` cover racket HP/durability, the `B-17` liquid HP bar, break feedback, the Node authoritative room server, the `B-18` room-code online client, XAMPP + Node self-hosting, and the `v2.0.0` release; see `ROADMAP.md` for scope and recommended order.
 
 ## 7. Assumptions Confirmed by Approval
 1. Desktop mouse + keyboard only for the MVP; mobile/touch deferred.

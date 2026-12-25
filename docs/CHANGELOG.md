@@ -3,6 +3,13 @@
 All notable changes to Ultimate Pingpong are recorded here. Entries are newest first.
 Format: `YYYY-MM-DD — TASK-xxx — <summary>. Verification: <checks>.`
 
+## Unreleased — Act 2 Planning
+
+- 2026-12-25 — DOCS-002 — Act 2 roadmap and architecture plan (Master-approved): racket HP durability + liquid HP bar + self-hosted room-code online 1v1.
+  - Changes: `ROADMAP.md` adds the Act 2 section with tasks `TASK-025`–`TASK-031` (racket HP core, `B-17` liquid bar, break/heal feedback, Node authoritative room server, `B-18` multiplayer client/lobby, XAMPP + Node self-hosting, balance/QA/`v2.0.0` release), recommended milestones/order, and follow-ups/backlog updates. `docs/SPEC_AND_LAYOUT.md` adds Act 2 locked decisions (stay Web + TS, private room-code 1v1, both sides 100 HP with break = point, self-hosted XAMPP + Node), the full `RACKET_HP` rules/events table, online 1v1 & self-hosting architecture, `B-17` Racket HP liquid bar and `B-18` Online Lobby Block IDs + layout diagrams, and roadmap note. `docs/ARCHITECTURE.md` adds planned module-registry rows, the Act 2 Plan section, planned folder-map entries (`server/`, `src/net/`, `RacketHealthBar`, `OnlineLobby`), `B-16` registry row plus `B-17`/`B-18`, and amends invariant 5 (single-player offline; multiplayer only self-hosted room server). `AGENTS.md` records the Act 2 platform/mechanic/network policy summary.
+  - Verification: docs-only change; `lint`, `typecheck`, `test` (376 passed across 48 files), `build` pass; no source/runtime files changed.
+  - Notes: all Act 2 tasks are planned (`[ ]`), no implementation yet. Platform decision: stay on Web + TypeScript (no Unity migration); the pure `src/game/` simulation will be reused on the Node room server. HP rule details: PERFECT +8 (clamp 100), GOOD −4, EARLY/LATE −8, shank or failed/no-contact return −12, Smash contact −6 extra (PERFECT Smash +2 net); break at 0 HP awards the point to the opponent and resets the broken side to 100 HP next point; HP carries between points and resets at round/series start. Hosting: XAMPP Apache serves `dist/`, Node + `ws` runs the authoritative room server; no paid services/CDNs. Public server listing, ranked matchmaking, accounts, leaderboards, and HP-aware AI remain Act 2 follow-ups.
+
 ## 1.0.0 — 2026-12-25
 
 - 2026-12-25 — TASK-017 — Docs, production build, static deployment, and `v1.0.0` release (README, GitHub Pages workflow, relative base).

@@ -30,6 +30,12 @@ Companion to `docs/SPEC_AND_LAYOUT.md` (the product Single Source of Truth).
 | Tests & QA (`src/**/*.test.ts`, `src/game/regression.test.ts`, `src/app/accessibilityAudit.test.ts`, `scripts/smoke.mjs`) | Active | 2026-12-20 | 2026-12-25 | TASK-016 |
 | Deployment & Release (`.github/workflows/deploy-pages.yml`, `vite.config.ts` relative base, `README.md`, `v1.0.0`) | Active | 2026-12-25 | 2026-12-25 | TASK-017 |
 | Performance & Pooling (`src/render/performance.ts`, `src/app/AdaptiveDpr.tsx`, instanced scene pools, Vite chunk groups) | Active | 2026-12-21 | 2026-12-21 | TASK-013 |
+| Racket Durability (`src/game/racketHp.ts`, `tuning.ts` `RACKET_HP`, `matchSession.ts`/`engine.ts` HP state + events) | Planned | — | — | TASK-025 (planned) |
+| Racket HP Liquid Bar (`src/render/RacketHealthBar.tsx`, `racketHealthBarStyle.ts`, `B-17`) | Planned | — | — | TASK-026 (planned) |
+| Racket Break Feedback (`ImpactLayer.tsx`, `ImpactCallout.tsx`, audio, onboarding, `B-14`, `B-09`) | Planned | — | — | TASK-027 (planned) |
+| Multiplayer Room Server (`server/` planned: Node + `ws`, authoritative 120 Hz rooms, protocol) | Planned | — | — | TASK-028 (planned) |
+| Multiplayer Client & Lobby (`src/net/` planned, `src/ui/OnlineLobby.tsx`, `B-18`, online match renderer) | Planned | — | — | TASK-029 (planned) |
+| Self-Hosting (`docs/SELF_HOSTING.md`, host launcher scripts, XAMPP Apache + Node) | Planned | — | — | TASK-030 (planned) |
 
 Status values: `Planned`, `Scaffold`, `In Progress`, `Active`, `Deferred`.
 
@@ -568,6 +574,17 @@ Verified on 2026-12-20 with Node 24.24.0 and npm 11.11.1.
 - `TASK-020` god rays & post FX — implemented in `src/render/godRayField.ts` + `GodRays.tsx` (additive camera-facing sun-shaft cards with scrolling noise, 6 high / 3 low, no screen-space pass, under bloom threshold, hidden under Reduced Motion) and `src/render/postFxEffect.ts` + `PostFX.tsx` (single composite pass before Bloom/ImpactFrame: grading, vignette, edge CA, contact radial blur with 6/3 taps; full no-op under Reduced Motion; see the `TASK-020` section above).
 - All graphics polish stays outside `src/game/` and respects `docs/ASSETS.md` (free only, never paid, license-logged, bundled locally, no runtime network calls).
 
+## Act 2 Plan — Racket HP & Self-Hosted Online 1v1 (planned, Master-approved 2026-12-25)
+
+**Decisions:** stay on Web + TypeScript (no Unity migration); private 6-character room-code 1v1 first; both sides have 100 HP rackets with break = point; self-hosted on Master's PC with XAMPP Apache serving the static client and Node running the WebSocket room server. No paid services/CDNs; single-player stays fully offline.
+
+- **Racket HP simulation (`TASK-025`):** `MatchEngine` owns `racketHp` for both sides and emits typed `racketHp` / `racketBreak` events (pure `src/game/`, no Three/DOM). `RACKET_HP` in `src/game/tuning.ts`: max 100; PERFECT +8 (clamped 100), GOOD −4, EARLY/LATE −8, shank or failed/no-contact return −12, Smash contact −6 extra (PERFECT Smash = +2 net). At 0 HP the racket shatters, the opponent immediately wins the point, and the broken side starts the next point at 100 HP. HP carries across points within a round/series and resets to 100 at every round/series start; auto-serve never changes HP. Same rules for the rival; no RNG changes; deterministic unit/regression tests and a deliberate golden-digest update recorded in `docs/CHANGELOG.md`.
+- **Racket HP presentation (`TASK-026`, `B-17`):** new 3D `RacketHealthBar` rendered beside each racket (billboarded vertical glass vial, blood liquid shader with fill = HP/100, slosh from racket motion/impact impulses, meniscus/bubbles/highlights/ink rim, low-HP cracks + pulse, shatter/heal transitions). Mounted in `MatchScene`, driven by snapshot/events, never mutates simulation, zero per-frame allocations, below the selective-bloom cut, quality-tiered, Reduced Motion damps slosh; HP values also announced in the SR score summary. Layout/slosh helpers stay pure and unit-tested.
+- **Racket break/heal feedback (`TASK-027`):** `B-09` callouts (`RACKET BROKE!` etc.), pooled shatter/splash FX in the existing impact layer, low-HP warning, new heal/drain/shatter SFX (procedural or free CC0 bundled locally + logged in `docs/ASSETS.md`, synth fallback retained), `B-14` Coach Hint and How to Play copy, SR break/heal announcements.
+- **Netcode (`TASK-028`, `TASK-029`):** new `server/` Node + TypeScript room server using `ws` (MIT, free) imports the pure `src/game/` simulation headlessly, runs authoritative 120 Hz two-human matches, and validates tick-stamped client inputs (`aim`, `swing`, `smashDown`, `smashUp`, `pauseRequest`, `ready`, `rematch`, `leave`). Room lifecycle: create → 6-char code, join (or `?room=CODE`), 2 players, ready/start, rematch/leave, TTL + heartbeat + reconnect grace (20–30 s) + forfeit on expiry. Server sends compact snapshots (~20–30 Hz) + ordered event stream; client (`src/net/`, `B-18` lobby) renders snapshots with interpolation and local own-racket/aim prediction through the existing scene/camera/impact/audio, showing both `B-17` bars and replacing `B-10` with a ping/connection chip. Single-player never opens a socket; the networking module is only used on entering online play. Fixed standard first-to-7 single rules (arena palette remains each client's local render-only setting).
+- **Self-hosting (`TASK-030`):** XAMPP Apache serves built `dist/` over LAN (root or `/ultimate-pingpong/` sub-path); Node room server runs alongside (default port 8787, `/ws`, `/health`); client derives `ws://<page-host>:8787/ws` with optional env/override; optional Apache `mod_proxy_wstunnel` reverse proxy for single-port; Windows launcher script(s), LAN IP helper, firewall/TLS notes in `docs/SELF_HOSTING.md`; verify single-player stays offline and the static GitHub Pages build still works.
+- **Build order:** `TASK-025` → `TASK-026` → `TASK-027` (playtest single-player HP feel first) → `TASK-028` → `TASK-029` → `TASK-030` → `TASK-031` (balance/QA/performance/`v2.0.0` release). `TASK-028` may start right after `TASK-025` if HP visuals are deferred.
+
 ## System Shape
 
 - **Deterministic core:** Pure TypeScript `MatchEngine` stepped at 120 Hz by `FixedStepAccumulator`. It owns all simulation state, consumes no wall clock, uses a seeded PRNG (`rngState`), and queues typed `GameEvent`s drained via `drainEvents()`. No React, Three.js, or DOM imports in `src/game/`.
@@ -593,16 +610,19 @@ Full diagrams and data types: see `docs/SPEC_AND_LAYOUT.md` §2–§3.
 
 ```text
 src/
-  game/         pure TS: types, tuning, engine, physics, rules, racket, shot, prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng
-  app/          App, Effects, TimingFlash, MatchSimulation, MatchScene, MatchInput, DebugFlyInput, matchStats, onboarding, timingGauge, AudioController, debugBridge, store, timeController, useReducedMotion, WebGLSupport, accessibilityAudit
-  render/       Arena, GodRays, godRayField, Ball, CometTrail, cometTrailStyle, PlayerRacket, RivalRacket, AimReticle, PreferredAimMarker, WindAmbient, toon, textures, wind, racketPose, ImpactLayer, PostFX, postFxEffect, impactFrameEffect, impactStyle, timingFlashStyle, CameraRig, cameraDirector, freeFlyCamera, NordicWorld, dayNight, nordicLayout, nordicGeometry, nordicShaders
-  ui/           ScoreHud, AiIntensityMeter, MainMenu, MatchOverlay, TimingGauge, ControlsHint, ImpactCallout, SettingsPanel, PausePanel, MatchResult, ReadyCue, CoachHint, DebugFlyOverlay, useFocusTrap
+  game/         pure TS: types, tuning, engine, physics, rules, racket, shot, prediction, timing, aim, playerController, ai, adaptiveAi, matchSession, loop, rng; Act 2 planned: racketHp (TASK-025)
+  app/          App, Effects, TimingFlash, MatchSimulation, MatchScene, MatchInput, DebugFlyInput, matchStats, onboarding, timingGauge, AudioController, debugBridge, store, timeController, useReducedMotion, WebGLSupport, accessibilityAudit; Act 2 planned: online match mode (TASK-029)
+  net/          (Act 2 planned, TASK-029) WebSocket client, protocol codecs, reconnect/ping, snapshot interpolation + own-racket prediction
+  render/       Arena, GodRays, godRayField, Ball, CometTrail, cometTrailStyle, PlayerRacket, RivalRacket, AimReticle, PreferredAimMarker, WindAmbient, toon, textures, wind, racketPose, ImpactLayer, PostFX, postFxEffect, impactFrameEffect, impactStyle, timingFlashStyle, CameraRig, cameraDirector, freeFlyCamera, NordicWorld, dayNight, nordicLayout, nordicGeometry, nordicShaders; Act 2 planned: RacketHealthBar, racketHealthBarStyle (TASK-026)
+  ui/           ScoreHud, AiIntensityMeter, MainMenu, MatchOverlay, TimingGauge, ControlsHint, ImpactCallout, SettingsPanel, PausePanel, MatchResult, ReadyCue, CoachHint, DebugFlyOverlay, useFocusTrap; Act 2 planned: OnlineLobby (TASK-029)
   audio/        AudioManager, synth
   assets/       bundled third-party audio/textures/fonts logged in docs/ASSETS.md (TASK-018+; Master-provided signature MP3s + CC0 Freesound palette in TASK-020G)
   persistence/  storage (versioned settings + records)
-scripts/        smoke.mjs (TASK-016 production browser smoke runner)
-.github/        workflows/deploy-pages.yml (TASK-017 GitHub Pages deploy)
-docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS, plans/, modules/
+server/         (Act 2 planned, TASK-028) Node + TypeScript + ws authoritative room server reusing pure src/game/; rooms, validation, snapshots/events, health endpoint
+scripts/        smoke.mjs (TASK-016 production browser smoke runner); Act 2 planned: host launcher/LAN helper (TASK-030)
+src/net/        (Act 2 planned, TASK-029) shared protocol types imported by client and server
+.github/        workflows/deploy-pages.yml (TASK-017 GitHub Pages deploy; static single-player build)
+docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS, SELF_HOSTING (Act 2 planned, TASK-030), plans/, modules/
 locks/          local-only ACTIVE.lock (.gitkeep committed)
 ```
 
@@ -625,6 +645,9 @@ locks/          local-only ACTIVE.lock (.gitkeep committed)
 | `B-13` | DOM Screen | Match result (score, Perfect Counters/Smashes, Longest Rally, Final AI Level, new/best streak, Rematch/Main Menu; `TASK-014` best-of-3 between-round `ROUNDS · p — r` + Next Round, deciding-round `SERIES WON/LOST`) | `src/ui/MatchResult.tsx`; stats in `src/app/matchStats.ts`, `MatchSimulation.tsx`, `store.ts` |
 | `B-14` | DOM Overlay | READY/serve cue (every ready phase), first-rally coach hint strip, controls hint, how-to-play, SR match instructions | `src/ui/ReadyCue.tsx`, `src/ui/CoachHint.tsx`, `src/ui/ControlsHint.tsx`, `src/ui/MatchOverlay.tsx`; hints in `src/app/onboarding.ts` |
 | `B-15` | DOM Overlay | Debug free-fly overlay (`TASK-023`): replaces menu/HUD while flying — badge, pointer-lock/capture status, crosshair, control legend, F3/Esc hint, Exit Fly button | `src/ui/DebugFlyOverlay.tsx`; styles in `src/index.css`; state in `src/app/store.ts` (`debugFly`) |
+| `B-16` | DOM Screen/Overlay | Environment fallback (`TASK-015`): WebGL 2 unavailable screen / context-lost overlay + reload | `src/app/WebGLSupport.tsx`, `src/app/WebGLContextGuard.tsx`, `src/app/webglCapability.ts`; state in `src/app/store.ts` (`contextLost`) |
+| `B-17` | 3D | Racket HP liquid bar (Act 2, `TASK-026`, planned): vertical glass vial tracking beside each racket with sloshing blood fill = HP/100, ink rim, low-HP cracks/pulse, shatter/heal transitions; SR-readable HP + ticks; read-only from simulation, zero per-frame allocations, quality-tiered, Reduced Motion damps slosh | `src/render/RacketHealthBar.tsx`, `src/render/racketHealthBarStyle.ts` (planned); HP events from `src/game/` (`TASK-025`); mount in `MatchScene` |
+| `B-18` | DOM Screen/Overlay | Online 1v1 lobby & connection overlay (Act 2, `TASK-029`, planned): Play Online, create/join room code (+ `?room=CODE` link), ready state, ping/connection status (replaces `B-10` online), errors, reconnect/forfeit/rematch; focus trap, SR, Reduced Motion | `src/ui/OnlineLobby.tsx`, `src/net/` (planned); store state in `src/app/store.ts` |
 
 ## Architectural Invariants
 
@@ -632,5 +655,5 @@ locks/          local-only ACTIVE.lock (.gitkeep committed)
 2. Impact presentation is driven by typed hit events and cannot change rally outcomes.
 3. The simulation is deterministic for a given seed, command stream, and fixed-step count.
 4. The ball must stay inside the camera safe rectangle; cuts are masked by impact frames or point/match transitions.
-5. No secrets, no backend, and no runtime network dependencies in the MVP; any third-party assets are free (never paid), license-logged in `docs/ASSETS.md`, and bundled locally.
+5. No secrets and no runtime network dependencies in single-player; Act 2 multiplayer connects only to the configured self-hosted room server (`TASK-028`–`TASK-030`), never to paid services, CDNs, or third-party trackers. Any third-party assets are free (never paid), license-logged in `docs/ASSETS.md`, and bundled locally.
 6. Rendering requires WebGL 2; when unavailable or interrupted, the app shows the `B-16` fallback/overlay instead of crashing, inputs release cleanly on every interruption, and storage/input failures never break play.
