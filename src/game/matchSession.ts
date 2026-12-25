@@ -138,7 +138,12 @@ export class MatchSession {
   }
 
   reset(seed: number = this.options.seed ?? 1): void {
+    const previousHp = {
+      player: this.engine.state.racketHp.player,
+      rival: this.engine.state.racketHp.rival,
+    };
     this.engine = this.createEngine(seed);
+    this.engine.queueRoundResetEvents(previousHp);
     this.player = this.createPlayer(seed);
     this.adaptive?.reset(this.options.initialDifficulty ?? AI.adaptive.startDifficulty);
     this.rival = this.createRival(seed);

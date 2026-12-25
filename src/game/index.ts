@@ -10,6 +10,7 @@ export * from './physics';
 export * from './playerController';
 export * from './prediction';
 export * from './racket';
+export * from './racketHp';
 export * from './rng';
 export * from './rules';
 export * from './shot';

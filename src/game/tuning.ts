@@ -142,6 +142,23 @@ export const RACKET = {
 } as const;
 
 /**
+ * Racket HP durability (`TASK-025`, Act 2).
+ * PERFECT contact heals +8 (clamped at 100); GOOD −4; EARLY/LATE −8;
+ * shank or failed/no-contact return −12; valid Smash contact −6 extra
+ * (PERFECT Smash = +2 net when not clamped). At 0 HP the racket shatters and
+ * the opponent wins the point; the broken side starts the next point at 100.
+ */
+export const RACKET_HP = {
+  maxHp: 100,
+  perfectHeal: 8,
+  goodCost: 4,
+  earlyLateCost: 8,
+  shankCost: 12,
+  missedReturnCost: 12,
+  smashCost: 6,
+} as const;
+
+/**
  * Preferred aim marker (`B-08`, TASK-008A/008B/008C).
  * A small gold diamond relocates to a deterministic random spot on the rival
  * half each player turn (seeded hash of match seed + turn). Landing the

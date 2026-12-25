@@ -65,7 +65,23 @@ export type PointReason =
   | 'floor'
   | 'second_bounce'
   | 'own_half'
-  | 'whiff';
+  | 'whiff'
+  | 'racket_break';
+
+export type RacketHpCause =
+  | 'perfect'
+  | 'good'
+  | 'early_late'
+  | 'shank'
+  | 'missed_return'
+  | 'smash_cost'
+  | 'break_reset'
+  | 'round_reset';
+
+export interface RacketHpState {
+  player: number;
+  rival: number;
+}
 
 export interface BallState {
   pos: Vec3;
@@ -132,6 +148,8 @@ export interface MatchState {
   winner: Side | null;
   lastPoint: PointResult | null;
   ball: BallState;
+  /** Current racket HP per side (0–`RACKET_HP.maxHp`); 0 = shattered until next point. */
+  racketHp: RacketHpState;
 }
 
 export type GameEvent =
@@ -158,4 +176,18 @@ export type GameEvent =
       winner: Side;
       score: Record<Side, number>;
       tick: number;
+    }
+  | {
+      type: 'racketHp';
+      side: Side;
+      hp: number;
+      delta: number;
+      cause: RacketHpCause;
+      tick: number;
+    }
+  | {
+      type: 'racketBreak';
+      side: Side;
+      tick: number;
+      cause: RacketHpCause;
     };

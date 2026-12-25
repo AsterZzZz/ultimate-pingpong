@@ -123,7 +123,7 @@ docs/           SPEC_AND_LAYOUT, ARCHITECTURE, CHANGELOG, ASSETS
 - **Local production check:** `npm run build && npm run preview` → `http://127.0.0.1:4173`; verify with `npm run smoke` (9/9 checks). The same build was also verified (9/9) from a temporary static server mounted at `/ultimate-pingpong/` to simulate the Pages sub-path.
 - **Deployed runtime check:** `SMOKE_URL=https://asterzzzz.github.io/ultimate-pingpong/ node scripts/smoke.mjs` (expects 9/9 and zero console/page/request errors).
 - **Note:** the repository is now public, so the three Master-provided MP3s are publicly hosted; `docs/ASSETS.md` still records their licensing as unspecified for Master confirmation. No paid services are used.
-- **Release:** version `1.0.0`, annotated tag `v1.0.0` on `main` (release notes in `docs/CHANGELOG.md`).
+- **Release:** package version `1.0.1`; tags `v1.0.0` (initial release) and `v1.0.1` (Act 2 `TASK-025` racket HP core, 2026-12-25) on `main` (release notes in `docs/CHANGELOG.md`).
 
 ## Assets & Licensing
 

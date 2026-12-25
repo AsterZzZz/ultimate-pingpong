@@ -136,7 +136,17 @@ describe('MatchEngine', () => {
       incomingSmash: false,
     });
     expect(rivalHit?.aimTarget.z).toBeCloseTo(0.85, 5);
-    expect(engine.drainEvents()).toEqual([{ type: 'hit', hit: rivalHit }]);
+    const rivalEvents = engine.drainEvents();
+    expect(rivalEvents[0]).toEqual({ type: 'hit', hit: rivalHit });
+    expect(rivalEvents[1]).toMatchObject({
+      type: 'racketHp',
+      side: 'rival',
+      hp: 96,
+      delta: -4,
+      cause: 'good',
+    });
+    expect(rivalEvents).toHaveLength(2);
+    expect(engine.state.racketHp.rival).toBe(96);
     expect(engine.state.ball.lastHitter).toBe('rival');
     expect(engine.state.ball.bouncesSinceHit).toBe(0);
     expect(engine.state.rallyCount).toBe(2);
@@ -169,7 +179,23 @@ describe('MatchEngine', () => {
       power: 1,
     });
     expect(playerHit?.aimTarget.z).toBeCloseTo(-0.9, 5);
-    expect(engine.drainEvents()).toEqual([{ type: 'hit', hit: playerHit }]);
+    const playerEvents = engine.drainEvents();
+    expect(playerEvents[0]).toEqual({ type: 'hit', hit: playerHit });
+    expect(playerEvents[1]).toMatchObject({
+      type: 'racketHp',
+      side: 'player',
+      hp: 100,
+      delta: 0,
+      cause: 'perfect',
+    });
+    expect(playerEvents[2]).toMatchObject({
+      type: 'racketHp',
+      side: 'player',
+      hp: 94,
+      delta: -6,
+      cause: 'smash_cost',
+    });
+    expect(engine.state.racketHp.player).toBe(94);
     expect(engine.state.ball.isSmash).toBe(true);
     expect(engine.state.rallyCount).toBe(3);
 
@@ -351,7 +377,7 @@ describe('MatchEngine', () => {
     expect(engine.applyMishit('rival')).toBeNull();
   });
 
-  it('reset restores the initial ready state and clears queued events', () => {
+  it('reset restores the initial ready state and HP round-reset events', () => {
     const engine = new MatchEngine({ seed: 11, readyTicks: 1, pointPauseTicks: 1 });
     collectSteps(engine, 60);
     expect(engine.state.tick).toBe(60);
@@ -365,6 +391,24 @@ describe('MatchEngine', () => {
     expect(engine.state.score).toEqual({ player: 0, rival: 0 });
     expect(engine.state.rallyCount).toBe(0);
     expect(engine.state.ball.live).toBe(false);
-    expect(engine.drainEvents()).toEqual([]);
+    expect(engine.state.racketHp).toEqual({ player: 100, rival: 100 });
+    expect(engine.drainEvents()).toEqual([
+      {
+        type: 'racketHp',
+        side: 'player',
+        hp: 100,
+        delta: 0,
+        cause: 'round_reset',
+        tick: 0,
+      },
+      {
+        type: 'racketHp',
+        side: 'rival',
+        hp: 100,
+        delta: 0,
+        cause: 'round_reset',
+        tick: 0,
+      },
+    ]);
   });
 });

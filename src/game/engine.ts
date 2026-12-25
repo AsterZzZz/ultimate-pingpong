@@ -10,6 +10,14 @@ import {
 import type { CollisionPoint } from './physics';
 import { createRngState, nextRandom } from './rng';
 import {
+  applyRacketHpChange,
+  createRacketHpState,
+  getGradeHpDelta,
+  isMissedReturnReason,
+  isSmashContact,
+  RACKET_HP_SIDES,
+} from './racketHp';
+import {
   getMatchWinner,
   getReceiver,
   getTableSide,
@@ -20,7 +28,7 @@ import {
   serverForPoint,
 } from './rules';
 import { solveMishit, solveShot } from './shot';
-import { PHYSICS, RULES, SIMULATION, TABLE } from './tuning';
+import { PHYSICS, RACKET_HP, RULES, SIMULATION, TABLE } from './tuning';
 import type {
   BallState,
   GameEvent,
@@ -29,6 +37,8 @@ import type {
   MatchState,
   PointReason,
   PointResult,
+  RacketHpCause,
+  RacketHpState,
   Side,
   Vec3,
 } from './types';
@@ -143,8 +153,21 @@ export class MatchEngine {
   }
 
   reset(seed: number = this.matchState.seed): void {
+    const previousHp: RacketHpState = {
+      player: this.matchState.racketHp.player,
+      rival: this.matchState.racketHp.rival,
+    };
     this.matchState = this.createInitialState(createRngState(seed));
     this.pendingEvents = [];
+    this.emitRoundReset(previousHp);
+  }
+
+  /**
+   * Queues the two `round_reset` HP events for a fresh engine created by
+   * `MatchSession.reset` (keeps the session's reset event stream complete).
+   */
+  queueRoundResetEvents(previousHp?: Readonly<RacketHpState>): void {
+    this.emitRoundReset(previousHp);
   }
 
   step(dtSeconds: number = SIMULATION.fixedDt): void {
@@ -249,6 +272,18 @@ export class MatchEngine {
 
     this.matchState.rallyCount += 1;
     this.emit({ type: 'hit', hit });
+
+    // TASK-025: every graded contact changes the hitter's racket HP; a valid
+    // Smash pays an extra cost. Reaching 0 immediately breaks the racket and
+    // awards the point to the opponent.
+    const gradeChange = getGradeHpDelta(grade);
+    let broke = this.applyHpDelta(input.side, gradeChange.cause, gradeChange.delta);
+    if (!broke && isSmashContact(shot, resolvedTier)) {
+      broke = this.applyHpDelta(input.side, 'smash_cost', -RACKET_HP.smashCost);
+    }
+    if (broke) {
+      this.resolvePoint(otherSide(input.side), 'racket_break');
+    }
     return hit;
   }
 
@@ -309,6 +344,12 @@ export class MatchEngine {
 
     this.matchState.rallyCount += 1;
     this.emit({ type: 'hit', hit });
+
+    // TASK-025: a shank drains HP like any failed hit; a break ends the rally.
+    const shankChange = getGradeHpDelta('MISS');
+    if (this.applyHpDelta(side, shankChange.cause, shankChange.delta)) {
+      this.resolvePoint(otherSide(side), 'racket_break');
+    }
     return hit;
   }
 
@@ -330,6 +371,7 @@ export class MatchEngine {
       winner: null,
       lastPoint: null,
       ball: createRestingBall(initialServer),
+      racketHp: createRacketHpState(),
     };
   }
 
@@ -365,6 +407,23 @@ export class MatchEngine {
   }
 
   private beginNextPoint(): void {
+    // TASK-025: only a shattered racket is replaced; HP otherwise carries over.
+    for (const side of RACKET_HP_SIDES) {
+      const current = this.matchState.racketHp[side];
+      if (current <= 0) {
+        const hp = RACKET_HP.maxHp;
+        this.matchState.racketHp[side] = hp;
+        this.emit({
+          type: 'racketHp',
+          side,
+          hp,
+          delta: hp - current,
+          cause: 'break_reset',
+          tick: this.matchState.tick,
+        });
+      }
+    }
+
     const totalPoints = this.matchState.score.player + this.matchState.score.rival;
     this.matchState.server = serverForPoint(totalPoints, this.matchState.initialServer);
     this.matchState.rallyCount = 0;
@@ -619,6 +678,22 @@ export class MatchEngine {
     }
 
     const loser = otherSide(winner);
+    let resolvedReason = reason;
+
+    // TASK-025: failing to return a valid ball drains the receiver's racket;
+    // a point already lost by the hitter's own fault takes no extra penalty.
+    if (isMissedReturnReason(reason)) {
+      if (
+        this.applyHpDelta(
+          loser,
+          'missed_return',
+          -RACKET_HP.missedReturnCost,
+        )
+      ) {
+        resolvedReason = 'racket_break';
+      }
+    }
+
     const ball = this.matchState.ball;
     stopBallAtPoint(ball, ball.pos);
     ball.live = false;
@@ -633,7 +708,7 @@ export class MatchEngine {
     const pointResult: PointResult = {
       winner,
       loser,
-      reason,
+      reason: resolvedReason,
       score,
       rallyCount: this.matchState.rallyCount,
     };
@@ -646,10 +721,51 @@ export class MatchEngine {
     this.emit({
       type: 'point',
       winner,
-      reason,
+      reason: resolvedReason,
       score: { ...score },
       tick: this.matchState.tick,
     });
+  }
+
+  /** Applies one clamped HP delta, emits `racketHp` (+ `racketBreak` at 0), and reports a break. */
+  private applyHpDelta(side: Side, cause: RacketHpCause, delta: number): boolean {
+    const current = this.matchState.racketHp[side];
+    const change = applyRacketHpChange(current, delta);
+    this.matchState.racketHp[side] = change.hp;
+    this.emit({
+      type: 'racketHp',
+      side,
+      hp: change.hp,
+      delta: change.delta,
+      cause,
+      tick: this.matchState.tick,
+    });
+    if (change.broke && current > 0) {
+      this.emit({
+        type: 'racketBreak',
+        side,
+        tick: this.matchState.tick,
+        cause,
+      });
+      return true;
+    }
+    return change.broke;
+  }
+
+  private emitRoundReset(previousHp?: Readonly<RacketHpState>): void {
+    const tick = this.matchState.tick;
+    for (const side of RACKET_HP_SIDES) {
+      const hp = this.matchState.racketHp[side];
+      const previous = previousHp ? previousHp[side] : hp;
+      this.emit({
+        type: 'racketHp',
+        side,
+        hp,
+        delta: hp - previous,
+        cause: 'round_reset',
+        tick,
+      });
+    }
   }
 
   private randomValue(): number {

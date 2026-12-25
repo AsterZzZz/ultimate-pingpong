@@ -17,7 +17,7 @@
 | Match | First to 7 points, single game, one arena, automatic serve alternating every 2 points (defaults; `TASK-014` optional variants: first to 5/7/11, best-of-3 series, starting AI intensity, alternate arena palette) |
 | Assets | Procedural geometry/shaders/SFX preferred; free (never paid), openly licensed third-party assets allowed when minimal, license-logged in `docs/ASSETS.md`, and bundled locally; no backend or runtime network calls in single-player |
 
-**Act 2 locked decisions (Master, 2026-12-25 — planned, `TASK-025`–`TASK-031`):**
+**Act 2 locked decisions (Master, 2026-12-25 — `TASK-025` implemented 2026-12-25; `TASK-026`–`TASK-031` planned):**
 - **Platform:** stay on Web + TypeScript (R3F + Three.js + Vite + Zustand); no Unity migration. The pure deterministic `src/game/` simulation is reused on a Node room server.
 - **Racket HP:** both sides have 100 HP rackets; every non-PERFECT hit drains HP and every PERFECT hit heals; at 0 HP the racket shatters, the opponent wins the point, and a fresh 100 HP racket starts the next point. A vertical liquid-blood HP bar (`B-17`) tracks beside each racket.
 - **Multiplayer:** private room-code 1v1 first (6-character code, no accounts); public server listing ranked/deferred.
@@ -106,7 +106,7 @@ All variants are persisted settings in the shared `B-11` Settings panel; default
 - **Best-of-3 hook (`matchFormat`):** **Single Match (default)** / Best of 3 (`RULES.seriesWinsNeeded = 2`). Each round is a full match with the selected length/AI. After a non-deciding round the store increments `seriesRoundsPlayer`/`seriesRoundsRival` without touching local records; `B-13` shows `BEST OF 3 · ROUND N`, `ROUND WON!`/`ROUND LOST`, the round score, `ROUNDS · p — r`, the round stats, and **Next Round** (`startNextRound` — new `matchId`, simulation reset, series score and settings preserved) plus Main Menu. When a side reaches 2 round wins the series is decided: `B-13` shows `SERIES COMPLETE · BEST OF 3`, `VICTORY!`/`RIVAL WINS`, `SERIES WON/LOST · p — r`, the deciding round's stats, the streak, and **Rematch** (`startMatch` starts a new series) / Main Menu; only then do `matchesPlayed`/`wins`/`winStreak`/`bestStreak` update and persist. Settings apply at the next round start.
 - **Alternate arena palette (`arenaPalette`):** Nordic Classic (default, identity) / Violet Dusk / Ember Dawn. Pure render-only tint tables `ARENA_PALETTES` in `src/render/dayNight.ts` are applied inside `computeDayNightInto` after the base day-night colors: `sky` tints fog, zenith, clouds, and hemisphere sky; `sun` tints sun light and disc; `water` tints lake water and smoke (clamped to `[0, 1]`). Ambient, hemisphere ground, and moon are never tinted, so firelit nights stay warm and playable and `classic` is byte-identical to the original look. The setting applies live (`NordicWorld` passes it each frame; `GodRays`/`Arena` read the shared snapshot).
 
-### Racket HP / Durability (`TASK-025`–`TASK-027`, Act 2 — planned, Master-approved 2026-12-25)
+### Racket HP / Durability (`TASK-025`–`TASK-027`, Act 2 — `TASK-025` implemented 2026-12-25; `TASK-026`–`TASK-027` planned, Master-approved 2026-12-25)
 
 Both the player and the rival wield a racket with **100 HP** (`RACKET_HP.maxHp = 100`). Racket HP is pure simulation state in `src/game/` (deterministic, tick-stamped, event-driven); presentation only reads snapshots and events. The mechanic applies identically to player and rival, in single-player and online 1v1.
 
@@ -118,10 +118,12 @@ Both the player and the rival wield a racket with **100 HP** (`RACKET_HP.maxHp =
 | Shank (mistimed contact) or failed/no-contact return (ball passes on that side) | **−12** |
 | Smash contact (any valid Smash tier) | **−6 extra**, stacked on the grade change (PERFECT Smash = +8 − 6 = **+2** net) |
 
-- **Break rule:** when a side's HP reaches **0** (≤ 0 after applying the change), the racket shatters immediately: a `racketBreak` event fires, the **opponent wins the point immediately** (the rally ends even if the ball was still in play), and a fresh **100 HP** racket starts for the broken side on the next point. If both sides somehow reach 0, hit resolution order decides (only the acting side's racket changes on a contact).
-- **Persistence:** HP carries across points within a round/series (heals bank, misses accumulate). Both rackets reset to 100 at the start of every round/series (`reset`); a break resets only the broken side's racket on the next point. Auto-serve is not a graded hit and never changes HP. A point already lost via EARLY/LATE out/net or a shank takes only the hit's drain (no extra failure penalty).
-- **Events:** typed `racketHp` events carry `{ side, hp, delta, cause, tick }` (causes: `perfect`, `good`, `early_late`, `shank`, `missed_return`, `smash_cost`, `break_reset`, `round_reset`) and `racketBreak` carries `{ side, tick, cause }`; presentation, audio, and `B-17` consume them.
-- **Determinism:** the HP economy consumes no randomness of its own; the golden full-match digest is deliberately updated in `TASK-025` (recorded in `docs/CHANGELOG.md`). Tuning lives in `RACKET_HP` in `src/game/tuning.ts`.
+- **Break rule:** when a side's HP reaches **0** (≤ 0 after applying the change), the racket shatters immediately: a `racketBreak` event fires, the **opponent wins the point immediately** (the rally ends even if the ball was still in play) with point reason **`racket_break`**, and a fresh **100 HP** racket starts for the broken side on the next point. If both sides somehow reach 0, hit resolution order decides (only the acting side's racket changes on a contact).
+- **Application order (`TASK-025`):** each event's `delta` is the actual clamped change (`newHp − oldHp`); the primary grade change is applied first (`[0, 100]`), then the `smash_cost` −6 event is applied separately. Thus a PERFECT Smash below the cap nets **+2** (two `racketHp` events: `perfect`, `smash_cost`), while at 100 HP the heal clamps to 0 and the Smash still costs 6 (94 HP). If the grade change already reaches 0, the racket breaks immediately and no `smash_cost` event is emitted. Contact events order as `hit` → `racketHp` → (`racketBreak`) → `point`; failed-return events order as `racketHp` → (`racketBreak`) → `point`.
+- **Missed return:** `whiff`, `floor` (valid bounce), and `second_bounce` award the point to the last hitter and apply `missed_return` −12 to the receiver (the loser). A point lost on the hitter's own fault (`net`, `out`, `own_half`, or a shank) takes only that hit's drain — no extra failure penalty.
+- **Persistence:** HP carries across points within a round/series (heals bank, misses accumulate). Both rackets reset to 100 at the start of every round/series (`MatchEngine.reset` / `MatchSession.reset`), emitting `round_reset` for both sides (queued and delivered on the next advance for sessions); a break resets only the broken side's racket at the next point via `break_reset` (+100). Auto-serve is not a graded hit and never changes HP. A point already lost via EARLY/LATE out/net or a shank takes only the hit's drain (no extra failure penalty). If a break ends the match, no next-point reset fires (the result screen shows the shattered 0 HP bar; a new round resets both to 100).
+- **Events:** typed `racketHp` events carry `{ side, hp, delta, cause, tick }` (causes: `perfect`, `good`, `early_late`, `shank`, `missed_return`, `smash_cost`, `break_reset`, `round_reset`) and `racketBreak` carries `{ side, tick, cause }`; presentation, audio, and `B-17` consume them. `MatchState.racketHp` exposes both current values.
+- **Determinism:** the HP economy consumes no randomness of its own; the golden full-match digest was deliberately updated in `TASK-025` (`bea7f254` → `55fa51a3`, now hashing `racketHp`/`racketBreak` events; recorded in `docs/CHANGELOG.md`). Tuning lives in `RACKET_HP` in `src/game/tuning.ts` (`maxHp 100`, `perfectHeal 8`, `goodCost 4`, `earlyLateCost 8`, `shankCost 12`, `missedReturnCost 12`, `smashCost 6`).
 - **AI:** the rival follows the same HP rules and events; no HP-targeted AI decision changes are required in `TASK-025` (optional HP-aware risk/reward AI is an Act 2 follow-up, `TASK-031` if Master wants it).
 - **Online:** in room-code 1v1 both sides are human players; the server applies the same HP rules, and the local `B-10` AI intensity meter is replaced by connection status (`B-18`).
 
@@ -311,7 +313,18 @@ export type PointReason =
   | 'floor'
   | 'second_bounce'
   | 'own_half'
-  | 'whiff';
+  | 'whiff'
+  | 'racket_break';
+
+export type RacketHpCause =
+  | 'perfect'
+  | 'good'
+  | 'early_late'
+  | 'shank'
+  | 'missed_return'
+  | 'smash_cost'
+  | 'break_reset'
+  | 'round_reset';
 
 export interface MatchState {
   phase: MatchPhase;
@@ -328,6 +341,7 @@ export interface MatchState {
   winner: Side | null;            // set once a side reaches pointsToWin
   lastPoint: PointResult | null;
   ball: BallState;
+  racketHp: Record<Side, number>; // 0..100; 0 = shattered until next point
 }
 
 export interface BallState {
@@ -391,7 +405,16 @@ export type GameEvent =
       score: Record<Side, number>;
       tick: number;
     }
-  | { type: 'matchEnd'; winner: Side; score: Record<Side, number>; tick: number };
+  | { type: 'matchEnd'; winner: Side; score: Record<Side, number>; tick: number }
+  | {
+      type: 'racketHp';
+      side: Side;
+      hp: number;
+      delta: number;
+      cause: RacketHpCause;
+      tick: number;
+    }
+  | { type: 'racketBreak'; side: Side; tick: number; cause: RacketHpCause };
 ```
 
 **Engine, hit-model & session contract (`TASK-002`–`TASK-005A`):**
@@ -781,7 +804,7 @@ Between rounds (best-of-3 only):
 
 ## 6. Roadmap
 
-The full task checklist, statuses, dates, and backlog live in `ROADMAP.md` (TASK-001 through TASK-024 and TASK-013–TASK-017 in Phases 0–4; graphics upgrades TASK-018–TASK-020C sit in Phase 2). Vertical-slice milestone completes at the end of Phase 1. **Act 2 (planned, Master-approved 2026-12-25):** `TASK-025`–`TASK-031` cover racket HP/durability, the `B-17` liquid HP bar, break feedback, the Node authoritative room server, the `B-18` room-code online client, XAMPP + Node self-hosting, and the `v2.0.0` release; see `ROADMAP.md` for scope and recommended order.
+The full task checklist, statuses, dates, and backlog live in `ROADMAP.md` (TASK-001 through TASK-024 and TASK-013–TASK-017 in Phases 0–4; graphics upgrades TASK-018–TASK-020C sit in Phase 2). Vertical-slice milestone completes at the end of Phase 1. **Act 2 (`TASK-025` implemented 2026-12-25; `TASK-026`–`TASK-031` planned, Master-approved 2026-12-25):** `TASK-025`–`TASK-031` cover racket HP/durability, the `B-17` liquid HP bar, break feedback, the Node authoritative room server, the `B-18` room-code online client, XAMPP + Node self-hosting, and the `v2.0.0` release; see `ROADMAP.md` for scope and recommended order. `TASK-025` is released under tag `v1.0.1` per Master's per-task tagging instruction.
 
 ## 7. Assumptions Confirmed by Approval
 1. Desktop mouse + keyboard only for the MVP; mobile/touch deferred.
