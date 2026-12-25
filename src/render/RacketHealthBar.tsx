@@ -416,7 +416,6 @@ function RacketHealthBarVial({
   side: Side;
   session: MatchViewSession;
 }) {
-  const sessionRef = useRef(session);
   const groupRef = useRef<Group>(null);
   const meshRef = useRef<Mesh>(null);
   const runtimeRef = useRef<BarRuntime | null>(null);
@@ -443,7 +442,7 @@ function RacketHealthBarVial({
     }
     const runtime = runtimeRef.current;
     const store = useUiStore.getState();
-    const state = sessionRef.current.engine.state;
+    const state = session.engine.state;
     if (
       !isRacketBarVisible(
         store.screen === 'match' ? 'match' : 'menu',
@@ -461,7 +460,7 @@ function RacketHealthBarVial({
     runtime.matchId = store.matchId;
     runtime.visible = true;
 
-    const sessionState = sessionRef.current;
+    const sessionState = session;
     const racket = side === 'player' ? sessionState.player.racket : sessionState.rival.racket;
     const elapsed = frameState.clock.getElapsedTime();
     const sideBobPhase = side === 'player' ? 0 : Math.PI;

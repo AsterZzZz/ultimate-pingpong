@@ -169,6 +169,18 @@ describe('client→server message validation (TASK-028)', () => {
       ok: true,
       value: { v, t: 'pauseRequest' },
     });
+    expect(parseClientMessage({ v, t: 'pauseRequest', paused: true, seq: 4 })).toEqual({
+      ok: true,
+      value: { v, t: 'pauseRequest', paused: true, seq: 4 },
+    });
+    expect(parseClientMessage({ v, t: 'pauseRequest', paused: false })).toEqual({
+      ok: true,
+      value: { v, t: 'pauseRequest', paused: false },
+    });
+    expect(parseClientMessage({ v, t: 'pauseRequest', paused: 'yes' })).toMatchObject({
+      ok: false,
+      code: 'invalid_message',
+    });
     expect(parseClientMessage({ v, t: 'rematch', seq: 9 })).toEqual({
       ok: true,
       value: { v, t: 'rematch', seq: 9 },

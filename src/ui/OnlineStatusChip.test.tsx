@@ -49,9 +49,15 @@ describe('OnlineStatusChip & connection overlay (TASK-029, B-18)', () => {
     expect(container.querySelector('.online-chip')?.textContent).toContain('ONLINE · 24 ms');
     expect(container.querySelector('.online-chip')?.getAttribute('role')).toBe('status');
     expect(container.querySelector('.online-chip__dot')).not.toBeNull();
+    // TASK-031: ping refreshes are visual-only; the live region announces ONLINE.
+    expect(container.querySelector('.online-chip .sr-only')?.textContent).toBe('ONLINE');
+    rerender(<OnlineStatusChip online={info({ pingMs: 180 })} />);
+    expect(container.querySelector('.online-chip')?.textContent).toContain('ONLINE · 180 ms');
+    expect(container.querySelector('.online-chip .sr-only')?.textContent).toBe('ONLINE');
 
     rerender(<OnlineStatusChip online={info({ room: { ...info().room!, paused: true } })} />);
     expect(container.textContent).toContain('PAUSED');
+    expect(container.querySelector('.online-chip .sr-only')?.textContent).toBe('PAUSED');
     rerender(<OnlineStatusChip online={info({ connectionIssue: 'opponent_waiting' })} />);
     expect(container.textContent).toContain('OPPONENT RECONNECTING');
     expect(container.querySelector('.online-chip--warning')).not.toBeNull();
@@ -80,6 +86,8 @@ describe('OnlineStatusChip & connection overlay (TASK-029, B-18)', () => {
     expect(container.textContent).toContain('RECONNECTING');
     expect(container.textContent).toMatch(/\d+s/);
     expect(container.querySelector('button')).toBeNull();
+    // TASK-031: the modal takes focus so keyboard/SR users stay in the overlay.
+    expect(document.activeElement).toBe(dialog);
   });
 
   it('shows the opponent waiting countdown and self-disconnected leave action', () => {
@@ -101,7 +109,9 @@ describe('OnlineStatusChip & connection overlay (TASK-029, B-18)', () => {
       />,
     );
     expect(container.textContent).toContain('DISCONNECTED');
-    fireEvent.click(container.querySelector('button')!);
+    const leaveButton = container.querySelector('button')!;
+    expect(document.activeElement).toBe(leaveButton);
+    fireEvent.click(leaveButton);
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 });

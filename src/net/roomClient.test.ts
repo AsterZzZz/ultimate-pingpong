@@ -117,11 +117,12 @@ describe('RoomClient over a real room server (TASK-029)', () => {
   const startServer = async (options: {
     code?: string;
     reconnectGraceMs?: number;
+    simulationIntervalMs?: number;
   } = {}): Promise<string> => {
     server = await startRoomServer({
       port: 0,
       host: '127.0.0.1',
-      simulationIntervalMs: 0,
+      simulationIntervalMs: options.simulationIntervalMs ?? 0,
       housekeepingIntervalMs: 0,
       heartbeatIntervalMs: 60_000,
       managerOptions: {
@@ -139,7 +140,7 @@ describe('RoomClient over a real room server (TASK-029)', () => {
   };
 
   it('supports create/join/ready, ping RTT, server errors, pause, and leave forfeit', async () => {
-    const url = await startServer();
+    const url = await startServer({ simulationIntervalMs: 8 });
     const host = createClient(url);
     const guest = createClient(url);
     const extra = createClient(url);
@@ -183,6 +184,21 @@ describe('RoomClient over a real room server (TASK-029)', () => {
       true,
     );
 
+    // TASK-031 performance: 30 Hz snapshots queue for the match controller and
+    // must not notify React/UI subscribers (event-driven HUD, no per-frame state).
+    let notifications = 0;
+    const unsubscribe = host.subscribe(() => {
+      notifications += 1;
+    });
+    const snapshotsBefore = host.pendingSnapshots.length;
+    await waitFor(
+      () => host.pendingSnapshots.length > snapshotsBefore,
+      2000,
+      'live snapshots',
+    );
+    unsubscribe();
+    expect(notifications).toBeLessThanOrEqual(2);
+
     host.requestPauseToggle();
     await waitFor(() => host.room?.paused === true, 3000, 'server pause');
     await waitFor(
@@ -192,6 +208,7 @@ describe('RoomClient over a real room server (TASK-029)', () => {
       3000,
       'paused snapshot',
     );
+    await waitFor(() => guest.room?.paused === true, 3000, 'guest sees pause');
     guest.requestPauseToggle();
     await waitFor(() => host.room?.paused === false, 3000, 'server resume');
 

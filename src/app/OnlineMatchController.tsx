@@ -327,7 +327,9 @@ export function OnlineMatchController({
     processSnapshots(roomClient, activeSession, runtime, ownSide);
 
     const current = useUiStore.getState();
-    if (!current.paused && !current.contextLost && !current.debugFly) {
+    const onlineActive =
+      roomClient.status === 'connected' && roomClient.room?.phase === 'playing';
+    if (!current.paused && !current.contextLost && !current.debugFly && onlineActive) {
       const nowMs = Date.now();
       activeSession.update(delta, nowMs);
       activeSession.flushAim(nowMs);

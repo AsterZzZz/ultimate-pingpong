@@ -38,7 +38,6 @@ function easeInOutCubic(t: number): number {
  * landing ripple; it pulses and brightens while the reticle is on it.
  */
 export function PreferredAimMarker({ session }: { session: MatchViewSession }) {
-  const sessionRef = useRef(session);
   const markerRef = useRef<Group>(null);
   const ringMatRef = useRef<MeshBasicMaterial>(null);
   const coreMatRef = useRef<MeshBasicMaterial>(null);
@@ -59,7 +58,7 @@ export function PreferredAimMarker({ session }: { session: MatchViewSession }) {
   });
 
   useFrame(({ clock }, delta) => {
-    const activeSession = sessionRef.current;
+    const activeSession = session;
     const aim = activeSession.player.aim;
     const marker = activeSession.player.preferredMarker;
     const state = animRef.current;

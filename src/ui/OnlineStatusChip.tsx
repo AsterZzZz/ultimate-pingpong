@@ -1,15 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   describeOnlineStatus,
   type OnlineOverlayInfo,
 } from '../net/onlineUi';
+import { useFocusTrap } from './useFocusTrap';
 
 /**
  * [B-18] Online status chip — replaces the `B-10` AI intensity meter during
  * online play with ping/RTT + connection/pause state.
+ *
+ * The visual ping readout is hidden from the live region (TASK-031): only
+ * connection/pause changes should be announced, not 2 s RTT refresh ticks.
  */
 export function OnlineStatusChip({ online }: { online: OnlineOverlayInfo }) {
   const label = describeOnlineStatus(online);
+  const srLabel =
+    online.connectionIssue !== 'none' || online.room?.paused ? label : 'ONLINE';
   const tone =
     online.connectionIssue === 'self_reconnecting'
       ? 'online-chip--warning'
@@ -24,10 +30,12 @@ export function OnlineStatusChip({ online }: { online: OnlineOverlayInfo }) {
       className={`online-chip ${tone}`.trim()}
       role="status"
       aria-live="polite"
-      aria-label={`Online status: ${label}`}
     >
       <span className="online-chip__dot" aria-hidden="true" />
-      <span className="online-chip__text">{label}</span>
+      <span className="online-chip__text" aria-hidden="true">
+        {label}
+      </span>
+      <span className="sr-only">{srLabel}</span>
     </div>
   );
 }
@@ -36,6 +44,9 @@ export function OnlineStatusChip({ online }: { online: OnlineOverlayInfo }) {
  * [B-18] Reconnect / disconnect countdown overlay. Shown above the match HUD
  * instead of the local pause panel while the local socket is reconnecting or
  * the opponent is inside their reconnect grace window.
+ *
+ * TASK-031: focus-trapped modal + initial focus (the Leave button when
+ * disconnected, otherwise the dialog itself) so focus cannot drift behind it.
  */
 export function OnlineConnectionOverlay({
   online,
@@ -43,14 +54,34 @@ export function OnlineConnectionOverlay({
   online: OnlineOverlayInfo;
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const sectionRef = useRef<HTMLElement>(null);
+  const visible = online.connectionIssue !== 'none';
+  useFocusTrap(sectionRef, visible);
 
   useEffect(() => {
-    if (online.connectionIssue === 'none') {
+    if (!visible) {
       return;
     }
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
-  }, [online.connectionIssue]);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    const container = sectionRef.current;
+    if (!container) {
+      return;
+    }
+    const preferred =
+      online.connectionIssue === 'self_disconnected'
+        ? container.querySelector<HTMLElement>('button') ?? container
+        : container;
+    if (document.activeElement !== preferred) {
+      preferred.focus();
+    }
+  }, [online.connectionIssue, visible]);
 
   if (online.connectionIssue === 'none') {
     return null;
@@ -85,9 +116,11 @@ export function OnlineConnectionOverlay({
   return (
     <div className="modal-backdrop online-wait-backdrop">
       <section
+        ref={sectionRef}
         className="match-modal online-wait"
         role="alertdialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-live={live ? 'assertive' : 'polite'}
         aria-labelledby="online-wait-title"
         aria-describedby="online-wait-detail"

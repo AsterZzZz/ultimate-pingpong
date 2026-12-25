@@ -12,7 +12,6 @@ const TRAIL_COUNT = 5;
 
 /** [B-02] White toon ping-pong ball, ink outline, instanced speed trail, table shadow. */
 export function Ball({ session }: { session: MatchViewSession }) {
-  const sessionRef = useRef(session);
   const ballRef = useRef<Group>(null);
   const shadowRef = useRef<Mesh>(null);
   const trailRef = useRef<InstancedMesh>(null);
@@ -23,7 +22,7 @@ export function Ball({ session }: { session: MatchViewSession }) {
   const textures = useMemo(() => getSurfaceTextures(quality), [quality]);
 
   useFrame(({ clock }) => {
-    const activeSession = sessionRef.current;
+    const activeSession = session;
     const ball = activeSession.engine.state.ball;
     const elapsed = clock.getElapsedTime();
 

@@ -119,6 +119,8 @@ export interface ClientSmashUpMessage {
 export interface ClientPauseRequestMessage {
   v: typeof PROTOCOL_VERSION;
   t: 'pauseRequest';
+  /** Explicit desired pause state (idempotent); omit for legacy toggle. */
+  paused?: boolean;
   seq?: number;
 }
 
@@ -564,7 +566,25 @@ export function parseClientMessage(raw: unknown): ParseResult<ClientMessage> {
       };
     }
 
-    case 'pauseRequest':
+    case 'pauseRequest': {
+      if (value.paused !== undefined && typeof value.paused !== 'boolean') {
+        return fail('invalid_message', 'paused must be a boolean.');
+      }
+      const seq = parseOptionalSeq(value);
+      if (!seq.ok) {
+        return seq;
+      }
+      return {
+        ok: true,
+        value: {
+          v: PROTOCOL_VERSION,
+          t: 'pauseRequest',
+          ...(value.paused !== undefined ? { paused: value.paused } : {}),
+          ...(seq.value !== undefined ? { seq: seq.value } : {}),
+        },
+      };
+    }
+
     case 'rematch': {
       const seq = parseOptionalSeq(value);
       if (!seq.ok) {
@@ -574,7 +594,7 @@ export function parseClientMessage(raw: unknown): ParseResult<ClientMessage> {
         ok: true,
         value: {
           v: PROTOCOL_VERSION,
-          t: value.t,
+          t: 'rematch',
           ...(seq.value !== undefined ? { seq: seq.value } : {}),
         },
       };

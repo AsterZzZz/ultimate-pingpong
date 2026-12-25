@@ -145,6 +145,8 @@ interface Room {
   pendingEvents: EventEnvelope[];
   stepEvents: GameEvent[];
   endedWinner: Side | null;
+  /** Side that left/expired and forfeited the last match, if any (TASK-031). */
+  forfeitSide: Side | null;
 }
 
 function normalizeSeed(seed: number): number {
@@ -349,7 +351,7 @@ export class RoomManager {
             this.handleStrikeInput(room, seat, message);
             break;
           case 'pauseRequest':
-            this.handlePauseRequest(room, seat, message.seq, now);
+            this.handlePauseRequest(room, seat, message.seq, message.paused, now);
             break;
         }
       }
@@ -487,6 +489,7 @@ export class RoomManager {
       pendingEvents: [],
       stepEvents: [],
       endedWinner: null,
+      forfeitSide: null,
     };
     this.rooms.set(code, room);
     client.roomCode = code;
@@ -525,13 +528,26 @@ export class RoomManager {
         client.roomCode = code;
         client.playerId = seat.id;
         this.sendJoined(client, room, seat);
+        if (room.phase === 'ended' && room.forfeitSide && room.forfeitSide !== seat.side) {
+          // TASK-031: if the opponent forfeited while this seat was offline,
+          // replay the notice so the reconnecting winner sees the forfeit result.
+          this.send(client, {
+            v: VERSION,
+            t: 'opponentLeft',
+            side: room.forfeitSide,
+            forfeit: true,
+          });
+        }
         if (room.phase === 'playing' && room.seats.every((entry) => entry.connected)) {
           room.disconnectPaused = false;
           room.lastTickTime = now;
           room.stepAccumulatorMs = 0;
         }
         this.broadcastRoom(room);
-        if (room.phase === 'playing') {
+        if (room.engine) {
+          // Flush on token reconnect in active *and* ended rooms so a player
+          // returning after an offline opponent forfeit gets the match-end
+          // snapshot (phase matchEnd + winner) instead of a stale live HUD.
           this.flush(room, now);
         }
         return;
@@ -677,6 +693,7 @@ export class RoomManager {
     room: Room,
     seat: Seat,
     seq: number | undefined,
+    desiredPaused: boolean | undefined,
     now: number,
   ): void {
     if (!this.acceptSeq(seat, seq)) {
@@ -686,7 +703,13 @@ export class RoomManager {
       this.sendError(this.connectionFor(seat), 'match_not_active', 'No active match.');
       return;
     }
-    room.paused = !room.paused;
+    const nextPaused = desiredPaused === undefined ? !room.paused : desiredPaused;
+    if (nextPaused === room.paused) {
+      // Idempotent pause/resume (TASK-031): simultaneous requests from both
+      // players must not toggle each other back out of the requested state.
+      return;
+    }
+    room.paused = nextPaused;
     room.updatedAt = now;
     if (!room.paused) {
       room.lastTickTime = now;
@@ -723,6 +746,7 @@ export class RoomManager {
     room.paused = false;
     room.disconnectPaused = false;
     room.endedWinner = null;
+    room.forfeitSide = null;
     room.stepAccumulatorMs = 0;
     room.lastTickTime = now;
     room.ticksSinceSnapshot = 0;
@@ -960,6 +984,7 @@ export class RoomManager {
     room.seats = room.seats.filter((entry) => entry.id !== quitter.id);
     room.phase = 'ended';
     room.endedWinner = winner;
+    room.forfeitSide = quitter.side;
     room.paused = false;
     room.disconnectPaused = false;
     room.updatedAt = now;

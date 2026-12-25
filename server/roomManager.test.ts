@@ -658,6 +658,32 @@ describe('RoomManager two-client scripted match (TASK-028)', () => {
     harness.tick(8);
     expect(lastSnapshot(host).tick).toBeGreaterThan(tickBefore);
   });
+
+  it('applies explicit pauseRequest state idempotently (TASK-031)', () => {
+    const harness = createHarness();
+    const { manager } = harness;
+    const { host, guest } = createPlayingMatch(harness);
+    harness.tick(8);
+    const tickBefore = lastSnapshot(host).tick;
+
+    manager.receive(host, clientMessage({ t: 'pauseRequest', paused: true, seq: 1 }));
+    expect(lastRoom(host).paused).toBe(true);
+    // A second player's simultaneous pause request must not toggle it back.
+    manager.receive(guest, clientMessage({ t: 'pauseRequest', paused: true, seq: 1 }));
+    expect(lastRoom(host).paused).toBe(true);
+    expect(lastSnapshot(host).paused).toBe(true);
+    harness.tick(12);
+    expect(lastSnapshot(host).tick).toBe(tickBefore);
+
+    manager.receive(guest, clientMessage({ t: 'pauseRequest', paused: false, seq: 2 }));
+    expect(lastRoom(host).paused).toBe(false);
+    expect(lastSnapshot(host).paused).toBe(false);
+    // Repeating resume is a no-op and remains unpaused.
+    manager.receive(host, clientMessage({ t: 'pauseRequest', paused: false, seq: 2 }));
+    expect(lastRoom(host).paused).toBe(false);
+    harness.tick(8);
+    expect(lastSnapshot(host).tick).toBeGreaterThan(tickBefore);
+  });
 });
 
 describe('RoomManager reconnect grace, forfeits, TTL, and cleanup (TASK-028)', () => {
@@ -741,6 +767,42 @@ describe('RoomManager reconnect grace, forfeits, TTL, and cleanup (TASK-028)', (
     manager.receive(host, clientMessage({ t: 'leave' }));
     expect(host.last('roomClosed')).toMatchObject({ reason: 'left' });
     expect(manager.roomCount).toBe(0);
+  });
+
+  it('replays the match-end snapshot and forfeit notice when reconnecting after an offline forfeit (TASK-031)', () => {
+    const harness = createHarness();
+    const { manager } = harness;
+    const { host, guest, hostJoined } = createPlayingMatch(harness);
+    harness.tick(12);
+
+    // Host drops; the match pauses. While the host is offline, the guest leaves
+    // and forfeits, ending the match in the host's favour.
+    manager.disconnect(host);
+    harness.tick(2);
+    manager.receive(guest, clientMessage({ t: 'leave' }));
+
+    // Host reconnects inside grace: joined + opponentLeft + matchEnd snapshot.
+    const reconnected = connectClient(harness, 'host-2');
+    manager.receive(
+      reconnected,
+      clientMessage({ t: 'join', code: 'K7M2QX', token: hostJoined.token }),
+    );
+    expect(lastJoined(reconnected)).toMatchObject({
+      code: 'K7M2QX',
+      side: 'player',
+      playerId: hostJoined.playerId,
+    });
+    expect(reconnected.last('opponentLeft')).toMatchObject({
+      side: 'rival',
+      forfeit: true,
+    });
+    expect(lastRoom(reconnected)).toMatchObject({ phase: 'ended', paused: false });
+    expect(lastSnapshot(reconnected)).toMatchObject({
+      phase: 'matchEnd',
+      winner: 'player',
+      paused: false,
+    });
+    expect(lastSnapshot(reconnected).score).toEqual({ player: 0, rival: 0 });
   });
 
   it('forfeits immediately when a player leaves an active match', () => {

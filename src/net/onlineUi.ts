@@ -14,7 +14,7 @@ export type OnlineConnectionIssue =
   | 'opponent_waiting';
 
 export interface OnlineOverlayCallbacks {
-  onPauseToggle: () => void;
+  onPauseToggle: (desiredPaused?: boolean) => void;
   onRematch: () => void;
   onLeave: () => void;
 }
@@ -32,7 +32,7 @@ export interface OnlineOverlayInfo {
   connectionIssue: OnlineConnectionIssue;
   /** Local-clock ms deadline for the active reconnect countdown, if any. */
   reconnectDeadline: number | null;
-  onPauseToggle: () => void;
+  onPauseToggle: (desiredPaused?: boolean) => void;
   onRematch: () => void;
   onLeave: () => void;
 }

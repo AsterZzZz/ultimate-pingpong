@@ -16,7 +16,6 @@ import type { MatchViewSession } from '../game/matchView';
 export function TimingGauge({ session }: { session: MatchViewSession }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
-  const sessionRef = useRef(session);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
@@ -34,12 +33,12 @@ export function TimingGauge({ session }: { session: MatchViewSession }) {
       }
 
       const ui = useUiStore.getState();
-      const ball = sessionRef.current.engine.state.ball;
-      const player = sessionRef.current.player;
+      const ball = session.engine.state.ball;
+      const player = session.player;
       const golden = !(ball.isSmash && ball.lastHitter === 'rival');
       const state = getTimingGaugeState(
         player.idealSwingTick,
-        sessionRef.current.engine.state.tick,
+        session.engine.state.tick,
         player.timingCueVisible,
         golden,
       );
@@ -61,7 +60,7 @@ export function TimingGauge({ session }: { session: MatchViewSession }) {
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [session]);
 
   return (
     <div

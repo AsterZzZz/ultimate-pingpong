@@ -73,11 +73,18 @@ export function App() {
   const reducedMotion = useEffectiveReducedMotion();
   useDevDebugBridge(session, director, cameraDirector, flyCamera, audio);
 
-  const handleOnlinePauseToggle = useCallback(() => {
-    if (roomClient.status === 'connected') {
-      roomClient.requestPauseToggle();
-    }
-  }, [roomClient]);
+  const handleOnlinePauseToggle = useCallback(
+    (desiredPaused?: boolean) => {
+      if (roomClient.status === 'connected') {
+        if (typeof desiredPaused === 'boolean') {
+          roomClient.requestPause(desiredPaused);
+        } else {
+          roomClient.requestPauseToggle();
+        }
+      }
+    },
+    [roomClient],
+  );
   const handleOnlineRematch = useCallback(() => {
     roomClient.requestRematch();
   }, [roomClient]);

@@ -63,7 +63,6 @@ export function AimReticle({ session }: { session: MatchViewSession }) {
   const reticleSize = useUiStore((state) => state.reticleSize);
   const spec = RETICLE_SPECS[reticleStyle];
 
-  const sessionRef = useRef(session);
   const groupRef = useRef<Group>(null);
   const ringMatRef = useRef<MeshBasicMaterial>(null);
   const alignRingRef = useRef<Mesh>(null);
@@ -72,13 +71,13 @@ export function AimReticle({ session }: { session: MatchViewSession }) {
   const tickMatRefs = useRef<Array<MeshBasicMaterial | null>>([]);
 
   useFrame(({ clock }) => {
-    const aim = sessionRef.current.player.aim;
+    const aim = session.player.aim;
     const group = groupRef.current;
     if (!group) {
       return;
     }
     group.position.set(aim.x, TABLE.topY + 0.018, aim.z);
-    const aligned = isAimAligned(aim, sessionRef.current.player.preferredMarker);
+    const aligned = isAimAligned(aim, session.player.preferredMarker);
     const elapsed = clock.getElapsedTime();
     const pulse = 1 + Math.sin(elapsed * 5) * 0.045;
     group.scale.setScalar(pulse * (aligned ? spec.alignScale : 1) * reticleSize);

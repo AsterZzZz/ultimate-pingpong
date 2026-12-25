@@ -31,7 +31,7 @@ export function PausePanel({ online }: { online?: OnlineOverlayInfo }) {
           <button
             className="btn btn--primary"
             type="button"
-            onClick={() => (online ? online.onPauseToggle() : togglePause())}
+            onClick={() => (online ? online.onPauseToggle(false) : togglePause())}
             autoFocus
           >
             Resume
