@@ -1,4 +1,12 @@
-import { useUiStore, type QualitySetting, type ReticleStyle } from '../app/store';
+import {
+  useUiStore,
+  type ArenaPalette,
+  type MatchFormat,
+  type MatchLength,
+  type QualitySetting,
+  type ReticleStyle,
+  type StartingAiLevel,
+} from '../app/store';
 import {
   FOG_DISTANCE_MAX,
   FOG_DISTANCE_MIN,
@@ -21,6 +29,14 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const reticleSize = useUiStore((state) => state.reticleSize);
   const coachHints = useUiStore((state) => state.coachHints);
   const fogDistance = useUiStore((state) => state.fogDistance);
+  const startingAi = useUiStore((state) => state.startingAi);
+  const arenaPalette = useUiStore((state) => state.arenaPalette);
+  const matchLength = useUiStore((state) => state.matchLength);
+  const matchFormat = useUiStore((state) => state.matchFormat);
+  const setStartingAi = useUiStore((state) => state.setStartingAi);
+  const setArenaPalette = useUiStore((state) => state.setArenaPalette);
+  const setMatchLength = useUiStore((state) => state.setMatchLength);
+  const setMatchFormat = useUiStore((state) => state.setMatchFormat);
   const setMasterVolume = useUiStore((state) => state.setMasterVolume);
   const setSfxVolume = useUiStore((state) => state.setSfxVolume);
   const toggleReducedMotion = useUiStore((state) => state.toggleReducedMotion);
@@ -121,6 +137,62 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
           <span className="volume-control__value">
             {Math.round(fogDistance * 100)}%
           </span>
+        </label>
+      </div>
+
+      {/* TASK-014 optional variants (match options apply at the next round). */}
+      <div className="settings-toggles">
+        <label className="settings-toggle">
+          <span className="settings-toggle__label">Starting AI</span>
+          <select
+            className="settings-select"
+            value={startingAi}
+            onChange={(event) => setStartingAi(event.target.value as StartingAiLevel)}
+            aria-label="Starting AI"
+          >
+            <option value="rookie">Rookie · 25%</option>
+            <option value="balanced">Balanced · 45%</option>
+            <option value="veteran">Veteran · 70%</option>
+            <option value="legend">Legend · 90%</option>
+          </select>
+        </label>
+        <label className="settings-toggle">
+          <span className="settings-toggle__label">Match Length</span>
+          <select
+            className="settings-select"
+            value={matchLength}
+            onChange={(event) => setMatchLength(event.target.value as MatchLength)}
+            aria-label="Match Length"
+          >
+            <option value="rapid">Rapid · First to 5</option>
+            <option value="standard">Standard · First to 7</option>
+            <option value="marathon">Marathon · First to 11</option>
+          </select>
+        </label>
+        <label className="settings-toggle">
+          <span className="settings-toggle__label">Match Format</span>
+          <select
+            className="settings-select"
+            value={matchFormat}
+            onChange={(event) => setMatchFormat(event.target.value as MatchFormat)}
+            aria-label="Match Format"
+          >
+            <option value="single">Single Match</option>
+            <option value="best-of-3">Best of 3</option>
+          </select>
+        </label>
+        <label className="settings-toggle">
+          <span className="settings-toggle__label">Arena Palette</span>
+          <select
+            className="settings-select"
+            value={arenaPalette}
+            onChange={(event) => setArenaPalette(event.target.value as ArenaPalette)}
+            aria-label="Arena Palette"
+          >
+            <option value="classic">Nordic Classic</option>
+            <option value="twilight">Violet Dusk</option>
+            <option value="ember">Ember Dawn</option>
+          </select>
         </label>
       </div>
 

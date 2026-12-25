@@ -10,16 +10,27 @@ import {
   loadSettings,
   saveRecords,
   saveSettings,
+  type ArenaPalette,
+  type MatchFormat,
+  type MatchLength,
   type PersistedSettings,
   type QualitySetting,
   type ReticleStyle,
+  type StartingAiLevel,
 } from '../persistence/storage';
 import type { ImpactTier, MatchPhase, PointResult } from '../game/types';
 import { createOnboardingState, type OnboardingState } from './onboarding';
 
 export type AppScreen = 'menu' | 'match';
 export type Side = 'player' | 'rival';
-export type { QualitySetting, ReticleStyle };
+export type {
+  ArenaPalette,
+  MatchFormat,
+  MatchLength,
+  QualitySetting,
+  ReticleStyle,
+  StartingAiLevel,
+};
 
 export interface ImpactCalloutState {
   id: number;
@@ -35,6 +46,7 @@ export interface MatchUiSnapshot {
   rallyCount: number;
   server: Side;
   aiIntensity: number;
+  pointsToWin: number;
   longestRally: number;
   winner: Side | null;
   lastPoint: PointResult | null;
@@ -68,6 +80,14 @@ export interface UiState extends MatchUiSnapshot {
   reticleSize: number;
   coachHints: boolean;
   fogDistance: number;
+  /** TASK-014 optional variants (persisted settings + series state). */
+  startingAi: StartingAiLevel;
+  arenaPalette: ArenaPalette;
+  matchLength: MatchLength;
+  matchFormat: MatchFormat;
+  seriesRoundsPlayer: number;
+  seriesRoundsRival: number;
+  seriesWinner: Side | null;
   winStreak: number;
   bestStreak: number;
   matchesPlayed: number;
@@ -84,6 +104,7 @@ export interface UiState extends MatchUiSnapshot {
   callout: ImpactCalloutState | null;
   calloutSeq: number;
   startMatch: () => void;
+  startNextRound: () => void;
   returnToMenu: () => void;
   toggleControls: () => void;
   closeControls: () => void;
@@ -96,6 +117,10 @@ export interface UiState extends MatchUiSnapshot {
   setReticleSize: (value: number) => void;
   toggleCoachHints: () => void;
   setFogDistance: (value: number) => void;
+  setStartingAi: (value: StartingAiLevel) => void;
+  setArenaPalette: (value: ArenaPalette) => void;
+  setMatchLength: (value: MatchLength) => void;
+  setMatchFormat: (value: MatchFormat) => void;
   recordMatchResult: (result: MatchResultSummary) => void;
   togglePause: () => void;
   setContextLost: (lost: boolean) => void;
@@ -136,6 +161,13 @@ export function createInitialUiState() {
     reticleSize: 1,
     coachHints: true,
     fogDistance: 1,
+    startingAi: 'balanced' as StartingAiLevel,
+    arenaPalette: 'classic' as ArenaPalette,
+    matchLength: 'standard' as MatchLength,
+    matchFormat: 'single' as MatchFormat,
+    seriesRoundsPlayer: 0,
+    seriesRoundsRival: 0,
+    seriesWinner: null as Side | null,
     winStreak: 0,
     bestStreak: 0,
     matchesPlayed: 0,
@@ -167,6 +199,12 @@ export function createHydratedUiState() {
     reticleSize: settings.reticleSize,
     coachHints: settings.coachHints,
     fogDistance: settings.fogDistance,
+    startingAi: settings.startingAi,
+    arenaPalette: settings.arenaPalette,
+    matchLength: settings.matchLength,
+    matchFormat: settings.matchFormat,
+    aiIntensity: AI.startingLevels[settings.startingAi],
+    pointsToWin: RULES.matchLengths[settings.matchLength],
     winStreak: records.winStreak,
     bestStreak: records.bestStreak,
     matchesPlayed: records.matchesPlayed,
@@ -203,6 +241,22 @@ function clampFogDistance(value: number): number {
   return Math.min(Math.max(value, FOG_DISTANCE_MIN), FOG_DISTANCE_MAX);
 }
 
+function normalizeStartingAi(value: string): StartingAiLevel {
+  return value === 'rookie' || value === 'veteran' || value === 'legend' ? value : 'balanced';
+}
+
+function normalizeArenaPalette(value: string): ArenaPalette {
+  return value === 'twilight' || value === 'ember' ? value : 'classic';
+}
+
+function normalizeMatchLength(value: string): MatchLength {
+  return value === 'rapid' || value === 'marathon' ? value : 'standard';
+}
+
+function normalizeMatchFormat(value: string): MatchFormat {
+  return value === 'best-of-3' ? 'best-of-3' : 'single';
+}
+
 function settingsFrom(state: UiState): PersistedSettings {
   return {
     version: STORAGE_VERSION,
@@ -215,6 +269,10 @@ function settingsFrom(state: UiState): PersistedSettings {
     reticleSize: state.reticleSize,
     coachHints: state.coachHints,
     fogDistance: state.fogDistance,
+    startingAi: state.startingAi,
+    arenaPalette: state.arenaPalette,
+    matchLength: state.matchLength,
+    matchFormat: state.matchFormat,
   };
 }
 
@@ -229,6 +287,10 @@ function pickSettings(state: UiState) {
     reticleSize: state.reticleSize,
     coachHints: state.coachHints,
     fogDistance: state.fogDistance,
+    startingAi: state.startingAi,
+    arenaPalette: state.arenaPalette,
+    matchLength: state.matchLength,
+    matchFormat: state.matchFormat,
   };
 }
 
@@ -251,6 +313,25 @@ export const useUiStore = create<UiState>((set, get) => ({
       contextLost: state.contextLost,
       ...pickSettings(state),
       ...pickRecords(state),
+      pointsToWin: RULES.matchLengths[state.matchLength],
+      aiIntensity: AI.startingLevels[state.startingAi],
+      seriesRoundsPlayer: 0,
+      seriesRoundsRival: 0,
+      seriesWinner: null,
+    })),
+  startNextRound: () =>
+    set((state) => ({
+      ...createInitialUiState(),
+      screen: 'match',
+      matchId: state.matchId + 1,
+      contextLost: state.contextLost,
+      ...pickSettings(state),
+      ...pickRecords(state),
+      pointsToWin: RULES.matchLengths[state.matchLength],
+      aiIntensity: AI.startingLevels[state.startingAi],
+      seriesRoundsPlayer: state.seriesRoundsPlayer,
+      seriesRoundsRival: state.seriesRoundsRival,
+      seriesWinner: null,
     })),
   returnToMenu: () =>
     set((state) => ({
@@ -299,9 +380,59 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ fogDistance: clampFogDistance(value) });
     saveSettings(settingsFrom(get()));
   },
+  setStartingAi: (value) => {
+    set({ startingAi: normalizeStartingAi(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  setArenaPalette: (value) => {
+    set({ arenaPalette: normalizeArenaPalette(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  setMatchLength: (value) => {
+    set({ matchLength: normalizeMatchLength(value) });
+    saveSettings(settingsFrom(get()));
+  },
+  setMatchFormat: (value) => {
+    set({ matchFormat: normalizeMatchFormat(value) });
+    saveSettings(settingsFrom(get()));
+  },
   recordMatchResult: (result) => {
     const state = get();
-    const won = result.winner === 'player';
+    const isSeries = state.matchFormat === 'best-of-3';
+    const playerRounds = state.seriesRoundsPlayer + (result.winner === 'player' ? 1 : 0);
+    const rivalRounds = state.seriesRoundsRival + (result.winner === 'rival' ? 1 : 0);
+    const seriesDecided =
+      !isSeries ||
+      playerRounds >= RULES.seriesWinsNeeded ||
+      rivalRounds >= RULES.seriesWinsNeeded;
+    const seriesWinner: Side | null =
+      isSeries && seriesDecided ? (playerRounds > rivalRounds ? 'player' : 'rival') : null;
+    const roundDisplay = {
+      playerScore: result.playerScore,
+      rivalScore: result.rivalScore,
+      longestRally: result.longestRally,
+      aiIntensity: result.finalAiIntensity,
+      perfectCounters: result.perfectCounters,
+      smashes: result.smashes,
+    };
+
+    if (isSeries && !seriesDecided) {
+      // TASK-014 best-of-3: intermediate round — show the round result and
+      // update the series score, but leave local records untouched until the
+      // series is decided.
+      set({
+        ...roundDisplay,
+        winner: result.winner,
+        seriesRoundsPlayer: playerRounds,
+        seriesRoundsRival: rivalRounds,
+        seriesWinner: null,
+        newBestStreak: false,
+      });
+      return;
+    }
+
+    const effectiveWinner = isSeries ? seriesWinner! : result.winner;
+    const won = effectiveWinner === 'player';
     const winStreak = won ? state.winStreak + 1 : 0;
     const newBestStreak = won && winStreak > state.bestStreak;
     const bestStreak = Math.max(state.bestStreak, winStreak);
@@ -314,13 +445,15 @@ export const useUiStore = create<UiState>((set, get) => ({
       matchesPlayed,
       wins,
       newBestStreak,
-      winner: result.winner,
-      playerScore: result.playerScore,
-      rivalScore: result.rivalScore,
-      longestRally: result.longestRally,
-      aiIntensity: result.finalAiIntensity,
-      perfectCounters: result.perfectCounters,
-      smashes: result.smashes,
+      ...roundDisplay,
+      winner: effectiveWinner,
+      ...(isSeries
+        ? {
+            seriesRoundsPlayer: playerRounds,
+            seriesRoundsRival: rivalRounds,
+            seriesWinner,
+          }
+        : {}),
     });
     saveRecords({
       version: STORAGE_VERSION,

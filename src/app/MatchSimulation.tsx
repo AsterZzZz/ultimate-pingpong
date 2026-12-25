@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
-import { IMPACT, SIMULATION } from '../game/tuning';
+import { AI, IMPACT, SIMULATION } from '../game/tuning';
 import type { GameEvent, MatchPhase } from '../game/types';
 import { createMatchStats, recordPlayerHit, type MatchStats } from './matchStats';
 import {
@@ -39,6 +39,7 @@ function syncMatchUi(
     rallyCount: state.rallyCount,
     server: state.server,
     aiIntensity: session.rival.profile.skill,
+    pointsToWin: state.pointsToWin,
     longestRally: state.longestRally,
     winner: state.winner,
     lastPoint,
@@ -89,6 +90,11 @@ export function MatchSimulation({
       lastPhaseRef.current = null;
       const seed =
         (((Date.now() & 0xffffffff) ^ Math.imul(ui.matchId + 1, 2654435761)) >>> 0) || 1;
+      // TASK-014 variants: apply the selected match length and starting AI
+      // intensity to the round that is about to begin (fresh series or next
+      // round of a best-of-3).
+      session.setPointsToWin(ui.pointsToWin);
+      session.setInitialDifficulty(AI.startingLevels[ui.startingAi]);
       session.reset(seed);
       syncMatchUi(session, statsRef.current, onboardingRef.current);
       lastPhaseRef.current = session.engine.state.phase;

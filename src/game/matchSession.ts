@@ -112,6 +112,31 @@ export class MatchSession {
     this.player.queueCommand(command);
   }
 
+  /**
+   * TASK-014: match-stat variant — target score for the next engine created
+   * on `reset`. Gameplay rules/timing are unchanged.
+   */
+  setPointsToWin(pointsToWin: number): void {
+    if (!Number.isFinite(pointsToWin)) {
+      return;
+    }
+    this.options.pointsToWin = Math.min(Math.max(Math.trunc(pointsToWin), 1), 99);
+  }
+
+  /**
+   * TASK-014: starting AI intensity selector — scalar D used when the adaptive
+   * tracker is reset for the next round/match.
+   */
+  setInitialDifficulty(difficulty: number): void {
+    if (!Number.isFinite(difficulty)) {
+      return;
+    }
+    this.options.initialDifficulty = Math.min(
+      Math.max(difficulty, AI.adaptive.minDifficulty),
+      AI.adaptive.maxDifficulty,
+    );
+  }
+
   reset(seed: number = this.options.seed ?? 1): void {
     this.engine = this.createEngine(seed);
     this.player = this.createPlayer(seed);
