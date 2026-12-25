@@ -1,4 +1,4 @@
-import type { Side } from '../app/store';
+import type { HpAnnouncementState, Side } from '../app/store';
 
 // [B-07] Score HUD
 interface ScoreHudProps {
@@ -10,6 +10,8 @@ interface ScoreHudProps {
   /** TASK-026: racket HP (0–100), announced in the SR live summary. */
   playerHp?: number;
   rivalHp?: number;
+  /** TASK-027: latest HP/break SR announcement (polite or assertive). */
+  hpAnnouncement?: HpAnnouncementState | null;
 }
 
 interface ScorePipsProps {
@@ -44,6 +46,7 @@ export function ScoreHud({
   server,
   playerHp = 100,
   rivalHp = 100,
+  hpAnnouncement = null,
 }: ScoreHudProps) {
   const rallyLabel = String(rallyCount).padStart(2, '0');
   const serveLabel = server === 'player' ? 'YOU' : 'RIVAL';
@@ -54,6 +57,13 @@ export function ScoreHud({
         Score: you {playerScore}, rival {rivalScore}. Rally {rallyCount}.{' '}
         {server === 'player' ? 'Your serve' : 'Rival serve'}. Your racket {playerHp} HP,
         rival racket {rivalHp} HP.
+      </p>
+      {/* TASK-027: dedicated persistent live regions for HP/break announcements. */}
+      <p className="sr-only" aria-live="assertive" aria-atomic="true">
+        {hpAnnouncement?.urgent ? hpAnnouncement.text : ''}
+      </p>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {hpAnnouncement && !hpAnnouncement.urgent ? hpAnnouncement.text : ''}
       </p>
       <div className="score-hud__side score-hud__side--player">
         <span className="score-hud__label">YOU</span>

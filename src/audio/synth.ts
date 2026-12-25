@@ -18,6 +18,9 @@ export const SFX_IDS = [
   'uiClick',
   'uiBack',
   'serve',
+  'hpHeal',
+  'hpDrain',
+  'racketShatter',
 ] as const;
 
 export type SfxId = (typeof SFX_IDS)[number];
@@ -42,6 +45,9 @@ export const SFX_DURATION_SECONDS: Record<SfxId, number> = {
   uiClick: 0.055,
   uiBack: 0.085,
   serve: 0.2,
+  hpHeal: 0.46,
+  hpDrain: 0.26,
+  racketShatter: 0.6,
 };
 
 const PEAK_TARGET: Record<SfxId, number> = {
@@ -64,6 +70,9 @@ const PEAK_TARGET: Record<SfxId, number> = {
   uiClick: 0.5,
   uiBack: 0.45,
   serve: 0.55,
+  hpHeal: 0.62,
+  hpDrain: 0.6,
+  racketShatter: 0.9,
 };
 
 const TWO_PI = Math.PI * 2;
@@ -472,6 +481,89 @@ export function renderSfx(id: SfxId, sampleRate = 44100): Float32Array {
         const frequency = 420 + 160 * progress;
         phase += (TWO_PI * frequency) / sr;
         samples[index] = (rand() * 0.65 + Math.sin(phase) * 0.2) * swell;
+      }
+      break;
+    }
+    case 'hpHeal': {
+      // TASK-027: warm rising glass-chime heal cue.
+      const rand = makeNoise(0xb4c5d6e7);
+      let phase = 0;
+      for (let index = 0; index < length; index += 1) {
+        const t = index / sr;
+        const progress = Math.min(t / duration, 1);
+        const frequency = 500 + 360 * progress;
+        phase += (TWO_PI * frequency) / sr;
+        const env = (1 - Math.exp(-t / 0.018)) * Math.exp(-t / 0.12);
+        const shimmer = 0.08 * (1 - Math.exp(-t / 0.03)) * Math.exp(-t / 0.2);
+        samples[index] =
+          (Math.sin(phase) * 0.58 +
+            Math.sin(phase * 2.01) * 0.17 +
+            Math.sin(phase * 3.02) * 0.06 +
+            rand() * shimmer) *
+          env;
+      }
+      addBell(samples, sr, 784, 0.05, 0.16, 0.26, 0.28);
+      addBell(samples, sr, 1174.66, 0.12, 0.13, 0.16, 0.2);
+      break;
+    }
+    case 'hpDrain': {
+      // TASK-027: short downward racket-damage thunk.
+      const rand = makeNoise(0xc5d6e7f8);
+      let phase = 0;
+      let lowPass = 0;
+      for (let index = 0; index < length; index += 1) {
+        const t = index / sr;
+        const progress = Math.min(t / duration, 1);
+        lowPass += 0.12 * (rand() - lowPass);
+        const frequency = 310 - 165 * progress;
+        phase += (TWO_PI * frequency) / sr;
+        const env = (1 - Math.exp(-t / 0.0025)) * Math.exp(-t / 0.075);
+        samples[index] =
+          (Math.sin(phase) * 0.62 +
+            Math.sin(phase * 1.5) * 0.16 +
+            lowPass * 0.42) *
+          env;
+      }
+      break;
+    }
+    case 'racketShatter': {
+      // TASK-027: wooden racket snap + glassy shard spray (synth fallback;
+      // the bundled CC0 glass smash recording overrides this once decoded).
+      const rand = makeNoise(0xd6e7f809);
+      let prevNoise = 0;
+      let lowPhase = 0;
+      const shards = [
+        { frequency: 1420, decay: 0.05, amplitude: 0.2 },
+        { frequency: 2130, decay: 0.065, amplitude: 0.22 },
+        { frequency: 2870, decay: 0.055, amplitude: 0.18 },
+        { frequency: 3610, decay: 0.045, amplitude: 0.14 },
+        { frequency: 4380, decay: 0.035, amplitude: 0.1 },
+      ];
+      for (let index = 0; index < length; index += 1) {
+        const t = index / sr;
+        const noise = rand();
+        const highPass = noise - prevNoise;
+        prevNoise = noise;
+        const crackle =
+          highPass * (1 - Math.exp(-t / 0.0015)) * Math.exp(-t / 0.07) * 0.7;
+        const woodFreq = 105 + 80 * Math.exp(-t / 0.025);
+        lowPhase += (TWO_PI * woodFreq) / sr;
+        const wood =
+          Math.sin(lowPhase) * (1 - Math.exp(-t / 0.002)) * Math.exp(-t / 0.06) * 0.55;
+        let glass = 0;
+        for (let s = 0; s < shards.length; s += 1) {
+          const shard = shards[s];
+          const delay = s * 0.012 + (s % 2) * 0.008;
+          if (t >= delay) {
+            const lt = t - delay;
+            glass +=
+              Math.sin(TWO_PI * shard.frequency * lt) *
+              (1 - Math.exp(-lt / 0.001)) *
+              Math.exp(-lt / shard.decay) *
+              shard.amplitude;
+          }
+        }
+        samples[index] = crackle + wood + glass;
       }
       break;
     }

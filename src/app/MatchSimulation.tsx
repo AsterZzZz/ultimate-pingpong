@@ -4,6 +4,10 @@ import type { AudioManager } from '../audio/AudioManager';
 import type { MatchSession } from '../game/matchSession';
 import { AI, IMPACT, SIMULATION } from '../game/tuning';
 import type { GameEvent, MatchPhase } from '../game/types';
+import {
+  planRacketBreakFeedback,
+  planRacketHpFeedback,
+} from './hpFeedback';
 import { createMatchStats, recordPlayerHit, type MatchStats } from './matchStats';
 import {
   createOnboardingState,
@@ -136,8 +140,29 @@ export function MatchSimulation({
     for (const event of result.events) {
       audio.handleGameEvent(event);
       onboardingRef.current = recordOnboardingEvent(onboardingRef.current, event);
-      if (event.type === 'racketHp' || event.type === 'racketBreak') {
-        useUiStore.getState().recordRacketHpEvent(event);
+      if (event.type === 'racketHp') {
+        const before = useUiStore.getState();
+        const previousHp = event.side === 'player' ? before.playerHp : before.rivalHp;
+        const plan = planRacketHpFeedback(event, previousHp);
+        const store = useUiStore.getState();
+        store.recordRacketHpEvent(event);
+        if (plan.cue) {
+          store.showHpCue(plan.cue.text, plan.cue.tone, plan.cue.side);
+        }
+        if (plan.announcement) {
+          store.announceHp(plan.announcement.text, plan.announcement.urgent);
+        }
+      } else if (event.type === 'racketBreak') {
+        const plan = planRacketBreakFeedback(event);
+        const store = useUiStore.getState();
+        store.recordRacketHpEvent(event);
+        store.showImpactCallout(
+          plan.callout.text,
+          'RIVAL_SMASH',
+          plan.callout.side,
+          plan.callout.tone,
+        );
+        store.announceHp(plan.announcement.text, plan.announcement.urgent);
       }
       if (event.type === 'hit') {
         recordPlayerHit(stats, event.hit);

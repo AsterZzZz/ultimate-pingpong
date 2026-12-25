@@ -43,6 +43,7 @@ const BUNDLED_SAMPLES: ReadonlyArray<readonly [string, string]> = [
   ['matchWin', matchWinUrl],
   ['matchLose', matchLoseUrl],
   ['shatterBurst', glassSmashUrl],
+  ['racketShatter', glassSmashUrl],
 ];
 
 /**

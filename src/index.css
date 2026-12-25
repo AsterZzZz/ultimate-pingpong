@@ -671,6 +671,10 @@ button {
   border-left-color: var(--vermilion);
 }
 
+.coach-hint--hp {
+  border-left-color: var(--vermilion);
+}
+
 .coach-hint__label {
   flex: none;
   padding: 0.16rem 0.42rem;
@@ -685,7 +689,8 @@ button {
   background: var(--gold);
 }
 
-.coach-hint--smash .coach-hint__label {
+.coach-hint--smash .coach-hint__label,
+.coach-hint--hp .coach-hint__label {
   color: var(--paper);
   background: var(--vermilion);
 }
@@ -897,6 +902,96 @@ button {
   color: var(--vermilion);
 }
 
+/* TASK-027: RACKET BROKE! and other HP feedback tones. */
+.impact-callout__banner--tone-danger {
+  --callout-glow: rgba(255, 70, 48, 0.92);
+  color: var(--paper);
+  font-size: clamp(2.5rem, 7.5vw, 5.4rem);
+}
+
+.impact-callout__banner--tone-warning {
+  --callout-glow: rgba(255, 140, 70, 0.8);
+  color: var(--gold);
+}
+
+/* TASK-027: compact HP cue strip (+HP / −HP / RACKET LOW!) beside the HUD. */
+.hp-cue {
+  position: absolute;
+  top: clamp(5.8rem, 12vh, 7.4rem);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 clamp(1rem, 4vw, 3.2rem);
+  pointer-events: none;
+}
+
+.hp-cue__banner {
+  display: inline-block;
+  padding: 0.3rem 0.6rem;
+  color: var(--paper);
+  background: rgba(8, 10, 22, 0.86);
+  border: 1px solid rgba(245, 241, 230, 0.4);
+  border-left: 0.22rem solid var(--paper);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: clamp(0.78rem, 1.5vw, 0.98rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: hp-cue-pop 1080ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hp-cue__banner--player {
+  margin-right: auto;
+}
+
+.hp-cue__banner--rival {
+  margin-left: auto;
+}
+
+.hp-cue__banner--heal {
+  border-left-color: #7dffb2;
+  color: #b9ffd6;
+}
+
+.hp-cue__banner--reset {
+  border-left-color: var(--gold);
+  color: var(--gold);
+}
+
+.hp-cue__banner--drain {
+  border-left-color: var(--vermilion);
+  color: #ffb4a4;
+}
+
+.hp-cue__banner--warning {
+  border-left-color: var(--vermilion);
+  border-color: var(--vermilion);
+  color: var(--paper);
+  background: rgba(92, 12, 12, 0.92);
+}
+
+@keyframes hp-cue-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(1.14);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0) scale(1.02);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.35rem) scale(0.98);
+  }
+}
+
 /* TASK-012: UI motion polish (entrances, score/pip pops, press feedback). */
 /* Entrances animate transform only (plus a partial backdrop fade) so panels
  * stay fully legible even if animations are throttled or interrupted. */
@@ -1017,7 +1112,8 @@ button {
     animation-iteration-count: 1 !important;
   }
 
-  .impact-callout__banner {
+  .impact-callout__banner,
+  .hp-cue__banner {
     animation: none;
   }
 
@@ -1037,7 +1133,8 @@ button {
   animation-iteration-count: 1 !important;
 }
 
-.app-shell--reduced-motion .impact-callout__banner {
+.app-shell--reduced-motion .impact-callout__banner,
+.app-shell--reduced-motion .hp-cue__banner {
   animation: none;
 }
 
@@ -1058,7 +1155,8 @@ button {
   .ai-meter,
   .controls-hint--compact,
   .serve-hint,
-  .coach-hint {
+  .coach-hint,
+  .hp-cue__banner {
     background: rgba(5, 7, 16, 0.96);
   }
 

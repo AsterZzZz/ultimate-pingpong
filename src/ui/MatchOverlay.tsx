@@ -24,6 +24,7 @@ export function MatchOverlay({ session }: { session: MatchSession }) {
   const server = useUiStore((state) => state.server);
   const playerHp = useUiStore((state) => state.playerHp);
   const rivalHp = useUiStore((state) => state.rivalHp);
+  const hpAnnouncement = useUiStore((state) => state.hpAnnouncement);
   const aiIntensity = useUiStore((state) => state.aiIntensity);
   const winner = useUiStore((state) => state.winner);
   const impactActive = useUiStore((state) => state.impactActive);
@@ -46,6 +47,7 @@ export function MatchOverlay({ session }: { session: MatchSession }) {
         server={server}
         playerHp={playerHp}
         rivalHp={rivalHp}
+        hpAnnouncement={hpAnnouncement}
       />
 
       <div className="match-shell__meter">

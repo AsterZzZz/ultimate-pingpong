@@ -9,6 +9,7 @@ import { NordicWorld } from '../render/NordicWorld';
 import { PlayerRacket } from '../render/PlayerRacket';
 import { PreferredAimMarker } from '../render/PreferredAimMarker';
 import { RacketHealthBar } from '../render/RacketHealthBar';
+import { RacketHpFeedbackLayer } from '../render/RacketHpFeedbackLayer';
 import { RivalRacket } from '../render/RivalRacket';
 import { WindAmbient } from '../render/WindAmbient';
 import type { ImpactDirector } from './timeController';
@@ -39,6 +40,7 @@ export function MatchScene({
       <PlayerRacket session={session} />
       <RivalRacket session={session} />
       <RacketHealthBar session={session} />
+      <RacketHpFeedbackLayer session={session} />
       <PreferredAimMarker session={session} />
       <AimReticle session={session} />
       <ImpactLayer director={director} />

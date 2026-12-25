@@ -421,6 +421,36 @@ export class AudioManager {
           delaySeconds: 0.05,
         });
         break;
+      case 'racketHp': {
+        // TASK-027: heal / drain cues layered softly under hit sounds.
+        const pan = event.side === 'player' ? 0.18 : -0.18;
+        if (event.cause === 'perfect') {
+          if (event.delta > 0) {
+            this.play('hpHeal', {
+              volume: 0.28 + Math.min(event.delta, 8) * 0.012,
+              pan,
+            });
+          } else {
+            this.play('hpHeal', { volume: 0.2, rate: 1.06, pan });
+          }
+        } else if (event.cause === 'break_reset' || event.cause === 'round_reset') {
+          if (event.delta > 0) {
+            this.play('hpHeal', { volume: 0.4, rate: 0.82, pan });
+          }
+        } else if (event.delta < 0) {
+          const amount = Math.min(-event.delta, 12);
+          const volume =
+            event.cause === 'smash_cost' ? 0.26 : 0.27 + amount * 0.014;
+          this.play('hpDrain', { volume, pan });
+        }
+        break;
+      }
+      case 'racketBreak':
+        this.play('racketShatter', {
+          volume: 0.88,
+          pan: event.side === 'player' ? 0.18 : -0.18,
+        });
+        break;
       default:
         break;
     }

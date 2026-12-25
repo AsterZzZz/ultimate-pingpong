@@ -164,19 +164,33 @@ describe('MatchOverlay UX', () => {
     expect(container.querySelector('.coach-hint--timing')?.textContent).toContain('gold cross');
 
     act(() => {
-      useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 0, smashes: 0 } });
+      useUiStore.setState({
+        onboarding: { playerReturns: 1, markerHits: 0, smashes: 0, hpLearned: false },
+      });
     });
     rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint--marker')?.textContent).toContain('gold diamond');
 
     act(() => {
-      useUiStore.setState({ onboarding: { playerReturns: 1, markerHits: 1, smashes: 0 } });
+      useUiStore.setState({
+        onboarding: { playerReturns: 1, markerHits: 1, smashes: 0, hpLearned: false },
+      });
     });
     rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint--smash')?.textContent).toContain('RMB / Shift');
 
     act(() => {
-      useUiStore.setState({ onboarding: { playerReturns: 2, markerHits: 1, smashes: 1 } });
+      useUiStore.setState({
+        onboarding: { playerReturns: 2, markerHits: 1, smashes: 1, hpLearned: false },
+      });
+    });
+    rerender(<MatchOverlay session={session} />);
+    expect(container.querySelector('.coach-hint--hp')?.textContent).toContain('100 HP');
+
+    act(() => {
+      useUiStore.setState({
+        onboarding: { playerReturns: 2, markerHits: 1, smashes: 1, hpLearned: true },
+      });
     });
     rerender(<MatchOverlay session={session} />);
     expect(container.querySelector('.coach-hint')).toBeNull();

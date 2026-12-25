@@ -47,4 +47,35 @@ describe('ImpactCallout', () => {
     expect(banner?.className).toContain('impact-callout__banner--RIVAL_SMASH');
     expect(banner?.className).toContain('impact-callout__banner--rival');
   });
+
+  it('renders danger-toned RACKET BROKE! callouts and auto-clears HP cues (TASK-027)', () => {
+    const { container } = render(<ImpactCallout />);
+    act(() => {
+      useUiStore.getState().showImpactCallout('RACKET BROKE!', 'RIVAL_SMASH', 'player', 'danger');
+      useUiStore.getState().showHpCue('−12 HP', 'drain', 'rival');
+    });
+
+    const banner = container.querySelector('.impact-callout__banner');
+    expect(banner?.textContent).toBe('RACKET BROKE!');
+    expect(banner?.className).toContain('impact-callout__banner--tone-danger');
+    const cue = container.querySelector('.hp-cue__banner');
+    expect(cue?.textContent).toBe('−12 HP');
+    expect(cue?.className).toContain('hp-cue__banner--drain');
+    expect(cue?.className).toContain('hp-cue__banner--rival');
+    expect(container.querySelector('.hp-cue')?.getAttribute('aria-hidden')).toBe('true');
+
+    act(() => {
+      vi.advanceTimersByTime(850);
+    });
+    // Still visible just before the main callout window ends.
+    expect(useUiStore.getState().hpCue?.text).toBe('−12 HP');
+    expect(useUiStore.getState().callout?.text).toBe('RACKET BROKE!');
+
+    act(() => {
+      vi.advanceTimersByTime(260);
+    });
+    expect(useUiStore.getState().hpCue).toBeNull();
+    expect(container.querySelector('.hp-cue__banner')).toBeNull();
+    expect(useUiStore.getState().callout).toBeNull();
+  });
 });

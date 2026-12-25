@@ -44,6 +44,9 @@ describe('MainMenu', () => {
     expect(container.textContent).toContain('Timing is everything');
     expect(container.textContent).toContain('Serve');
     expect(container.textContent).toContain('alternates every two points');
+    expect(container.textContent).toContain('Racket HP');
+    expect(container.textContent).toContain('100 HP');
+    expect(container.textContent).toContain('At 0 HP the racket shatters');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(container.querySelector('[role="dialog"]')).toBeNull();

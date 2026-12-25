@@ -27,6 +27,7 @@ import type {
   RacketHpEvent,
 } from '../game/types';
 import { createOnboardingState, type OnboardingState } from './onboarding';
+import type { HpCueTone, ImpactCalloutTone } from './hpFeedback';
 
 export type AppScreen = 'menu' | 'match';
 export type Side = 'player' | 'rival';
@@ -44,6 +45,23 @@ export interface ImpactCalloutState {
   text: string;
   tier: ImpactTier;
   side: Side;
+  /** TASK-027: optional style override (e.g. `danger` for RACKET BROKE!). */
+  tone: ImpactCalloutTone;
+}
+
+/** TASK-027: compact HP cue strip (+HP / −HP / RACKET LOW!). */
+export interface HpCueState {
+  id: number;
+  text: string;
+  tone: HpCueTone;
+  side: Side;
+}
+
+/** TASK-027: SR live-region announcement (polite heal/damage, assertive break). */
+export interface HpAnnouncementState {
+  id: number;
+  text: string;
+  urgent: boolean;
 }
 
 /**
@@ -133,6 +151,10 @@ export interface UiState extends MatchUiSnapshot {
   debugFlyResumePauseRequested: boolean;
   callout: ImpactCalloutState | null;
   calloutSeq: number;
+  hpCue: HpCueState | null;
+  hpCueSeq: number;
+  hpAnnouncement: HpAnnouncementState | null;
+  hpAnnounceSeq: number;
   startMatch: () => void;
   startNextRound: () => void;
   returnToMenu: () => void;
@@ -159,8 +181,16 @@ export interface UiState extends MatchUiSnapshot {
   toggleDebugFly: () => void;
   startImpact: (tier: ImpactTier) => void;
   endImpact: () => void;
-  showImpactCallout: (text: string, tier: ImpactTier, side: Side) => void;
+  showImpactCallout: (
+    text: string,
+    tier: ImpactTier,
+    side: Side,
+    tone?: ImpactCalloutTone,
+  ) => void;
   clearImpactCallout: (id: number) => void;
+  showHpCue: (text: string, tone: HpCueTone, side: Side) => void;
+  clearHpCue: (id: number) => void;
+  announceHp: (text: string, urgent?: boolean) => void;
   syncMatchSnapshot: (snapshot: MatchUiSnapshot) => void;
 }
 
@@ -217,6 +247,10 @@ export function createInitialUiState() {
     debugFlyResumePauseRequested: false,
     callout: null as ImpactCalloutState | null,
     calloutSeq: 0,
+    hpCue: null as HpCueState | null,
+    hpCueSeq: 0,
+    hpAnnouncement: null as HpAnnouncementState | null,
+    hpAnnounceSeq: 0,
   };
 }
 
@@ -587,14 +621,26 @@ export const useUiStore = create<UiState>((set, get) => ({
       paused: state.pauseRequested ? true : state.paused,
       pauseRequested: false,
     })),
-  showImpactCallout: (text, tier, side) =>
+  showImpactCallout: (text, tier, side, tone = 'default') =>
     set((state) => ({
       calloutSeq: state.calloutSeq + 1,
-      callout: { id: state.calloutSeq + 1, text, tier, side },
+      callout: { id: state.calloutSeq + 1, text, tier, side, tone },
     })),
   clearImpactCallout: (id) =>
     set((state) =>
       state.callout && state.callout.id === id ? { callout: null } : {},
     ),
+  showHpCue: (text, tone, side) =>
+    set((state) => ({
+      hpCueSeq: state.hpCueSeq + 1,
+      hpCue: { id: state.hpCueSeq + 1, text, tone, side },
+    })),
+  clearHpCue: (id) =>
+    set((state) => (state.hpCue && state.hpCue.id === id ? { hpCue: null } : {})),
+  announceHp: (text, urgent = false) =>
+    set((state) => ({
+      hpAnnounceSeq: state.hpAnnounceSeq + 1,
+      hpAnnouncement: { id: state.hpAnnounceSeq + 1, text, urgent },
+    })),
   syncMatchSnapshot: (snapshot) => set(snapshot),
 }));
